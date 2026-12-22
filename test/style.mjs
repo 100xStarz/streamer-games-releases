@@ -1,0 +1,73 @@
+// Screenshots of the sample screens. Usage: electron test/style.mjs [scene,people ...]
+import { app, BrowserWindow } from 'electron'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+const OUT = path.join(import.meta.dirname, '../test-output/style')
+mkdirSync(OUT, { recursive: true })
+app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
+app.commandLine.appendSwitch('disable-gpu')
+app.on('window-all-closed', () => {})
+
+const scenes = ['library', 'library-12', 'topics', 'setup', 'adjust', 'ranking', 'board', 'board-director', 'board-mine', 'ask-mine', 'ask-other', 'ask-director', 'ask-offline', 'roster', 'roster-turn', 'roster-library', 'buzz', 'question-director', 'solved', 'turn', 'turn-mine', 'turn-director', 'joker', 'answered', 'hearts-adjust', 'vote', 'vote-director', 'vote-runoff', 'loss', 'reveal', 'reveal-decide', 'sudden', 'winner']
+// The panel with wrong answers, open for every seat.
+const panels = [...Array.from({ length: 9 }, (_, i) => `wrong-${i + 1},10`), 'wrong-all-1,10', 'wrong-all-5,10', 'wrong-all-9,10', 'wrong-1,3', 'wrong-2,3', 'wrong-all-2,3']
+const wanted = process.argv.slice(2).filter((a) => a.includes(','))
+const jobs = wanted.length ? wanted : scenes.flatMap((s) => [`${s},10`, `${s},3`]).filter((j) => !/^(vote|reveal).*,3$/.test(j)).concat(panels) // two candidates never vote
+const problems = []
+
+// Content outside the window, clipped text, and buttons or labels that overlap each other.
+const CHECK = `(() => {
+  const bad = []
+  if (location.hash.includes('wrong') && !document.querySelector('.wrongs:popover-open li')) bad.push('no open panel')
+  if (location.hash.includes('roster') && !document.querySelector('.roster:popover-open li')) bad.push('no open list')
+  const name = (e) => (e.getAttribute('class') || e.tagName) + ':' + e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 24)
+  for (const e of document.querySelectorAll('#app *:not(.avatar *)')) {
+    const r = e.getBoundingClientRect()
+    if (!r.width) continue
+    if (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1) bad.push('outside ' + name(e))
+    const box = e.parentElement.closest('button:not(.cover)')?.getBoundingClientRect()
+    if (box && (r.left < box.left + 3 || r.right > box.right - 3)) bad.push('touches the button edge ' + name(e))
+    if (e.matches('.markers i') && r.width < r.height - 1) bad.push('squashed marker ' + e.parentElement.children.length)
+    const next = e.matches('.stepper button') && e.nextElementSibling?.getBoundingClientRect()
+    if (next && next.left - r.right < 3) bad.push('no gap ' + name(e))
+    if (e.matches('.desk, .question, .board h2, .nameplate, .ranking li, button:not(.cover), .answer, .wrongs, .roster') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
+  }
+  return bad.slice(0, 4)
+})()`
+
+async function shoot(job) {
+  const w = new BrowserWindow({ show: false, useContentSize: true, width: 1280, height: 720, webPreferences: { backgroundThrottling: false } })
+  await w.loadFile(path.join(import.meta.dirname, '../test-output/style-build/index.html'), { hash: job })
+  for (const [x, y] of [[1280, 720], [2560, 1440]]) {
+    w.setContentSize(x, y)
+    await new Promise((r) => setTimeout(r, 1300))
+    // Without a GPU the first capture of a resized hidden window can lack the video pictures.
+    await w.webContents.capturePage(undefined, { stayHidden: true })
+    await new Promise((r) => setTimeout(r, 300))
+    for (const p of await w.webContents.executeJavaScript(CHECK)) problems.push(`${job} ${x}: ${p}`)
+    const image = await w.webContents.capturePage(undefined, { stayHidden: true })
+    writeFileSync(path.join(OUT, `${job.replace(',', '-')}-${x}x${y}.png`), image.toPNG())
+  }
+  // With reduced motion nothing may move, only fade.
+  w.webContents.debugger.attach()
+  await w.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+  const moving = await w.webContents.executeJavaScript(`(() => {
+    const app = document.querySelector('#app'); app.replaceWith(app.cloneNode(true))
+    const anims = document.getAnimations()
+    return [anims.length, anims.filter((a) => a.effect.getKeyframes().some((k) => k.transform && k.transform !== 'none')).length,
+      [...document.querySelectorAll('button, .tile')].filter((e) => /transform|translate/.test(getComputedStyle(e).transitionProperty)).length]
+  })()`)
+  if (!moving[0] || moving[1] || moving[2]) problems.push(`${job} reduced motion: ${moving}`)
+  w.destroy()
+}
+
+app.whenReady().then(async () => {
+  const queue = [...jobs]
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let job; (job = queue.shift()); ) await shoot(job)
+  }))
+  console.log(problems.length ? problems.join('\n') : `PASS ${jobs.length * 2} screenshots, nothing clipped or outside`)
+  app.exit(problems.length ? 1 : 0)
+})

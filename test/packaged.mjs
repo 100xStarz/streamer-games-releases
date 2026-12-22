@@ -1,0 +1,72 @@
+// Starts the packaged app twice as separate Windows processes, with no Node on PATH, and plays host and guest.
+// Usage: node test/packaged.mjs [folder with Streamer Games.exe]
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+const exe = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../release/win-unpacked'), 'Streamer Games.exe')
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const apps = []
+
+async function start(port) {
+  const profile = mkdtempSync(path.join(tmpdir(), 'couchrunde-pack-'))
+  const { SystemRoot, TEMP, APPDATA, LOCALAPPDATA, USERPROFILE } = process.env
+  apps.push(spawn(exe, [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`], {
+    env: { SystemRoot, TEMP, APPDATA, LOCALAPPDATA, USERPROFILE, PATH: `${SystemRoot}\\System32` },
+  }))
+  for (let i = 0; i < 60; i++) {
+    const pages = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json(), () => [])
+    const page = pages.find((p) => p.url.startsWith('app://couchrunde'))
+    if (page) {
+      const ws = new WebSocket(page.webSocketDebuggerUrl)
+      await new Promise((r) => (ws.onopen = r))
+      let id = 0
+      return (expression) =>
+        new Promise((resolve) => {
+          const mine = ++id
+          ws.addEventListener('message', (e) => {
+            const m = JSON.parse(e.data)
+            if (m.id === mine) resolve(m.result.result.value)
+          })
+          ws.send(JSON.stringify({ id: mine, method: 'Runtime.evaluate', params: { expression, awaitPromise: true } }))
+        })
+    }
+    await sleep(250)
+  }
+  throw new Error('the packaged app did not open its page')
+}
+const until = async (check) => {
+  for (let i = 0; i < 100; i++) {
+    const v = await check()
+    if (v) return v
+    await sleep(200)
+  }
+  throw new Error('timed out')
+}
+const fill = (sel, v) => `(() => { const i = document.querySelector('${sel}'); i.value = '${v}'; i.dispatchEvent(new Event('input', { bubbles: true })) })()`
+
+try {
+  const [host, guest] = await Promise.all([start(9331), start(9332)])
+  await until(() => host(`!!document.querySelector('#name')`))
+  await host(fill('#name', 'Jörg'))
+  await host(`document.querySelector('[data-form=create] button').click()`)
+  const code = await until(() => host(`document.querySelector('output.code')?.textContent`))
+  await guest(fill('#name', 'Änne'))
+  await guest(fill('#code', code))
+  await guest(`document.querySelector('[data-form=join] button').click()`)
+  await until(() => host(`document.querySelectorAll('.crowd li').length === 2`))
+  await host(`document.querySelector('button.cover').click()`)
+  await until(() => host(`!!document.querySelector('.topicpick')`))
+  await host(`document.querySelector('.topicpick').click()`)
+  await until(() => host(`document.querySelectorAll('.tile').length === 2`))
+  await until(() => guest(`document.querySelectorAll('.tile').length === 2`))
+  const names = (page) => page(`[...document.querySelectorAll('.tile strong')].map((e) => e.textContent).join()`)
+  assert.equal(await names(host), 'Jörg,Änne')
+  assert.equal(await names(guest), 'Jörg,Änne')
+  assert.equal(await guest(`document.fonts.check('20px "Anybody Variable"')`), true)
+  console.log('PASS packaged app: two processes, one lobby')
+} finally {
+  for (const a of apps) a.kill()
+}

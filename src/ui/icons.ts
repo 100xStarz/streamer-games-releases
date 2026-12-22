@@ -1,0 +1,41 @@
+import { html } from './dom.ts'
+
+const icon = (body: ReturnType<typeof html>) =>
+  html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
+
+export const icons = {
+  copy: icon(html`<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>`),
+  check: icon(html`<path d="m5 13 4 4L19 7"/>`),
+  cam: icon(html`<rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 11 6-3.5v9L15 13"/>`),
+  camOff: icon(html`<path d="M9 6h3a3 3 0 0 1 3 3v2l6-3.5v9L18.500 15"/><path d="M15 15a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9a3 3 0 0 1 2-2.800"/><path d="m3 3 18 18"/>`),
+  people: icon(html`<circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-4 2.500-6 6-6s6 2 6 6"/><path d="M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.700 3 5.500"/>`),
+  leave: icon(html`<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M14 8l4 4-4 4"/><path d="M18 12H9"/>`),
+  // The desk lamp marks the person running the game.
+  director: icon(html`<path d="M6 20h9"/><path d="M10 20 7 11l6-5"/><path d="m11 3 6 7c-3 2-6 1-8-2z" fill="currentColor"/>`),
+  heart: icon(html`<path d="M12 20S4 15 4 9.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8 2.500C20 15 12 20 12 20z" fill="currentColor"/>`),
+  heartLost: icon(html`<path d="M12 20S4 15 4 9.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8 2.500C20 15 12 20 12 20z"/>`),
+  // A card handed on to someone else.
+  joker: icon(html`<rect x="3" y="4" width="11" height="16" rx="2.500"/><path d="M8.500 8.500 11 12l-2.500 3.500L6 12z" fill="currentColor"/><path d="M17 9l4 3-4 3"/>`),
+  cross: icon(html`<path d="m6 6 12 12M18 6 6 18"/>`),
+  undo: icon(html`<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5 5 0 0 1 0 10h-3"/>`),
+  pause: icon(html`<path d="M8 5v14M16 5v14"/>`),
+  restart: icon(html`<path d="M19 12a7 7 0 1 1-2.500-5.400"/><path d="M17 3v4h-4"/>`),
+  next: icon(html`<path d="M5 12h13"/><path d="m13 6 6 6-6 6"/>`),
+  swap: icon(html`<path d="M4 8h14l-3-3M20 16H6l3 3"/>`),
+  skip: icon(html`<path d="m5 6 8 6-8 6z"/><path d="M18 6v12"/>`),
+  end: icon(html`<path d="M6 21V4h11l-2 4 2 4H6"/>`),
+  reveal: icon(html`<path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.500"/>`),
+  adjust: icon(html`<path d="M12 4v7M8.500 7.500h7M8.500 18h7"/>`),
+  shuffle: icon(html`<path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c5 0 5-10 10-10h3"/><path d="m18 4 3 3-3 3M18 14l3 3-3 3"/>`),
+  plus: icon(html`<path d="M12 5v14M5 12h14"/>`),
+}
+
+export const logo = html`<svg class="logo" viewBox="20 17 88 94" aria-hidden="true">
+  <defs>
+    <linearGradient id="logo-a" x2="1" y2="1"><stop stop-color="#c4f2ff"/><stop offset="1" stop-color="#3dbdf0"/></linearGradient>
+    <linearGradient id="logo-b" x2="1" y2="1"><stop stop-color="#ffb055"/><stop offset="1" stop-color="#f4520f"/></linearGradient>
+  </defs>
+  <path d="M50 54h36a18 18 0 0 1 18 18v17a18 18 0 0 1-18 18H31a7 7 0 0 1-7-7v-8a7 7 0 0 1 7-7h43a5 5 0 0 0 5-5v-8H50z" fill="url(#logo-b)"/>
+  <path d="M83 74H42a18 18 0 0 1-18-18V39a18 18 0 0 1 18-18h55a7 7 0 0 1 7 7v8a7 7 0 0 1-7 7H54a5 5 0 0 0-5 5v4h34a7 7 0 0 1 7 7v8a7 7 0 0 1-7 7z" fill="url(#logo-a)"/>
+  <path d="M27 50V39a15 15 0 0 1 15-15h55" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2.500" stroke-linecap="round"/>
+</svg>`

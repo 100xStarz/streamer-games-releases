@@ -1,0 +1,476 @@
+import '@fontsource-variable/anybody/standard.css'
+import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
+import './style.css'
+import './ui/game.css'
+import type { PunktewandView } from './games/punktewand/rules.ts'
+import { canBuzz } from './games/punktewand/screen.ts'
+import type { Timer } from './games/game.ts'
+import { games } from './games/registry.ts'
+import { Cams } from './net/cams.ts'
+import { log, report } from './net/log.ts'
+import { cleanCode, CODE_LENGTH, isLook, LOOK, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX } from './net/protocol.ts'
+import type { LobbyView, Look, PlayerView, Profile } from './net/protocol.ts'
+import { joinLobby, openLobby } from './net/session.ts'
+import type { Events, Session } from './net/session.ts'
+import { avatar, EXTRA_NAMES, FIGURE_NAMES, MOOD_NAMES } from './ui/avatar.ts'
+import { html, render } from './ui/dom.ts'
+import { icons, logo } from './ui/icons.ts'
+import { library, topicWall } from './ui/library.ts'
+import { play } from './ui/sounds.ts'
+import { face, nameTag, roster, seats, secondsLeft } from './ui/table.ts'
+import type { Table } from './ui/table.ts'
+import type { Update } from './update.ts'
+
+const COLOR_NAMES = ['Ziegelrot', 'Himmelblau', 'Senfgelb', 'Pflaume', 'Petrol', 'Rosa', 'Moosgrün', 'Nachtblau', 'Zimt', 'Schiefer']
+
+const root = document.querySelector('#app')!
+const store = localStorage
+if (!store.token) store.token = crypto.randomUUID()
+
+const saved = (part: keyof Look) => {
+  const n = Number(store[part])
+  return isLook(part, n) ? n : 0
+}
+const profile: Profile = {
+  name: store.name ?? '',
+  color: saved('color'),
+  figure: saved('figure'),
+  mood: saved('mood'),
+  extra: saved('extra'),
+  token: store.token,
+}
+
+let screen: 'home' | 'connecting' | 'lobby' | 'ended' = 'home'
+let session: Session | null = null
+let view: LobbyView | null = null
+let you = ''
+let reconnecting = false
+let endedText = ''
+let error: { at: 'name' | 'code' | 'home' | 'cam'; text: string } | null = null
+let camBusy = false
+let copied: 'code' | 'report' | null = null
+let copiedTimer = 0
+let adjusting = false
+/** What the host is looking through. Everyone else is always in the lobby room. */
+let browsing: 'games' | 'topics' | null = null
+let leaveAsked = 0
+/** Whom the host is about to remove. */
+let kickAsked: string | null = null
+let kickTimer = 0
+let arrived = 0
+let update: Update = { version: '', percent: null, failed: false }
+
+const cams = new Cams(() => draw())
+
+const errorText = (at: string) =>
+  error?.at === at && html`<p class="error" id="error-${at}" role="alert">${error.text}</p>`
+
+const reportButton = () =>
+  html`<button class="quiet" data-do="report">${copied === 'report' ? icons.check : icons.copy}<span>${copied === 'report' ? 'Diagnose kopiert' : 'Diagnose kopieren'}</span></button>`
+
+/** One row of the avatar builder. Every choice shows the avatar as it would look with it. */
+const choices = (part: keyof Look, title: string, names: string[]) => html`<fieldset class="parts">
+  <legend>${title}</legend>
+  <div>
+    ${names.map(
+      (name, i) => html`<label class="part c${part === 'color' ? i : profile.color} ${part === 'color' && 'swatch'}" title="${name}">
+        <input type="radio" name="${part}" value="${i}" aria-label="${name}" ${i === profile[part] && html`checked`} />
+        ${part !== 'color' && avatar({ ...profile, extra: 0, [part]: i })}
+      </label>`,
+    )}
+  </div>
+</fieldset>`
+
+const updateButton = () =>
+  update.version && html`${update.failed && html`<p class="error" role="alert">Das Update hat nicht geklappt. Versuch es noch einmal.</p>`}
+    <button class="secondary" data-do="update" ${update.percent !== null && html`disabled`}>${icons.restart}<span>${
+      update.percent === null ? `Update auf ${update.version}` : update.percent < 100 ? `Update lädt … ${update.percent} %` : 'Startet gleich neu …'
+    }</span></button>`
+
+function homeScreen() {
+  const busy = screen === 'connecting'
+  const locked = busy || update.percent !== null
+  return html`<main class="home" data-key="home">
+    <section class="card builder" aria-label="Dein Avatar">
+      <div class="preview c${profile.color}">${avatar(profile)}</div>
+      <div class="options">
+        ${choices('figure', 'Figur', FIGURE_NAMES)}
+        ${choices('mood', 'Ausdruck', MOOD_NAMES)}
+        ${choices('extra', 'Zubehör', EXTRA_NAMES)}
+        ${choices('color', 'Farbe', COLOR_NAMES)}
+      </div>
+    </section>
+    <section class="entry">
+      <h1>${logo}<span>Streamer Games</span></h1>
+      <form data-form="create">
+        <label for="name">Dein Name</label>
+        <input id="name" name="name" value="${profile.name}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" ${error?.at === 'name' && html`aria-invalid="true" aria-describedby="error-name"`} />
+        ${errorText('name')}
+        <button class="primary" ${locked && html`disabled`}>Lobby eröffnen</button>
+      </form>
+      <form data-form="join">
+        <label for="code">Oder Code vom Host eingeben</label>
+        <div class="row">
+          <input id="code" name="code" class="code" value="${store.code ?? ''}" maxlength="${CODE_LENGTH}" autocomplete="off" spellcheck="false" ${error?.at === 'code' && html`aria-invalid="true" aria-describedby="error-code"`} />
+          <button class="secondary" ${locked && html`disabled`}>Beitreten</button>
+        </div>
+        ${errorText('code')}
+      </form>
+      <div class="status" role="status">
+        ${errorText('home')}
+        ${busy ? html`<span>Verbinde …</span><button class="quiet" data-do="cancel">Abbrechen</button>` : updateButton()}
+      </div>
+      ${reportButton()}
+    </section>
+  </main>`
+}
+
+const table = (v: LobbyView): Table => ({ you, players: v.players, live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, age: performance.now() - arrived })
+
+const tools = (v: LobbyView) => html`<div class="tools">
+  <button class="quiet" data-do="cam" aria-pressed="${!!cams.own}" ${camBusy && html`disabled`}>${cams.own ? icons.cam : icons.camOff}<span>${cams.own ? 'Kamera an' : 'Kamera aus'}</span></button>
+  ${v.hostId === you && roster(v.players, you, kickAsked)}
+  <button class="quiet" data-do="leave">${icons.leave}<span>${v.hostId !== you ? 'Verlassen' : leaveAsked ? 'Wirklich für alle?' : 'Lobby beenden'}</span></button>
+</div>`
+
+function tile(p: PlayerView, v: LobbyView) {
+  const isDirector = p.id === v.directorId
+  const role = [p.id === you && 'Du', p.id === v.hostId && 'Host'].filter(Boolean).join(', ')
+  return html`<li class="tile c${p.color} ${isDirector && 'is-director'} ${!p.connected && 'is-away'}" data-key="${p.id}">
+    ${face(p, table(v))}
+    <div class="nameplate">
+      ${nameTag(p.name)}
+      ${role && html`<small>${role}</small>`}
+    </div>
+    ${isDirector
+      ? html`<span class="badge">${icons.director}Spielleitung</span>`
+      : v.hostId === you && p.connected && html`<button class="pick" data-do="director" data-id="${p.id}" aria-label="${p.name} zur Spielleitung machen">${icons.director}<span>Leitung geben</span></button>`}
+  </li>`
+}
+
+function startPanel(v: LobbyView) {
+  const game = gameOf(v)
+  const topic = v.topics.find((t) => t.id === v.topicId)
+  const missing = MIN_PLAYERS - v.players.filter((p) => p.connected).length
+  const hint =
+    missing > 0
+      ? `Es ${missing === 1 ? 'fehlt noch 1 Person' : `fehlen noch ${missing} Personen`}.`
+      : !game
+        ? null
+        : !v.players.some((p) => p.id === v.directorId && p.connected)
+          ? v.hostId === you ? 'Wähle über die Lampe, wer das Spiel leitet.' : 'Der Host vergibt die Spielleitung.'
+          : v.hostId !== you ? 'Der Host startet gleich.' : topic?.left === 0 ? 'Alle Fragen sind gespielt. Wähle ein anderes Thema.' : null
+  return html`<div class="start">
+    ${hint ? html`<p class="hint" role="status">${hint}</p>` : game && html`<button class="primary" data-do="start">Spiel starten</button>`}
+    ${v.hostId === you && v.resettable > 0 && html`<button class="quiet" data-do="reset">${icons.restart}<span>${v.resettable} gespielte Fragen zurücksetzen</span></button>`}
+  </div>`
+}
+
+const roomHeader = (v: LobbyView) => html`<header>
+  <div class="wordmark">${logo}<span>Streamer Games</span></div>
+  <div class="room">
+    <span id="code-label">Code</span>
+    <output class="code" aria-labelledby="code-label">${v.code}</output>
+    <button class="quiet" data-do="copy-code">${copied === 'code' ? icons.check : icons.copy}<span>${copied === 'code' ? 'Kopiert' : 'Kopieren'}</span></button>
+  </div>
+  ${tools(v)}
+</header>`
+
+const libraryScreen = (v: LobbyView) => html`<main class="library" data-key="${browsing}">
+  ${roomHeader(v)}
+  ${errorText('cam')}
+  ${browsing === 'topics' ? topicWall(v.topics, v.topicId, v.players) : library(games, v.players)}
+</main>`
+
+function lobbyScreen(v: LobbyView) {
+  const game = gameOf(v)
+  const topic = v.topics.find((t) => t.id === v.topicId)
+  return html`<main class="lobby" data-key="lobby">
+    ${roomHeader(v)}
+    ${reconnecting && html`<div class="banner" role="alert">Verbindung zum Host verloren. Neuer Versuch läuft …</div>`}
+    <aside class="chosen" aria-label="Spiel">
+      ${game
+        ? html`<img class="cover" data-key="${game.id}" src="${game.cover}" alt="${game.title}" /><p class="about">${topic ? html`Thema: <strong>${topic.name}</strong>` : game.tagline}</p>`
+        : html`<div class="card cover nocover" data-key="none">${logo}<p>Der Host sucht ein Spiel aus.</p></div>`}
+      ${v.hostId === you && topic && html`<button class="secondary" data-do="topics">${icons.swap}<span>Thema wechseln</span></button>`}
+      ${v.hostId === you && html`<button class="secondary" data-do="browse">${icons.swap}<span>Spiel wechseln</span></button>`}
+      ${startPanel(v)}
+    </aside>
+    <section class="people" aria-label="In der Lobby">
+      <div class="line"><h2>In der Lobby <small>${v.players.length} von ${MAX_PLAYERS}</small></h2>${reportButton()}</div>
+      ${errorText('cam')}
+      ${seats('tiles', 'In der Lobby', v.players.map((p) => tile(p, v)))}
+    </section>
+  </main>`
+}
+
+const endedScreen = () => html`<main class="ended" data-key="ended">
+  <section class="card">
+    ${logo}
+    <h1>${endedText}</h1>
+    <button class="primary" data-do="home">Zur Startseite</button>
+    ${reportButton()}
+  </section>
+</main>`
+
+/** The running game, covered by a notice while the director or the host is missing. */
+function gameScreen(v: LobbyView) {
+  const others = v.players.filter((p) => p.connected)
+  return html`${gameOf(v)?.screen(v.game, table(v))}
+    ${reconnecting
+      ? html`<div class="moment" role="alert" data-key="notice"><div class="card notice"><h2>Verbindung zum Host verloren</h2><p>Neuer Versuch läuft. Deine Punkte bleiben erhalten.</p></div></div>`
+      : v.paused && html`<div class="moment" role="alert" data-key="notice"><div class="card notice">
+          <h2>Pause: Die Spielleitung ist weg</h2>
+          ${v.hostId === you
+            ? html`<p>Warte kurz oder gib jemand anderem die Leitung. Wer leitet, spielt nicht mehr mit.</p>
+              <div class="choices">${others.map((p) => html`<button class="secondary" data-do="director" data-id="${p.id}">${p.name}</button>`)}</div>
+              <button class="quiet" data-do="stop">Spiel abbrechen</button>`
+            : html`<p>Der Host kann jemand anderem die Leitung geben.</p>`}
+        </div></div>`}`
+}
+
+const gameOf = (v: LobbyView | null) => games.find((g) => g.id === v?.gameId)
+
+const clock = () => {
+  const timer = (view?.game as { timer?: Timer | null } | null)?.timer
+  return timer?.running ? secondsLeft(timer, performance.now() - arrived) : null
+}
+// Clocks count down here, the host only reports changes.
+let lastSeconds: number | null = null
+setInterval(() => {
+  const seconds = clock()
+  if (seconds !== null && seconds !== lastSeconds) draw()
+  if (seconds === 0 && lastSeconds) play('time')
+  lastSeconds = seconds
+}, 200)
+
+function draw() {
+  render(root, screen === 'lobby' && view ? (view.game ? gameScreen(view) : browsing ? libraryScreen(view) : lobbyScreen(view)) : screen === 'ended' ? endedScreen() : homeScreen())
+  for (const video of root.querySelectorAll('video')) {
+    const player = view?.players.find((p) => p.id === video.dataset.player)
+    const stream = player ? cams.streamOf(player, you) : null
+    video.muted = true
+    if (video.srcObject !== stream) video.srcObject = stream
+    if (stream && video.paused) void video.play().catch(() => {})
+  }
+}
+
+const events: Events = {
+  onPeer: (peer) => cams.attach(peer),
+  onState(next, id) {
+    const back = screen !== 'lobby' || reconnecting
+    screen = 'lobby'
+    reconnecting = false
+    const sound = view?.game && next.game ? gameOf(next)?.sound?.(view.game, next.game) : null
+    if (sound) play(sound)
+    // The director keeps the correction buttons open, a player's choice ends with the question.
+    const asked = (v: LobbyView | null) => (v?.game as { question?: { text: string } | null } | null)?.question?.text
+    if (!next.game || next.directorId !== view?.directorId || (next.directorId !== id && asked(next) !== asked(view))) adjusting = false
+    view = next
+    arrived = performance.now()
+    you = id
+    store.code = next.code
+    // A fresh seat link starts with the camera marked off.
+    if (back && cams.own) session?.send({ t: 'cam', on: true })
+    cams.update(next.players, you)
+    draw()
+  },
+  onLost() {
+    reconnecting = true
+    draw()
+  },
+  onEnd(message) {
+    const wasIn = screen === 'lobby'
+    cams.reset()
+    session = null
+    view = null
+    reconnecting = false
+    adjusting = false
+    leaveAsked = 0
+    error = null
+    if (wasIn && message) {
+      screen = 'ended'
+      endedText = message
+    } else {
+      screen = 'home'
+      if (message) error = { at: 'home', text: message }
+    }
+    draw()
+  },
+}
+
+async function toggleCam() {
+  error = null
+  if (cams.own) {
+    cams.stop()
+    session?.send({ t: 'cam', on: false })
+    return draw()
+  }
+  camBusy = true
+  draw()
+  try {
+    const stream = await cams.start()
+    if (screen !== 'lobby') cams.stop()
+    else {
+      stream.getVideoTracks()[0]!.onended = () => {
+        cams.stop()
+        session?.send({ t: 'cam', on: false })
+        error = { at: 'cam', text: 'Die Kamera wurde getrennt.' }
+        draw()
+      }
+      session?.send({ t: 'cam', on: true })
+      if (view) cams.update(view.players, you)
+    }
+  } catch (e) {
+    const name = e instanceof Error ? e.name : String(e)
+    log(`camera ${name}`)
+    error = {
+      at: 'cam',
+      text:
+        name === 'NotFoundError'
+          ? 'Keine Kamera gefunden. Du spielst mit deinem Avatar.'
+          : name === 'NotAllowedError'
+            ? 'Windows blockiert die Kamera. Erlaube sie unter Einstellungen, Datenschutz, Kamera.'
+            : 'Die Kamera ist nicht bereit. Vielleicht nutzt sie gerade ein anderes Programm.',
+    }
+  }
+  camBusy = false
+  draw()
+}
+
+/** The main process does the work, see update.ts. */
+async function syncUpdate(method = 'GET') {
+  update = await (await fetch('/update', { method })).json()
+  draw()
+  if (update.percent !== null) setTimeout(syncUpdate, 300)
+}
+
+async function copy(what: 'code' | 'report') {
+  await navigator.clipboard.writeText(what === 'code' ? view!.code : report())
+  copied = what
+  draw()
+  clearTimeout(copiedTimer)
+  copiedTimer = window.setTimeout(() => {
+    copied = null
+    draw()
+  }, 2_000)
+}
+
+/** Sends a game button's action with its data-* values. The host checks everything. */
+function act({ act: a, id, category, value, delta }: DOMStringMap) {
+  session?.send({ t: 'act', action: { a, id, category: Number(category), value: Number(value), delta: Number(delta) } })
+}
+
+// Buzzing counts from the press, not from the release.
+root.addEventListener('pointerdown', (event) => {
+  const e = event as PointerEvent
+  const button = (e.target as Element).closest<HTMLButtonElement>('[data-act=buzz]')
+  if (button && !button.disabled && e.button === 0) act(button.dataset)
+})
+
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || view?.gameId !== 'punktewand' || !view.game) return
+  if (view.directorId === you) return
+  // Keeps the space bar from pressing whatever button has the focus.
+  e.preventDefault()
+  if (!e.repeat && canBuzz(view.game as PunktewandView, you)) act({ act: 'buzz' })
+})
+
+root.addEventListener('click', (event) => {
+  const e = event as MouseEvent
+  const button = (e.target as Element).closest<HTMLElement>('[data-do], [data-act]')
+  if (!button) return
+  // A mouse buzz was already sent on press. A click without a mouse has detail 0.
+  if (button.dataset.act) return button.dataset.act === 'buzz' && e.detail > 0 ? undefined : act(button.dataset)
+  const id = button.dataset.id ?? ''
+  switch (button.dataset.do) {
+    case 'cam': return void toggleCam()
+    case 'copy-code': return void copy('code')
+    case 'report': return void copy('report')
+    case 'director': return session?.send({ t: 'director', id })
+    case 'browse':
+      browsing = 'games'
+      return draw()
+    case 'topics':
+      browsing = 'topics'
+      return draw()
+    case 'game':
+      browsing = games.find((g) => g.id === id)?.topics ? 'topics' : null
+      return session?.send({ t: 'game', id })
+    case 'topic':
+      browsing = null
+      return session?.send({ t: 'topic', id })
+    case 'start': return session?.send({ t: 'start' })
+    case 'stop': return session?.send({ t: 'stop' })
+    case 'reset': return session?.send({ t: 'reset' })
+    case 'adjust':
+      adjusting = !adjusting
+      return draw()
+    case 'cancel': return session?.leave()
+    case 'leave':
+      if (view?.hostId !== you || leaveAsked) return session?.leave()
+      // One wrong click must not end the evening for everyone.
+      leaveAsked = window.setTimeout(() => {
+        leaveAsked = 0
+        draw()
+      }, 4_000)
+      return draw()
+    case 'kick':
+      clearTimeout(kickTimer)
+      if (kickAsked === id) {
+        kickAsked = null
+        return session?.send({ t: 'kick', id })
+      }
+      kickAsked = id
+      kickTimer = window.setTimeout(() => {
+        kickAsked = null
+        draw()
+      }, 4_000)
+      return draw()
+    case 'update': return void syncUpdate('POST')
+    case 'home':
+      screen = 'home'
+      return draw()
+  }
+})
+
+root.addEventListener('input', (e) => {
+  const input = e.target as HTMLInputElement
+  if (input.name === 'name') store.name = profile.name = input.value
+  if (input.name in LOOK) {
+    const part = input.name as keyof Look
+    store[part] = String((profile[part] = Number(input.value)))
+    draw()
+  }
+  if (input.name === 'code') input.value = store.code = cleanCode(input.value)
+})
+
+root.addEventListener('submit', (e) => {
+  e.preventDefault()
+  if (session) return
+  const code = cleanCode(root.querySelector<HTMLInputElement>('#code')!.value)
+  const joining = (e.target as HTMLElement).dataset.form === 'join'
+  const fail = (at: 'name' | 'code', text: string) => {
+    error = { at, text }
+    draw()
+    root.querySelector<HTMLInputElement>(`#${at}`)!.focus()
+  }
+  if (!profile.name.trim()) return fail('name', 'Gib zuerst deinen Namen ein.')
+  if (joining && code.length !== CODE_LENGTH) return fail('code', `Der Code hat ${CODE_LENGTH} Zeichen.`)
+  error = null
+  screen = 'connecting'
+  browsing = joining ? null : 'games'
+  session = joining ? joinLobby(code, { ...profile }, events) : openLobby({ ...profile }, events)
+  draw()
+})
+
+// Closing the host's window must still tell everyone that the lobby is over.
+window.addEventListener('beforeunload', (e) => {
+  if (!session || !view || view.hostId !== you) return
+  e.preventDefault()
+  session.leave()
+  setTimeout(() => window.close(), 400)
+})
+
+draw()
+void syncUpdate()

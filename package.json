@@ -1,0 +1,59 @@
+{
+  "name": "streamer-games",
+  "productName": "Streamer Games",
+  "version": "1.4.0",
+  "private": true,
+  "description": "Private Spielesammlung für die Freundesrunde",
+  "author": "Streamer Games",
+  "type": "module",
+  "main": "dist-main/main.js",
+  "scripts": {
+    "build": "tsc --noEmit && vite build && vite build --ssr src/main.ts --outDir dist-main",
+    "start": "npm run build && electron .",
+    "test": "node test/check-questions.mjs && node --test \"test/*.test.ts\"",
+    "e2e": "npm run build && electron test/e2e.mjs lobby && electron test/e2e.mjs ten && electron test/e2e.mjs game && electron test/e2e.mjs hearts",
+    "update": "npm run build && node test/update.mjs",
+    "style": "vite build test/style --base ./ --outDir ../../test-output/style-build --emptyOutDir && electron test/style.mjs",
+    "dist": "npm test && npm run build && electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "local.couchrunde.app",
+    "files": [
+      "dist",
+      "dist-main",
+      "!node_modules"
+    ],
+    "electronLanguages": [
+      "de",
+      "en-US"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "100xStarz",
+      "repo": "streamer-games-releases"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "artifactName": "Streamer-Games-Setup-${version}.exe"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "peerjs": "^1.5.5"
+  },
+  "devDependencies": {
+    "@fontsource-variable/anybody": "^5.3.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

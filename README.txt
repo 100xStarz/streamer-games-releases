@@ -1,0 +1,71 @@
+﻿STREAMER GAMES
+Zwei Quizspiele für 3 bis 10 Leute. Reden tut ihr nebenbei in eurem
+eigenen Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
+
+
+INSTALLIEREN
+1. Streamer-Games-Setup-1.4.0.exe doppelt anklicken (Windows 11).
+2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
+   direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
+3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
+4. Ab 1.4.0 geht es ohne neue Datei: Gibt es eine neuere Version, steht auf
+   der Startseite "Update auf ...". Ein Klick lädt sie, installiert sie und
+   startet das Spiel neu.
+
+
+NEU IN 1.1.0
+- Neuer Look: dunkles Glas, Spielauswahl mit Covern, neues App-Symbol.
+- Avatare: Figur, Ausdruck, Zubehör und Farbe stellt ihr selbst zusammen.
+- Punktewand mit 54 Themen, dazu "Gemischt" mit 30 Kategorien.
+- Über 1900 neue Fragen, viele davon Fangfragen.
+
+
+MITSPIELEN
+1. Sprachanruf starten, am besten mit Kopfhörern.
+2. Name eingeben und Avatar gestalten.
+3. Eine Person klickt auf "Lobby eröffnen" und liest den Code vor.
+   Alle anderen geben ihn ein und klicken auf "Beitreten".
+4. Wer mag, schaltet oben die Kamera an. Ohne Kamera sehen
+   die anderen deinen Avatar.
+5. Der Host sucht ein Spiel aus, bei Punktewand auch ein Thema, gibt einer
+   Person die Leitung und startet.
+   Die Leitung sieht die Antworten, öffnet die Fragen und entscheidet,
+   was richtig ist. Sie spielt nicht mit.
+6. F11 schaltet das Vollbild ein und aus.
+7. Der Host kann oben über "Personen" jemanden rauswerfen. Punkte und Herzen
+   sind dann weg, mit dem Code kann die Person aber neu beitreten.
+
+
+PUNKTEWAND
+Sechs Kategorien, Felder von 100 bis 500. Ihr seid reihum dran: Wer dran ist,
+sucht ein Feld aus und muss antworten. Richtig bringt die Punkte, falsch zieht
+sie ab. Erst dann öffnen sich die Buzzer für alle anderen: Knopf oder Leertaste.
+Auch dabei gilt: richtig bringt Punkte, falsch kostet welche, und der Rest darf
+weiter buzzern.
+Der Host wählt vorher das Thema, zum Beispiel Minecraft: Dann passen alle sechs
+Kategorien dazu. Bei "Gemischt" sucht die Leitung sechs Kategorien aus.
+Ein Thema hat 30 Fragen. Gespielte Felder bleiben leer, bis der Host die Fragen
+zurücksetzt.
+
+
+WACKELKANDIDAT
+Jede Person hat 3 Herzen und 1 Joker. Pro Runde bekommt ihr je 3 Fragen mit
+30 Sekunden Zeit. Der Joker gibt eine Frage an jemand anderen weiter. Danach
+stimmt ihr geheim ab, wer ein Herz verliert. Wer keins mehr hat, ist raus.
+Bei zwei Leuten zählen nur noch die richtigen Antworten.
+Tipp für große Runden: Volle Partien dauern viele Stunden. Die Leitung kann über
+"Anpassen" vor der ersten Frage allen ein oder zwei Herzen nehmen.
+
+
+WENN ETWAS HAKT
+- Rausgeflogen? App neu starten und mit demselben Namen und Code wieder
+  beitreten. Punkte und Herzen sind noch da.
+- Der Host darf nicht schließen. Damit endet die Lobby für alle.
+- Keine Verbindung? Code und Version vergleichen, dann soll jemand anderes die
+  Lobby eröffnen. Manche Router lassen keine direkte Verbindung zu.
+  Hilft das nicht: anderes Netz probieren, zum Beispiel den Handy-Hotspot.
+- Kamera geht nicht? Andere Programme mit Kamera schließen und in Windows unter
+  Einstellungen, Datenschutz, Kamera den Zugriff erlauben.
+- Immer noch Ärger? "Diagnose kopieren" klicken und dem Host schicken.
+  Namen, Codes und IP-Adressen stehen nicht drin.
+- Fragen alle gespielt? Der Host kann sie in der Lobby zurücksetzen.

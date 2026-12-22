@@ -1,0 +1,672 @@
+// Drives the real built app through the real PeerJS broker, with Chromium's fake camera.
+// Usage: electron test/e2e.mjs lobby|ten|game|hearts|relay|frames
+import { app, BrowserWindow, screen } from 'electron'
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+const scenario = process.argv.find((a) => ['ten', 'game', 'hearts', 'relay', 'frames'].includes(a)) ?? 'lobby'
+const OUT = path.join(import.meta.dirname, '../test-output')
+mkdirSync(OUT, { recursive: true })
+app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
+app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+// Chromium's fake camera crashes the capture service when the GPU is on.
+if (scenario !== 'frames') app.commandLine.appendSwitch('disable-gpu')
+app.on('browser-window-created', (_e, w) => w.hide())
+const first = new Promise((r) => app.once('browser-window-created', (_e, w) => r(w)))
+
+const { createWindow } = await import('../dist-main/main.js')
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const js = (w, code) => w.webContents.executeJavaScript(code, true)
+const ready = (w) => (w.webContents.isLoading() ? new Promise((r) => w.webContents.once('did-finish-load', r)) : null)
+const click = (w, sel) => js(w, `document.querySelector(${JSON.stringify(sel)}).click()`)
+const text = (w) => js(w, 'document.body.innerText')
+
+const seatOf = (tiles, name) => tiles.find(([, t]) => t.includes(name))[0]
+
+async function until(what, check, ms = 30_000) {
+  const start = Date.now()
+  while (Date.now() - start < ms) {
+    if (await check()) return console.log(`ok   ${what} (${((Date.now() - start) / 1000).toFixed(1)} s)`)
+    await sleep(150)
+  }
+  for (const w of BrowserWindow.getAllWindows().slice(0, 2)) console.log(await Promise.all(BrowserWindow.getAllWindows().map(playing)), await js(w, `JSON.stringify([...document.querySelectorAll('video')].map((v) => [v.dataset.player, v.videoWidth, v.paused, v.currentTime, v.srcObject?.active, document.visibilityState]))`), '\n', await diagnose(w), await text(w))
+  throw new Error(`timed out: ${what}`)
+}
+
+async function enter(w, name, color, code) {
+  await ready(w)
+  await js(w, `(() => {
+    const type = (sel, v) => { const i = document.querySelector(sel); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })) }
+    type('#name', ${JSON.stringify(name)})
+    const parts = { color: ${color}, figure: ${color} % 8, mood: ${color} % 6, extra: ${color} % 9 }
+    for (const [part, n] of Object.entries(parts)) document.querySelector(\`input[name=\${part}][value="\${n}"]\`).click()
+    ${code ? `type('#code', '${code}')` : ''}
+    document.querySelector('form[data-form=${code ? 'join' : 'create'}] button').click()
+  })()`)
+}
+
+const table = (w) => js(w, `[...document.querySelectorAll('.tile')].map((t) => [t.dataset.key, t.querySelector('strong').textContent, t.className.replace(/\\s+/g, ' ')].join('|')).join('\\n')`)
+const code = (w) => js(w, `document.querySelector('output.code')?.textContent`)
+const playing = (w) => js(w, `[...document.querySelectorAll('.tile video')].filter((v) => v.videoWidth && !v.paused && v.currentTime > 0).length`)
+const same = async (wins) => new Set(await Promise.all(wins.map(table))).size === 1
+const diagnose = (w) => js(w, `new Promise((r) => { navigator.clipboard.writeText = async (t) => r(t); document.querySelector('[data-do=report]').click() })`)
+
+async function shot(w, name, width, height) {
+  w.setMinimumSize(1, 1)
+  w.setContentSize(width, height)
+  await sleep(700)
+  const capture = () => w.webContents.capturePage(undefined, { stayHidden: true })
+  // Right after a reload the first capture can fail with UnknownVizError.
+  const image = await capture().catch(() => sleep(1000).then(capture))
+  writeFileSync(path.join(OUT, `${name}-${width}x${height}.png`), image.toPNG())
+  await fits(w, `${name} ${width}x${height}`)
+}
+async function fits(w, what) {
+  const spill = await js(w, `[...document.querySelectorAll('#app *:not(.avatar *)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).opacity !== '0' && (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1) }).map((e) => e.getAttribute('class') || e.tagName).slice(0, 5).join()`)
+  assert.equal(spill, '', `${what} runs out of the window: ${spill}`)
+}
+const mouse = async (w, sel, ...types) => {
+  const [x, y] = await js(w, `(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map(Math.round) })()`)
+  for (const type of types) w.webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
+}
+
+/** F11 there and back, with the key held down. Only a visible window can be fullscreen, and capturing it hangs once it is hidden again. */
+async function fullscreen(w, what) {
+  w.show()
+  await sleep(500)
+  const before = w.getBounds()
+  const f11 = async () => {
+    w.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'F11' })
+    for (let i = 0; i < 3; i++) w.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'F11', modifiers: ['isAutoRepeat'] })
+    w.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F11' })
+    await sleep(1000)
+  }
+  await f11()
+  assert.equal(w.isFullScreen(), true, `${what}: F11 enters fullscreen`)
+  const { width, height } = screen.getDisplayMatching(w.getBounds()).bounds
+  assert.deepEqual(await js(w, '[innerWidth, innerHeight]'), [width, height])
+  await fits(w, `${what} in fullscreen`)
+  await f11()
+  assert.equal(w.isFullScreen(), false, `${what}: F11 leaves fullscreen`)
+  assert.deepEqual(w.getBounds(), before)
+  await fits(w, `${what} after fullscreen`)
+  w.hide()
+  console.log(`ok   F11 on ${what}: ${width}x${height} and back to ${before.width}x${before.height}`)
+}
+const shots = async (w, name) => {
+  for (const [x, y] of [[1280, 720], [2560, 1440]]) await shot(w, name, x, y)
+}
+
+const names = ['Annegret', 'Björn', 'Cemal', 'Dörte', 'Emil', 'Frauke', 'Maximilian-Paul', 'Heidi', 'Ingo', 'Jörg']
+/** Opens the host's list of people and removes one of them with the two clicks. */
+async function kick(host, id, name) {
+  const button = `.roster [data-id="${id}"]`
+  await click(host, '[popovertarget=roster]')
+  await until('the list of people is open', () => js(host, `!!document.querySelector('.roster:popover-open')`))
+  await click(host, button)
+  assert.equal(await js(host, `document.querySelector('${button}').innerText`), 'Wirklich?')
+  await shots(host, name)
+  await click(host, button)
+  await until('the list goes on without them', () => js(host, `!!document.querySelector('.roster:popover-open') && !document.querySelector('${button}')`))
+  await click(host, '[popovertarget=roster]')
+}
+const row = async (w, name) => (await table(w)).split('\n').find((r) => r.split('|')[1] === name)
+
+async function open(count, game = 'punktewand') {
+  const host = await first
+  await enter(host, names[0], 0)
+  await until('lobby opens', () => code(host))
+  const wins = [host]
+  const room = await code(host)
+  const add = async (i) => {
+    wins[i] = createWindow()
+    await enter(wins[i], names[i], i, room)
+  }
+  await Promise.all(names.slice(1, count).map((_, i) => add(i + 1)))
+  // The host starts in the library, everyone else waits in the lobby room.
+  await until('host sees everyone in the library', async () => (await js(host, `document.querySelectorAll('.library .crowd li').length`)) === count)
+  assert.equal(await js(host, `document.querySelectorAll('.library button.cover').length`), 2)
+  await until('guests are told to wait', async () => (await Promise.all(wins.slice(1).map(text))).every((t) => t.includes('Der Host sucht ein Spiel aus.')))
+  await shots(host, `library-${count}`)
+  await shot(wins[1], `lobby-${count}-waiting`, 1280, 720)
+  await choose(host, wins, game)
+  await until(`${count} people, same table everywhere`, async () => (await table(host)).split('\n').length === count && (await same(wins)))
+  return { host, wins, room, add }
+}
+
+async function choose(host, wins, game, topic = 'mix') {
+  await click(host, `button.cover[data-id=${game}]`)
+  if (game === 'punktewand') {
+    await until('topics are offered', () => js(host, `!!document.querySelector('.topicpick[data-id=t-minecraft]')`))
+    await shots(host, `topics-${wins.length}`)
+    await click(host, `[data-do=topic][data-id=${topic}]`)
+  }
+  const chosen = (w) => js(w, `(() => { const i = document.querySelector('.chosen img'); return i?.complete && i.naturalWidth && i.dataset.key })()`)
+  await until(`everyone sees the cover of ${game}`, async () => (await Promise.all(wins.map(chosen))).every((id) => id === game))
+}
+
+/** Join, camera, drop, rejoin and end with 3 people. */
+async function lobby() {
+  const start = await first
+  await ready(start)
+  const spare = createWindow()
+  await ready(spare)
+  await js(spare, `document.querySelector('#name').focus()`)
+  await fullscreen(spare, 'the start page with a focused text field')
+  spare.destroy()
+  const denied = await js(start, `navigator.mediaDevices.getUserMedia({ audio: true }).then(() => 'granted', (e) => e.name)`)
+  assert.equal(denied, 'NotAllowedError')
+  assert.equal(await js(start, 'typeof require + typeof process'), 'undefinedundefined')
+  console.log('ok   microphone refused, no Node access in the page')
+  await shots(start, 'home')
+
+  const picked = { color: 7, figure: 4, mood: 1, extra: 6 }
+  for (const [part, n] of Object.entries(picked)) await click(start, `input[name=${part}][value="${n}"]`)
+  const preview = () => js(start, `document.querySelector('.preview').outerHTML`)
+  const built = await preview()
+  start.webContents.reload()
+  await until('the avatar is still there after a restart', async () => (await preview().catch(() => '')) === built)
+  await shot(start, 'home-avatar', 1280, 720)
+  // A 1.0.1 install knows only name, colour and token. Broken values fall back to the first choice.
+  await js(start, `localStorage.name = 'Alt'; localStorage.color = '3'; localStorage.mood = '77'; delete localStorage.figure; delete localStorage.extra`)
+  const token = await js(start, 'localStorage.token')
+  start.webContents.reload()
+  await until('an old profile keeps name, colour and token', async () => js(start, `document.querySelector('#name').value === 'Alt' && [...document.querySelectorAll('.part :checked')].map((i) => i.value).join() === '0,0,0,3' && localStorage.token === '${token}'`).catch(() => false))
+
+  const { host, wins, room, add } = await open(3)
+  const wrong = createWindow()
+  await enter(wrong, 'Niemand', 0, room === 'ABCDEF' ? 'ABCDEG' : 'ABCDEF')
+  await until('wrong code is explained', async () => (await text(wrong)).includes('Keine Lobby mit diesem Code'))
+  await shot(wrong, 'home-error', 1280, 720)
+  wrong.destroy()
+  await shots(host, 'lobby-3')
+
+  await click(host, '[data-do=browse]')
+  await until('back in the library', () => js(host, `!!document.querySelector('.library')`))
+  await choose(host, wins, 'wackelkandidat')
+  assert.equal(await js(wins[1], `!!document.querySelector('[data-do=browse], .pick')`), false, 'guests cannot choose')
+
+  // The chosen avatar is saved on the PC and drawn the same in every window.
+  const drawn = await Promise.all(wins.map((w) => js(w, `[...document.querySelectorAll('.tile .avatar')].map((a) => a.innerHTML).join('|')`)))
+  assert.equal(new Set(drawn).size, 1)
+  assert.equal(new Set(drawn[0].split('|')).size, 3)
+  console.log('ok   three different avatars, the same in all windows')
+
+  for (const w of wins) await click(w, '[data-do=cam]')
+  const allPlay = (n) => async () => (await Promise.all(wins.map(playing))).every((p) => p === n)
+  await until('3 webcams play in all windows', allPlay(3))
+
+  const seat = (await row(host, names[2])).split('|')[0]
+  wins[2].destroy()
+  await until('dropped player is marked', async () => (await row(host, names[2])).includes('is-away'))
+  await shot(host, 'lobby-dropped', 1280, 720)
+  await add(2)
+  await until('same name on the same PC gets the seat back', async () => {
+    const r = await row(host, names[2])
+    return r.startsWith(seat) && !r.includes('is-away') && (await same(wins))
+  })
+  await click(wins[2], '[data-do=cam]')
+  await until('webcams recover after the rejoin', allPlay(3))
+  await click(wins[1], '[data-do=cam]')
+  await until('camera off everywhere', allPlay(2))
+
+  assert.equal(await js(wins[1], `!!document.querySelector('.roster')`), false, 'guests cannot kick')
+  await kick(host, seat, 'lobby-kick')
+  await until('the kicked guest is told why', async () => (await text(wins[2])).includes('Der Host hat dich aus der Lobby entfernt.'))
+  await shot(wins[2], 'kicked', 1280, 720)
+  await until('the seat is gone everywhere', async () => (await table(host)).split('\n').length === 2 && (await same(wins.slice(0, 2))))
+  await sleep(3000)
+  assert.ok((await text(wins[2])).includes('Der Host hat dich aus der Lobby entfernt.'), 'no rejoin on its own')
+  wins[2].destroy()
+  await add(2)
+  await until('back with the code on a new seat', async () => { const r = await row(host, names[2]); return !!r && !r.startsWith(seat) && (await same(wins)) })
+
+  writeFileSync(path.join(OUT, 'diagnose-lobby.txt'), await diagnose(wins[2]))
+  host.close()
+  await until('host closes the window: everyone sees "Lobby beendet"', async () => (await Promise.all(wins.slice(1).map(text))).every((t) => t.includes('Lobby beendet')))
+  await shot(wins[1], 'ended', 1280, 720)
+}
+
+/** A full table: 10 people, 9 cameras. */
+async function ten() {
+  const { host, wins } = await open(10)
+  await click(host, '.tile:nth-child(3) .pick')
+  await until('director shown everywhere', async () => (await table(wins[9])).includes('is-director') && (await same(wins)))
+  // One player keeps the avatar tile. Every call here shares one IP address at the broker, so space them out.
+  for (const w of wins.slice(0, 9)) {
+    await click(w, '[data-do=cam]')
+    await sleep(700)
+  }
+  await until('9 webcams play in all 10 windows', async () => (await Promise.all(wins.map(playing))).every((n) => n === 9), 40_000)
+  await shots(host, 'lobby-10')
+  await shot(wins[4], 'lobby-10-guest', 1280, 720)
+}
+
+/** 10 people play one whole Punktewand game, with a lost player and a lost director on the way. */
+async function game() {
+  const { host, wins, add } = await open(10)
+  let director = wins[2]
+  const seat = (await row(host, names[2])).split('|')[0]
+  await click(host, `.tile[data-key="${seat}"] .pick`)
+  await until('start button for the host', () => js(host, `!!document.querySelector('[data-do=start]')`))
+  await click(host, '[data-do=start]')
+
+  // What everyone must agree on: board or question, names, scores and locks.
+  const shared = (w) => js(w, `JSON.stringify([document.querySelector('.stage')?.innerText, document.querySelectorAll('.stage .field').length, [...document.querySelectorAll('.strip .tile')].map((t) => [t.dataset.key, t.querySelector('.score').textContent, /is-locked/.test(t.className), /is-active/.test(t.className), /is-away/.test(t.className)])])`)
+  const leaks = (w) => js(w, `!!document.querySelector('.answer')`)
+  const step = async (what, check = async () => true) => {
+    const start = Date.now()
+    while (Date.now() - start < 25_000) {
+      const views = await Promise.all(wins.filter((w) => !w.isDestroyed()).map(shared))
+      if (new Set(views).size === 1 && (await check(JSON.parse(views[0])))) {
+        for (const w of wins) if (!w.isDestroyed() && w !== director) assert.equal(await leaks(w), false, `${what}: answer panel outside the desk`)
+        return JSON.parse(views[0])
+      }
+      await sleep(20)
+    }
+    throw new Error(`timed out: ${what}\n${(await Promise.all(wins.map((w) => (w.isDestroyed() ? 'gone' : shared(w))))).join('\n')}`)
+  }
+  const active = (v) => v[2].find((t) => t[3])?.[0]
+  const scores = () => step('scores').then((v) => Object.fromEntries(v[2].map((t) => [t[0], Number(t[1].replace('−', '-'))])))
+  const press = (a) => click(director, `[data-act=${a}]`)
+  const shotAll = async (name) => {
+    await shots(host, `${name}-player`)
+    await shots(director, `${name}-director`)
+  }
+
+  await step('setup', (v) => v[0]?.includes('Minecraft'))
+  await press('shuffle')
+  await until('6 categories picked', () => js(host, `document.querySelectorAll('.topicpick[aria-pressed=true]').length === 6`))
+  await shotAll('game-setup')
+  await press('begin')
+  await step('board', (v) => v[1] === 30)
+  console.log('ok   board with 30 tiles in all 10 windows')
+
+  const expected = {}
+  const firsts = new Set()
+  const turns = []
+  for (let n = 0; n < 30; n++) {
+    if (n === 6) {
+      const seat = (await js(host, `[...document.querySelectorAll('.strip .tile')].find((t) => t.innerText.includes('Emil')).dataset.key`))
+      const before = (await scores())[seat]
+      wins[4].destroy()
+      await until('lost player is marked in the game', async () => (await js(host, `document.querySelector('.strip [data-key="${seat}"]').className`)).includes('is-away'))
+      await add(4)
+      await step('player is back', (v) => v[2].every((t) => !t[4]) && v[1] === 30 - n)
+      assert.equal((await scores())[seat], before)
+      console.log(`ok   lost player is back with ${before} points`)
+    }
+    if (n === 12) {
+      wins[2].destroy()
+      await until('everyone sees the pause', async () => (await Promise.all(wins.filter((w) => !w.isDestroyed()).map(text))).every((t) => t.includes('Pause: Die Spielleitung ist weg')))
+      await shots(host, 'game-paused')
+      const next = await js(host, `[...document.querySelectorAll('.choices button')].find((b) => b.innerText === ${JSON.stringify(names[7])}).dataset.id`)
+      await click(host, `.choices [data-id="${next}"]`)
+      director = wins[7]
+      delete expected[next]
+      await until('new director has the desk', () => js(director, `!!document.querySelector('[data-act=undo]')`))
+      await add(2)
+      await step('former director plays on', (v) => v[2].length === 9 && v[2].every((t) => !t[4]))
+      console.log('ok   former director is back as a player')
+    }
+    if (n === 20) {
+      const seat = seatOf(await js(host, `[...document.querySelectorAll('.strip .tile')].map((t) => [t.dataset.key, t.innerText])`), names[8])
+      await kick(host, seat, 'game-kick')
+      await until('the kicked player is told why', async () => (await text(wins[8])).includes('Der Host hat dich aus der Lobby entfernt.'))
+      wins[8].destroy()
+      await step('one player less, everywhere the same', (v) => v[2].length === 8 && v[2].every((t) => t[0] !== seat) && v[1] === 10)
+      delete expected[seat]
+      await add(8)
+      await step('back as a new seat with 0 points', (v) => v[2].length === 9 && v[2].at(-1)[0] !== seat && v[2].at(-1)[1] === '0')
+      console.log('ok   kicked out of the running game, and back as someone new')
+    }
+    // Exactly one person is up, never the one before.
+    const turn = active(await step('someone is up', active))
+    if (turns.length) assert.notEqual(turn, turns.at(-1))
+    turns.push(turn)
+    const value = await js(director, `(() => { const f = document.querySelector('.field'); f.click(); return Number(f.dataset.value) })()`)
+    await step('question', (v) => v[1] === 0 && v[0]?.includes(`für ${value}`))
+    if (n === 0) await shotAll('game-question')
+    if (n % 10 === 9) {
+      await press('skip')
+      await step('skipped')
+      continue
+    }
+    assert.equal(active(await step('the turn player answers', active)), turn)
+    const players = wins.filter((w) => !w.isDestroyed() && w !== director)
+    const can = (w) => js(w, `!document.querySelector('[data-act=buzz]').disabled`)
+    const waitOpen = async (list) => { while (!(await Promise.all(list.map(can))).every(Boolean)) await sleep(20) }
+    assert.equal((await Promise.all(players.map(can))).includes(true), false, 'buzzers stay closed for the turn player')
+    if (n % 5 === 4) {
+      await press('right')
+      expected[turn] = (expected[turn] ?? 0) + value
+      await step('points at once', (v) => Number(v[2].find((t) => t[0] === turn)[1].replace('−', '-')) === expected[turn])
+      await press('close')
+      await step('board again', (v) => v[1] === 29 - n)
+      continue
+    }
+    await press('wrong')
+    expected[turn] = (expected[turn] ?? 0) - value
+    await step('turn player locked, buzzers open', (v) => v[2].find((t) => t[0] === turn)[2] && !active(v))
+    const free = []
+    for (const w of players) if ((await js(w, `document.querySelector('.strip .is-locked').dataset.key`)) === turn && !(await js(w, `document.querySelector('.buzzer p').innerText`)).includes('gesperrt')) free.push(w)
+    assert.equal(free.length, players.length - 1)
+    await waitOpen(free)
+    if (n === 1) await js(free[3], `window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }))`)
+    else if (n === 2) {
+      const [x, y] = await js(free[4], `(() => { const r = document.querySelector('[data-act=buzz]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map(Math.round) })()`)
+      for (const type of ['mouseDown', 'mouseUp']) free[4].webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
+    } else await Promise.all(players.map((w) => click(w, '[data-act=buzz]')))
+    let who = active(await step('buzz', active))
+    firsts.add(who)
+    if (n === 0) await shotAll('game-buzzed')
+    if (n % 3 === 0) {
+      await press('wrong')
+      expected[who] = (expected[who] ?? 0) - value
+      const loser = who
+      await step('locked out', (v) => v[2].find((t) => t[0] === loser)[2] && !active(v))
+      const rest = []
+      for (const w of players) if (await can(w)) rest.push(w)
+      assert.equal(rest.length, players.length - 2)
+      await Promise.all(players.map((w) => click(w, '[data-act=buzz]')))
+      who = active(await step('second buzz', active))
+      assert.notEqual(who, loser)
+    }
+    await press('right')
+    expected[who] = (expected[who] ?? 0) + value
+    if (n === 3) {
+      await step('solved', (v) => v[2].every((t) => t[0] !== who || Number(t[1].replace('−', '-')) === expected[who]))
+      await press('undo')
+      await step('undone', (v) => Number(v[2].find((t) => t[0] === who)[1].replace('−', '-')) === expected[who] - value)
+      await press('right')
+    }
+    if (n % 4 === 0) {
+      await until('done', () => js(director, `!!document.querySelector('[data-act=close]:not(:disabled)')`))
+      await press('reveal')
+      await step('answer for all', () => js(host, `!!document.querySelector('.solution')`))
+      if (n === 0) await shotAll('game-revealed')
+    }
+    await until('close button', () => js(director, `!!document.querySelector('[data-act=close]:not(:disabled)')`))
+    await press('close')
+    if (n < 29) await step('board again', (v) => v[1] === 29 - n)
+    if (n === 16) await shotAll('game-board')
+  }
+  await step('ranking', (v) => /gewinnt|Gleichstand/.test(v[0]))
+  const final = await scores()
+  for (const [id, points] of Object.entries(final)) assert.equal(points, expected[id] ?? 0)
+  assert.ok(new Set(turns).size >= 8)
+  console.log(`ok   30 tiles, same state after every step, ${firsts.size} different people buzzed first, final scores add up:`, Object.values(final).join(' '))
+  await shotAll('game-ranking')
+  await click(host, '[data-do=stop]')
+  await until('back in the lobby everywhere', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('In der Lobby')) && (await same(wins)))
+  await click(host, '[data-do=start]')
+  await until('a second game can start', async () => (await text(wins[7])).includes('Mischen'))
+  await click(director, '[data-do=stop]')
+  await until('lobby again', () => js(host, `!!document.querySelector('[data-do=topics]')`))
+  await click(host, '[data-do=topics]')
+  await until('topics again', () => js(host, `!!document.querySelector('.topicpick')`))
+  await click(host, '[data-do=topic][data-id=t-minecraft]')
+  await until('everyone sees the topic', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('Thema: Minecraft')))
+  await shots(host, 'lobby-topic')
+  await click(host, '[data-do=start]')
+  await step('Minecraft wall', (v) => v[1] === 30 && ['Mobs', 'Nether & End', 'Rund ums Spiel'].every((c) => v[0].includes(c)))
+  await shots(host, 'game-topic')
+  console.log('ok   a whole wall about one topic in all 10 windows')
+}
+
+/** 10 people play one whole Wackelkandidat game down to the winner. */
+async function hearts() {
+  const { host, wins, add } = await open(10, 'wackelkandidat')
+  const seats = await Promise.all(names.map(async (n) => (await row(host, n)).split('|')[0]))
+  const director = wins[2]
+  await click(host, `.tile[data-key="${seats[2]}"] .pick`)
+  await until('start button for the host', () => js(host, `!!document.querySelector('[data-do=start]')`))
+  await click(host, '[data-do=start]')
+  const win = (id) => wins[seats.indexOf(id)]
+
+  // Everything everyone must agree on. Clocks may differ by a moment and are left out.
+  const shared = (w) => js(w, `JSON.stringify({ phase: document.querySelector('.phase')?.textContent, card: document.querySelector('.question')?.innerText, tiles: [...document.querySelectorAll('.ring .tile')].map((t) => ({
+    id: t.dataset.key, hearts: Number(t.querySelector('.hearts').ariaLabel[0]), joker: !t.querySelector('.joker.is-used'), marks: [...t.querySelectorAll('.markers i')].map((i) => i.className || '-').join(),
+    voted: !!t.querySelector('.mark.is-done'), votes: t.querySelector('.votes')?.textContent ?? null, active: /is-active/.test(t.className), away: /is-away/.test(t.className) })) })`)
+  const step = async (what, check) => {
+    const start = Date.now()
+    let views
+    while (Date.now() - start < 25_000) {
+      views = await Promise.all(wins.filter((w) => !w.isDestroyed()).map(shared))
+      const v = JSON.parse(views[0])
+      if (new Set(views).size === 1 && v.phase && check(v)) {
+        const open = await Promise.all(wins.filter((w) => w !== director && !w.isDestroyed()).map((w) => js(w, `!!document.querySelector('.answer')`)))
+        assert.ok(!open.includes(true), `${what}: answer panel outside the desk`)
+        return v
+      }
+      await sleep(15)
+    }
+    throw new Error(`timed out: ${what}\n${[...new Set(views)].join('\n')}`)
+  }
+  const press = (a) => click(director, `[data-act=${a}]:not(:disabled)`)
+  const can = (a) => js(director, `!!document.querySelector('[data-act=${a}]:not(:disabled)')`)
+  const main = () => js(director, `document.querySelector('.desk .primary')?.innerText.trim()`)
+  const shotAll = async (name) => {
+    await shots(wins[5], `${name}-player`)
+    await shots(director, `${name}-director`)
+  }
+  const active = (v) => v.tiles.find((t) => t.active)?.id
+  const alive = (v) => v.tiles.filter((t) => t.hearts > 0)
+  const marks = (v) => v.tiles.map((t) => t.marks).join('|')
+
+  let v = await step('first round', (v) => v.tiles.length === 9 && v.phase.includes('Runde 1'))
+  // Nine players with 3 hearts each need hundreds of questions, so the director's heart correction shortens it.
+  await click(director, '[data-do=adjust]')
+  await until('correction buttons', () => js(director, `!!document.querySelector('[data-act=hearts]')`))
+  for (const [i, t] of v.tiles.entries()) {
+    for (let n = 0; n < (i < 2 ? 1 : 2); n++) {
+      const h = (await step('before', () => true)).tiles[i].hearts
+      await click(director, `[data-act=hearts][data-id="${t.id}"][data-delta="-1"]`)
+      await step('heart taken', (v) => v.tiles[i].hearts === h - 1)
+    }
+  }
+  await shots(director, 'hearts-adjust')
+  await fullscreen(wins[9], 'a running game in a second window')
+  await click(director, '[data-do=adjust]')
+
+  let questions = 0
+  let votes = 0
+  const seen = new Set()
+  const done = {}
+  for (;;) {
+    v = await step('stable', () => true)
+    if (v.phase === 'Spielende') break
+    const label = await main()
+    if (v.phase.includes('Fragerunde') || v.phase.includes('Stechen')) {
+      if (label !== 'Nächste Frage') {
+        const before = v
+        await press('next')
+        v = await step('round evaluated', (x) => x.phase !== before.phase || x.card !== before.card)
+        continue
+      }
+      await press('next')
+      v = await step('question', (x) => x.card !== v.card && active(x))
+      questions++
+      assert.ok(!seen.has(v.card), `repeated: ${v.card}`)
+      seen.add(v.card)
+      const who = active(v)
+      if (!done.joker) {
+        done.joker = true
+        await shotAll('hearts-question')
+        await click(win(who), '.pass [data-do=adjust]')
+        await until('receiver can be chosen', () => js(win(who), `document.querySelectorAll('[data-act=joker]').length === 8`))
+        await shots(win(who), 'hearts-joker')
+        const to = v.tiles.at(-1).id
+        await click(win(who), `[data-act=joker][data-id="${to}"]`)
+        v = await step('question handed on', (x) => active(x) === to && !x.tiles.find((t) => t.id === who).joker)
+        console.log('ok   joker hands the question on')
+      }
+      if (questions === 5) {
+        const i = seats.indexOf(v.tiles[1].id)
+        const before = v.tiles[1]
+        wins[i].destroy()
+        await until('lost player is marked in the game', async () => JSON.parse(await shared(host)).tiles[1].away)
+        await add(i)
+        v = await step('player is back', (x) => !x.tiles[1].away)
+        assert.deepEqual({ ...v.tiles[1], active: before.active }, before)
+        console.log('ok   lost player is back with hearts and joker')
+      }
+      const before = marks(v)
+      const right = questions % 3 !== 0
+      await press(right ? 'right' : 'wrong')
+      await step('ruling', (x) => marks(x) !== before)
+      if (questions === 2) {
+        await press('undo')
+        await step('undone', (x) => marks(x) === before)
+        await press(right ? 'right' : 'wrong')
+        await step('ruled again', (x) => marks(x) !== before)
+      }
+    } else if (await can('closeVote')) {
+      const voters = alive(v)
+      // The first vote ties twice, with one person not voting. Later ones are clear.
+      const tying = votes < 2
+      const voting = tying ? voters.slice(0, 8) : voters
+      for (const [i, t] of voting.entries()) {
+        const target = voters[i < 2 ? 1 - i : tying ? i % 2 : 0]
+        // The first vote goes through the markers with a real mouse, after reading the panel there.
+        const markers = `.markers[data-act=vote][data-id="${target.id}"]`
+        if (votes === 0 && i === 0) {
+          const w = win(t.id)
+          const panel = () => js(w, `document.querySelector('.wrongs:popover-open')?.innerText ?? ''`)
+          await mouse(w, markers, 'mouseMove')
+          await until('the panel opens on hover', async () => (await panel()).includes('Antwort: '))
+          const open = await panel()
+          await sleep(2500)
+          assert.equal(await panel(), open, 'open while the clock runs')
+          await shots(w, 'hearts-wrong')
+          await mouse(w, '.phase', 'mouseMove')
+          await until('the panel closes', async () => !(await panel()))
+          w.showInactive()
+          w.focus()
+          await js(w, `document.querySelector(${JSON.stringify(markers)}).focus({ focusVisible: true })`)
+          await until('the panel opens on keyboard focus', async () => (await panel()) === open)
+          w.hide()
+          await mouse(w, markers, 'mouseMove', 'mouseDown', 'mouseUp')
+          await step('vote through the markers', (x) => x.tiles.find((y) => y.id === t.id).voted)
+          assert.equal(await js(w, `document.querySelector('.tile.is-chosen').dataset.key`), target.id)
+          console.log('ok   a click on the markers casts the vote')
+        } else await click(win(t.id), `.vote[data-id="${target.id}"]`)
+      }
+      v = await step('all voted', (x) => x.tiles.filter((t) => t.voted).length === voting.length)
+      assert.ok(v.tiles.every((t) => t.votes === null), 'no totals before the count')
+      if (votes === 0) await shotAll('hearts-vote')
+      votes++
+      await press('closeVote')
+      v = await step('counted', (x) => x.phase.includes('Ergebnis') && x.tiles.some((t) => t.votes !== null))
+      if (v.card.includes('Gleichstand')) console.log(`ok   vote ${votes} ends in a tie`)
+      else if (!done.loss) {
+        done.loss = true
+        await shot(wins[5], 'hearts-loss', 1280, 720)
+        await sleep(3500)
+        await shots(wins[5], 'hearts-reveal')
+      }
+    } else if (await can('runoff')) {
+      await press('runoff')
+      await step('runoff', (x) => x.phase.includes('Stichwahl'))
+      if (!done.runoff) await shots(wins[5], 'hearts-runoff')
+      done.runoff = true
+    } else if (await can('decide')) {
+      if (!done.decide) await shots(director, 'hearts-decide')
+      done.decide = true
+      const before = v.tiles.reduce((n, t) => n + t.hearts, 0)
+      await press('decide')
+      await step('decided', (x) => x.tiles.reduce((n, t) => n + t.hearts, 0) === before - 1)
+      console.log('ok   the director settles the second tie')
+    } else {
+      const before = v
+      await press('next')
+      await step('on', (x) => x.phase !== before.phase)
+    }
+  }
+  assert.equal(alive(v).length, 1)
+  assert.ok(done.runoff && done.decide && done.loss && done.joker)
+  console.log(`ok   ${questions} questions and ${votes} votes, same state after every step, one winner: ${v.card.split('\n').at(-1)}`)
+  await shotAll('hearts-over')
+  await click(host, '[data-do=stop]')
+  await until('back in the lobby everywhere', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('In der Lobby')) && (await same(wins)))
+}
+
+// Can two PCs without any direct path still talk? Forces everything through the TURN servers.
+async function relay() {
+  const force = `(() => { const R = RTCPeerConnection; window.RTCPeerConnection = class extends R { constructor(c) { super({ ...c, iceTransportPolicy: 'relay' }) } } })()`
+  const host = await first
+  await ready(host)
+  await js(host, force)
+  await enter(host, 'Host', 0)
+  await until('lobby opens', () => code(host))
+  const guest = createWindow()
+  await ready(guest)
+  await js(guest, force)
+  await enter(guest, 'Gast', 1, await code(host))
+  try {
+    await until('guest joins through TURN only', () => code(guest), 40_000)
+  } finally {
+    const text = await diagnose(guest)
+    writeFileSync(path.join(OUT, 'diagnose-relay.txt'), text)
+    console.log(text)
+  }
+}
+
+/** Frame times of one visible window with 9 live pictures, while 9 more windows run on the same PC. Uses the GPU, so the cameras are drawn. */
+async function frames() {
+  const { host, wins } = await open(10, 'wackelkandidat')
+  const seats = await Promise.all(names.map(async (n) => (await row(host, n)).split('|')[0]))
+  for (const [i, w] of wins.slice(0, 9).entries()) {
+    await js(w, `navigator.mediaDevices.getUserMedia = async () => {
+      const c = document.createElement('canvas'); c.width = 320; c.height = 180
+      const g = c.getContext('2d'); let n = 0
+      setInterval(() => { n++; g.fillStyle = 'hsl(${i * 40} 40% 35%)'; g.fillRect(0, 0, 320, 180); g.fillStyle = '#edc'; g.beginPath(); g.arc(160 + 60 * Math.sin(n / 9), 90, 45, 0, 7); g.fill() }, 66)
+      return c.captureStream(15)
+    }; 0`)
+    await click(w, '[data-do=cam]')
+    await sleep(700)
+  }
+  await until('9 pictures play in all 10 windows', async () => (await Promise.all(wins.map(playing))).every((n) => n === 9), 40_000)
+  await click(host, `.tile[data-key="${seats[2]}"] .pick`)
+  await until('start button for the host', () => js(host, `!!document.querySelector('[data-do=start]')`))
+  // An occluded window draws no frames.
+  host.setAlwaysOnTop(true)
+  host.showInactive()
+  await click(host, '[data-do=start]')
+  await sleep(1500)
+  await js(host, `window.gaps = []; { let last = performance.now(); const f = (t) => { gaps.push(t - last); last = t; requestAnimationFrame(f) }; requestAnimationFrame(f) }; 0`)
+  const measure = async (what, run) => {
+    await js(host, 'gaps.length = 0')
+    await run()
+    const g = (await js(host, 'gaps.slice(2)')).sort((a, b) => a - b)
+    const at = (p) => g[Math.floor((g.length - 1) * p)].toFixed(1)
+    console.log(`${what}: ${g.length} frames, median ${at(0.5)} ms, 95 % ${at(0.95)}, 99 % ${at(0.99)}, longest ${at(1)}, over 33 ms: ${g.filter((x) => x > 33.4).length}`)
+    assert.ok(g.length > 60 && Number(at(0.99)) < 33.4, `${what} stutters`)
+  }
+  const press = (a) => js(wins[2], `document.querySelector('[data-act=${a}]:not(:disabled)')?.click()`)
+  await measure('quiet', () => sleep(6000))
+  await measure('27 questions, tiles light up', async () => {
+    for (let i = 0; i < 27; i++) for (const a of ['next', i % 3 ? 'right' : 'wrong']) { await press(a); await sleep(250) }
+  })
+  await press('next')
+  await until('vote is open', () => js(host, `!!document.querySelector('.vote')`))
+  await measure('vote and heart loss', async () => {
+    for (const w of wins.filter((_, i) => i !== 2)) { await js(w, `document.querySelector('.vote')?.click()`); await sleep(200) }
+    await press('closeVote')
+    await sleep(4500)
+  })
+}
+
+app.whenReady().then(async () => {
+  try {
+    await { lobby, ten, game, hearts, relay, frames }[scenario]()
+    console.log(`PASS ${scenario}`)
+    app.exit(0)
+  } catch (e) {
+    console.error(`FAIL ${scenario}`, e)
+    app.exit(1)
+  }
+})
