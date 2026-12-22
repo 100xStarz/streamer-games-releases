@@ -4,9 +4,9 @@ import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import '../../src/style.css'
 import '../../src/ui/game.css'
 import { punktewandScreen } from '../../src/games/punktewand/screen.ts'
-import bank from '../../src/games/punktewand/questions.json' with { type: 'json' }
 import walls from '../../src/games/punktewand/topics.json' with { type: 'json' }
 import wackel from '../../src/games/wackelkandidat/questions.json' with { type: 'json' }
+import { columns } from '../../src/games/punktewand/rules.ts'
 import type { PunktewandView } from '../../src/games/punktewand/rules.ts'
 import { wackelkandidatScreen } from '../../src/games/wackelkandidat/screen.ts'
 import type { Candidate, WackelkandidatView } from '../../src/games/wackelkandidat/rules.ts'
@@ -40,6 +40,7 @@ const wall: PunktewandView = {
   phase: 'board', directorId: 'p0', turnId: rivals.length > 2 ? 'p3' : 'p2', topic: null, setup: null, canUndo: true,
   categories: (topicNo ? walls.topics[+topicNo]!.categories.map((c) => c.name) : ['Minecraft', 'Retro-Spiele', 'Internetkultur', 'Counter-Strike', 'Erdkunde', 'Essen & Trinken']).map((name, i) => ({
     name,
+    topic: null,
     open: [i % 2 === 0, i !== 3, i < 4, true, i !== 1],
   })),
   scores: rivals.map((p, i) => ({ id: p.id, score: [700, -200, 1100, 0, 400, 300, -500, 900, 100][i]! })),
@@ -51,7 +52,7 @@ const asked: PunktewandView['question'] = {
   answer: null, buzzers: 'open', buzzed: null, lockedOut: [], solvedBy: null,
 }
 const longest = (all: { answer: string; accepted: string[] }[]) => all.reduce((a, b) => (b.answer.length + b.accepted.join().length > a.answer.length + a.accepted.join().length ? b : a))
-const wallSecret = longest([...bank.categories, ...walls.topics.flatMap((t) => t.categories)].flatMap((c) => c.questions))
+const wallSecret = longest(columns.flatMap((c) => c.questions))
 const wobbleSecret = longest(wackel.questions)
 
 // The longest questions show whether the panel has room enough.
@@ -80,8 +81,17 @@ const revealed: WackelkandidatView = {
 }
 
 const picking: PunktewandView = {
-  ...wall, phase: 'setup', canUndo: false, categories: [], scores: wall.scores.map((s) => ({ ...s, score: 0 })),
-  setup: bank.categories.map((c, i) => ({ id: c.id, name: c.name, fresh: i !== 7, picked: i % 6 === 2 })),
+  ...wall, phase: 'setup', turnId: null, canUndo: false, categories: [], scores: wall.scores.map((s) => ({ ...s, score: 0 })),
+  setup: { places: Array(6).fill(null), played: columns.filter((_, i) => i % 23 === 7).map((c) => c.id) },
+}
+// The longest names, a mixed category, a drawn one and the longest player name.
+const [strafen, snacks] = ['t-sagen-unterwelt-strafen', 't-2000er-suesses-snacks']
+const places = [{ id: strafen, by: 'p1' }, { id: 'essen', by: 'p2' }, { id: snacks, by: rivals.length > 2 ? 'p3' : 'p2' }, { id: 't-weihnachten-lieder', by: null }, { id: 't-zelda-figuren', by: 'p0' }, { id: 't-disney-prinzessinnen', by: null }]
+const some: PunktewandView = { ...picking, setup: { ...picking.setup!, places: places.map((p, i) => (i === 1 || i === 4 ? null : p)) } }
+const all: PunktewandView = { ...picking, setup: { ...picking.setup!, places } }
+const mixedWall: PunktewandView = {
+  ...wall,
+  categories: places.map(({ id }, i) => { const c = columns.find((x) => x.id === id)!; return { name: c.name, topic: c.topic ?? null, open: wall.categories[i]!.open } }),
 }
 
 // Some of them partly played.
@@ -97,7 +107,15 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   library: () => shelf(2),
   'library-12': () => shelf(12),
   topics: () => page(topicWall(topics, 't-minecraft', players)),
-  setup: () => punktewandScreen(picking, table('p0')),
+  setup: () => punktewandScreen(some, table('p0')),
+  'setup-empty': () => punktewandScreen(picking, table('p0')),
+  'setup-full-end': () => punktewandScreen(all, table('p0')),
+  'setup-player': () => punktewandScreen(picking, table('p1')),
+  'setup-player-some-end': () => punktewandScreen(some, table('p1')),
+  'setup-player-full': () => punktewandScreen(all, table('p1')),
+  'board-mixed': () => punktewandScreen(mixedWall, table('p1')),
+  'ask-mixed': () => punktewandScreen({ ...mixedWall, question: { ...asked, category: 0 } }, table('p1')),
+  'ask-mixed-director': () => punktewandScreen({ ...mixedWall, question: { ...asked, category: 2, buzzed: 'p2' }, secret: wallSecret }, table('p0')),
   adjust: () => punktewandScreen({ ...wall, topic: 'League of Legends' }, table('p0')),
   ranking: () => punktewandScreen({ ...wall, phase: 'ranking' }, table('p1')),
   board: () => punktewandScreen(wall, table('p1')),
@@ -143,6 +161,12 @@ if (seat) {
 if (scene.startsWith('roster')) {
   document.querySelector<HTMLElement>('[popovertarget=roster]')!.click()
   render(document.querySelector('#app')!, view())
+}
+// The list of columns, scrolled to its end in every window size.
+if (scene.endsWith('-end')) {
+  const toEnd = () => { const list = document.querySelector('.columns')!; list.scrollTop = list.scrollHeight }
+  toEnd()
+  addEventListener('resize', () => requestAnimationFrame(toEnd))
 }
 // The heart moment ends by itself. Hold it for the picture.
 document.querySelector<HTMLElement>('.is-brief')?.style.setProperty('animation', 'none')

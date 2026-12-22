@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import bank from '../src/games/punktewand/questions.json' with { type: 'json' }
 import topicBank from '../src/games/punktewand/topics.json' with { type: 'json' }
+import { columns } from '../src/games/punktewand/rules.ts'
 import type { PunktewandView } from '../src/games/punktewand/rules.ts'
 import { Host } from '../src/net/host.ts'
 import { BaseClient } from './client.ts'
@@ -9,6 +10,9 @@ import { BaseClient } from './client.ts'
 class Client extends BaseClient {
   get game() { return this.state.view.game as PunktewandView }
   get q() { return this.game.question! }
+  /** The ids in the filled places. */
+  get picked() { return this.game.setup!.places.flatMap((p) => p?.id ?? []) }
+  by(id: string) { return this.game.setup!.places.find((p) => p?.id === id)?.by }
   score(of: Client) { return this.game.scores.find((s) => s.id === of.id)?.score }
 }
 
@@ -59,20 +63,143 @@ test('only the host starts, with a director and 3 people', () => {
   assert.deepEqual(a.game.scores.map((s) => s.id).includes(b.id), false)
 })
 
-test('the director picks exactly 6 categories', () => {
-  const { anna, dora } = table()
+test('director and players pick exactly 6 categories together', () => {
+  const { anna, ben, cem, dora } = table()
   const ids = bank.categories.map((c) => c.id)
-  anna.act('pick', { id: ids[0] })
-  assert.equal(anna.game.setup!.filter((c) => c.picked).length, 0)
-  for (const id of ids.slice(0, 5)) dora.act('pick', { id })
+  for (const [i, c] of [anna, dora, ben, anna, cem].entries()) c.act('pick', { id: ids[i] })
+  assert.deepEqual(cem.game.setup!.places, [anna, dora, ben, anna, cem].map((c, i) => ({ id: ids[i], by: c.id }) as object | null).concat(null))
   dora.act('begin')
   assert.equal(dora.game.phase, 'setup')
   dora.act('pick', { id: ids[5] })
-  dora.act('pick', { id: ids[6] })
-  assert.equal(dora.game.setup!.filter((c) => c.picked).length, 6)
+  for (const c of [anna, dora]) c.act('pick', { id: ids[6] })
+  assert.deepEqual(dora.picked, ids.slice(0, 6), 'a seventh is refused')
+  for (const c of [anna, ben, cem]) c.act('begin')
+  assert.equal(dora.game.phase, 'setup', 'only the director begins')
   dora.act('begin')
-  assert.deepEqual(anna.game.categories.map((c) => c.name), bank.categories.slice(0, 6).map((c) => c.name))
+  assert.deepEqual(anna.game.categories.map((c) => [c.name, c.topic]), bank.categories.slice(0, 6).map((c) => [c.name, null]))
   assert.ok(anna.game.categories.every((c) => c.open.length === 5 && c.open.every(Boolean)))
+
+  const before = dora.game
+  for (const c of [anna, dora]) {
+    c.act('pick', { id: ids[8] })
+    c.act('unpick', { id: ids[0] })
+  }
+  dora.act('shuffle')
+  assert.deepEqual(dora.game, before, 'nothing changes after the start')
+})
+
+test('two people click the same column: it stays, and belongs to the first', () => {
+  const { anna, ben, dora } = table()
+  const { id } = columns[40]!
+  for (const c of [ben, anna, ben, dora]) c.act('pick', { id })
+  assert.deepEqual(dora.picked, [id])
+  assert.equal(dora.by(id), ben.id)
+})
+
+test('players remove their own and drawn columns, the director any', () => {
+  const { anna, ben, dora } = table()
+  const [a, b, c] = columns.slice(100).map((x) => x.id) as [string, string, string]
+  ben.act('pick', { id: a })
+  dora.act('pick', { id: b })
+  anna.act('unpick', { id: a })
+  anna.act('unpick', { id: b })
+  anna.act('unpick', { id: c })
+  assert.deepEqual(dora.picked, [a, b], 'neither those of a player nor of the director')
+  ben.act('unpick', { id: a })
+  assert.deepEqual(dora.picked, [b])
+  assert.equal(dora.game.setup!.places[1]!.id, b, 'the others keep their place')
+  anna.act('pick', { id: c })
+  assert.equal(dora.game.setup!.places[0]!.id, c, 'the free place is filled again')
+  dora.act('unpick', { id: c })
+  dora.act('shuffle')
+  const drawn = dora.picked.find((id) => id !== b)!
+  assert.equal(dora.by(drawn), null)
+  anna.act('unpick', { id: drawn })
+  assert.equal(dora.picked.length, 5)
+  assert.ok(!dora.picked.includes(drawn))
+})
+
+test('only the director shuffles, and what people picked stays in its place', () => {
+  const { anna, ben, dora } = table()
+  const [a, b] = [columns[5]!.id, columns[200]!.id]
+  anna.act('pick', { id: a })
+  anna.act('shuffle')
+  assert.deepEqual(dora.picked, [a])
+  dora.act('pick', { id: b })
+  const seen = new Set<string>()
+  for (let n = 0; n < 60; n++) {
+    dora.act('shuffle')
+    assert.deepEqual(ben.game.setup!.places.slice(0, 2), [{ id: a, by: anna.id }, { id: b, by: dora.id }])
+    assert.equal(new Set(ben.picked).size, 6)
+    for (const p of ben.game.setup!.places.slice(2)) {
+      assert.equal(p!.by, null)
+      seen.add(p!.id)
+    }
+  }
+  assert.ok([...seen].some((id) => id.startsWith('t-')) && [...seen].some((id) => !id.startsWith('t-')), 'draws from all columns')
+})
+
+test('picks of a kicked player count as drawn, those of an offline player stay theirs', () => {
+  const { host, anna, ben, cem, dora } = table()
+  const [b, c] = [columns[60]!.id, columns[70]!.id]
+  ben.act('pick', { id: b })
+  cem.act('pick', { id: c })
+  host.drop(cem)
+  assert.equal(dora.by(c), cem.id)
+  anna.act('unpick', { id: c })
+  host.receive(anna, { t: 'kick', id: ben.id })
+  assert.deepEqual([dora.picked, dora.by(b)], [[b, c], null])
+  anna.act('unpick', { id: b })
+  assert.deepEqual(dora.picked, [c])
+  const back = new Client(host, 'Cem')
+  back.act('unpick', { id: c })
+  assert.deepEqual(dora.picked, [])
+})
+
+test('each of the 354 columns can be picked while nothing is played', () => {
+  const { anna, dora } = table()
+  assert.equal(new Set(columns.map((c) => c.id)).size, 354)
+  assert.deepEqual(dora.game.setup!.played, [])
+  for (const { id } of columns) {
+    anna.act('pick', { id })
+    assert.deepEqual(dora.picked, [id])
+    anna.act('unpick', { id })
+  }
+  assert.deepEqual(dora.picked, [])
+})
+
+test('a topic column is shared between "Gemischt" and its topic, and partly played it is refused', () => {
+  const zelda = topicBank.topics.find((t) => t.id === 't-zelda')!
+  const { host, anna, ben, dora } = table()
+  const lobby = (id: string) => anna.state.view.topics.find((t) => t.id === id)!.left
+  const restart = (topic: string) => {
+    host.receive(anna, { t: 'stop' })
+    host.receive(anna, { t: 'topic', id: topic })
+    host.receive(anna, { t: 'start' })
+  }
+  ben.act('pick', { id: zelda.categories[0]!.id })
+  dora.act('shuffle')
+  // Only the picked column may come from Zelda.
+  while (dora.picked.filter((id) => id.startsWith('t-zelda')).length > 1) dora.act('shuffle')
+  dora.act('begin')
+  assert.deepEqual([ben.game.topic, ben.game.categories[0]!.name, ben.game.categories[0]!.topic], [null, 'Figuren', 'Zelda'])
+  for (const value of [100, 200, 300, 400, 500]) {
+    dora.act('open', { category: 0, value })
+    assert.equal(dora.q.text, zelda.categories[0]!.questions.find((q) => q.value === value)!.question)
+    dora.act('skip')
+  }
+  host.receive(anna, { t: 'stop' })
+  assert.deepEqual([lobby('t-zelda'), lobby('mix')], [25, 2065])
+
+  restart('t-zelda')
+  assert.deepEqual(ben.game.categories.map((c) => [c.topic, c.open[0]]), zelda.categories.map((_, i) => [null, i > 0]))
+  dora.act('open', { category: 1, value: 100 })
+  dora.act('skip')
+
+  restart('mix')
+  assert.deepEqual(ben.game.setup!.played, zelda.categories.slice(0, 2).map((c) => c.id))
+  for (const c of [ben, dora]) for (const { id } of zelda.categories.slice(0, 3)) c.act('pick', { id })
+  assert.deepEqual(dora.picked, [zelda.categories[2]!.id])
 })
 
 test('the turn player answers first, then the first buzz wins and locks the others', () => {
@@ -284,8 +411,13 @@ test('nobody but the director may use the director tools', () => {
   assert.deepEqual(dora.game, before)
 })
 
-test('no message to a non-director contains an answer before the reveal', () => {
-  const t = playing()
+for (const kind of ['drawn', 'topic'] as const) test(`no message to a non-director contains an answer before the reveal: ${kind} columns`, () => {
+  const t = kind === 'drawn' ? playing() : table()
+  if (kind === 'topic') {
+    for (const topic of topicBank.topics.slice(0, 6)) t.ben.act('pick', { id: topic.categories[0]!.id })
+    t.dora.act('begin')
+    assert.deepEqual(t.ben.game.categories.map((c) => c.topic), topicBank.topics.slice(0, 6).map((x) => x.name))
+  }
   const { anna, ben, cem, dora } = t
   const others = [anna, ben, cem]
   let seen = 0
@@ -441,9 +573,9 @@ test('questions never repeat in a lobby session, and old ones come back after a 
   const old = bank.categories[0]!.questions.filter((q) => q.value === 100).map((q) => q.id)
   const { host, anna, dora, saved } = table(old)
   assert.equal(anna.state.view.resettable, 3)
-  assert.equal(dora.game.setup![0]!.fresh, false)
+  assert.deepEqual(dora.game.setup!.played, [bank.categories[0]!.id])
   dora.act('pick', { id: bank.categories[0]!.id })
-  assert.equal(dora.game.setup![0]!.picked, false)
+  assert.deepEqual(dora.picked, [])
 
   const texts: string[] = []
   // 24 categories hold three games of the same six, so play the same six three times.
@@ -462,9 +594,20 @@ test('questions never repeat in a lobby session, and old ones come back after a 
     host.receive(anna, { t: 'start' })
   }
   assert.equal(new Set(texts).size, 90)
-  assert.equal(dora.game.setup![0]!.fresh, true, 'reset brings the old ones back')
-  assert.equal(dora.game.setup![1]!.fresh, false, 'but not those of this session')
+  assert.deepEqual(dora.game.setup!.played, bank.categories.slice(1, 7).map((c) => c.id), 'reset brings the old ones back, but not those of this session')
   assert.equal(saved().length, 90)
+})
+
+test('malformed column ids change nothing during setup', () => {
+  const { ben, dora } = table()
+  ben.act('pick', { id: columns[0]!.id })
+  const before = dora.game
+  for (const c of [ben, dora]) {
+    for (const a of ['pick', 'unpick']) {
+      for (const id of [undefined, null, 0, NaN, '', 'nothing', 'constructor', 't-zelda', {}, [columns[1]!.id], [columns[0]!.id]]) c.act(a, { id })
+    }
+  }
+  assert.deepEqual(dora.game, before)
 })
 
 test('malformed actions change nothing and never crash the host', () => {

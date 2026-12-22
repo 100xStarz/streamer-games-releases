@@ -4,7 +4,7 @@ eigenen Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-1.4.0.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-1.5.0.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
@@ -16,7 +16,7 @@ INSTALLIEREN
 NEU IN 1.1.0
 - Neuer Look: dunkles Glas, Spielauswahl mit Covern, neues App-Symbol.
 - Avatare: Figur, Ausdruck, Zubehör und Farbe stellt ihr selbst zusammen.
-- Punktewand mit 54 Themen, dazu "Gemischt" mit 30 Kategorien.
+- Punktewand mit 54 Themen, dazu "Gemischt" mit 354 Kategorien.
 - Über 1900 neue Fragen, viele davon Fangfragen.
 
 
@@ -43,7 +43,8 @@ sie ab. Erst dann öffnen sich die Buzzer für alle anderen: Knopf oder Leertast
 Auch dabei gilt: richtig bringt Punkte, falsch kostet welche, und der Rest darf
 weiter buzzern.
 Der Host wählt vorher das Thema, zum Beispiel Minecraft: Dann passen alle sechs
-Kategorien dazu. Bei "Gemischt" sucht die Leitung sechs Kategorien aus.
+Kategorien dazu. Bei "Gemischt" sucht ihr zusammen sechs von 354 Kategorien aus:
+Alle dürfen freie Plätze füllen, die Leitung mischt den Rest und startet.
 Ein Thema hat 30 Fragen. Gespielte Felder bleiben leer, bis der Host die Fragen
 zurücksetzt.
 

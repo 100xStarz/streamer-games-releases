@@ -13,6 +13,8 @@ app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
 app.commandLine.appendSwitch('use-fake-device-for-media-stream')
 // Chromium's fake camera crashes the capture service when the GPU is on.
 if (scenario !== 'frames') app.commandLine.appendSwitch('disable-gpu')
+// A hidden window never plays the scroll animation, so wheel and keys have to scroll at once.
+app.commandLine.appendSwitch('disable-smooth-scrolling')
 app.on('browser-window-created', (_e, w) => w.hide())
 const first = new Promise((r) => app.once('browser-window-created', (_e, w) => r(w)))
 
@@ -32,6 +34,7 @@ async function until(what, check, ms = 30_000) {
     if (await check()) return console.log(`ok   ${what} (${((Date.now() - start) / 1000).toFixed(1)} s)`)
     await sleep(150)
   }
+  console.log(`FAIL waiting for: ${what}`)
   for (const w of BrowserWindow.getAllWindows().slice(0, 2)) console.log(await Promise.all(BrowserWindow.getAllWindows().map(playing)), await js(w, `JSON.stringify([...document.querySelectorAll('video')].map((v) => [v.dataset.player, v.videoWidth, v.paused, v.currentTime, v.srcObject?.active, document.visibilityState]))`), '\n', await diagnose(w), await text(w))
   throw new Error(`timed out: ${what}`)
 }
@@ -65,7 +68,8 @@ async function shot(w, name, width, height) {
   await fits(w, `${name} ${width}x${height}`)
 }
 async function fits(w, what) {
-  const spill = await js(w, `[...document.querySelectorAll('#app *:not(.avatar *)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).opacity !== '0' && (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1) }).map((e) => e.getAttribute('class') || e.tagName).slice(0, 5).join()`)
+  // What is scrolled away inside the list of columns is meant to be out of sight.
+  const spill = await js(w, `[...document.querySelectorAll('#app *:not(.avatar *, .columns *)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).opacity !== '0' && (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1) }).map((e) => e.getAttribute('class') || e.tagName).slice(0, 5).join()`)
   assert.equal(spill, '', `${what} runs out of the window: ${spill}`)
 }
 const mouse = async (w, sel, ...types) => {
@@ -278,11 +282,44 @@ async function game() {
   }
 
   await step('setup', (v) => v[0]?.includes('Minecraft'))
+  // A guest scrolls down with the wheel and picks a topic column with the mouse. Everyone sees whose it is.
+  const guest = wins[5]
+  const at = () => js(guest, `document.querySelector('.columns').scrollTop`)
+  const [figuren, orte] = ['t-harrypotter-figuren', 't-harrypotter-orte'].map((id) => `.topicpick[data-id=${id}]`)
+  const chosen = (w) => js(w, `[...document.querySelectorAll('.place')].map((p) => p.innerText.replace(/\\s+/g, ' ').trim()).join('|')`)
+  const everywhere = async (check) => (await Promise.all(wins.map(chosen))).every(check)
+  const [x, y] = await js(guest, `(() => { const r = document.querySelector('.columns').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map(Math.round) })()`)
+  // A hidden window can lose the first turn of the wheel right after the screen changed.
+  await until('the mouse wheel scrolls the list', async () => {
+    guest.webContents.sendInputEvent({ type: 'mouseWheel', x, y, deltaX: 0, deltaY: -300, canScroll: true })
+    return (await at()) > 0
+  })
+  // The other turns still arrive.
+  await sleep(1000)
+  await js(guest, `document.querySelector('${figuren}').scrollIntoView({ block: 'center' })`)
+  await sleep(500)
+  const before = await at()
+  assert.ok(before > 400)
+  await mouse(guest, figuren, 'mouseDown', 'mouseUp')
+  await until("the guest's column with their name in all windows", () => everywhere((c) => c === `Harry Potter Figuren ${names[5]}`))
+  await click(director, orte)
+  await until('and the one of the director', () => everywhere((c) => c === `Harry Potter Figuren ${names[5]}|Harry Potter Orte ${names[2]}`))
+  assert.equal(await at(), before, 'the list stays where the guest scrolled to')
+  assert.equal(await js(guest, `document.querySelector('.place[data-id=t-harrypotter-orte]').disabled`), true, 'a guest cannot remove the pick of the director')
+  await js(guest, `document.querySelector('.columns').focus()`)
+  await until('the keyboard scrolls the list', async () => {
+    for (const type of ['keyDown', 'keyUp']) guest.webContents.sendInputEvent({ type, keyCode: 'PageDown' })
+    return (await at()) > before
+  })
+  await shots(guest, 'game-setup-guest')
   await press('shuffle')
   await until('6 categories picked', () => js(host, `document.querySelectorAll('.topicpick[aria-pressed=true]').length === 6`))
+  assert.ok(await everywhere((c) => c.startsWith(`Harry Potter Figuren ${names[5]}|Harry Potter Orte ${names[2]}|`) && c.split('|').length === 6), 'shuffling keeps what people picked')
   await shotAll('game-setup')
   await press('begin')
   await step('board', (v) => v[1] === 30)
+  // Drawn columns of this topic are used up in its own wall later.
+  const minecraft = await js(host, `[...document.querySelectorAll('.board h2 small')].filter((s) => s.textContent === 'Minecraft').length`)
   console.log('ok   board with 30 tiles in all 10 windows')
 
   const expected = {}
@@ -412,7 +449,7 @@ async function game() {
   await until('everyone sees the topic', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('Thema: Minecraft')))
   await shots(host, 'lobby-topic')
   await click(host, '[data-do=start]')
-  await step('Minecraft wall', (v) => v[1] === 30 && ['Mobs', 'Nether & End', 'Rund ums Spiel'].every((c) => v[0].includes(c)))
+  await step('Minecraft wall', (v) => v[1] === 30 - 5 * minecraft && ['Mobs', 'Nether & End', 'Rund ums Spiel'].every((c) => v[0].includes(c)))
   await shots(host, 'game-topic')
   console.log('ok   a whole wall about one topic in all 10 windows')
 }

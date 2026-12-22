@@ -18,12 +18,17 @@ export interface Question {
 export interface Category {
   id: string
   name: string
+  /** Where a topic's column comes from. A name like "Orte" says little without it. */
+  topic?: string
   questions: Question[]
 }
 
-/** "Gemischt" lets the director pick six categories. Every other topic is one whole wall. */
+/** Everything "Gemischt" offers: the mixed categories, then the columns of all topics. */
+export const columns: Category[] = [...bank.categories, ...topics.flatMap((t) => t.categories.map((c) => ({ ...c, topic: t.name })))]
+
+/** In "Gemischt" the table picks six columns. Every other topic is one whole wall. */
 export const punktewandTopics = (used: UsedQuestions): Topic[] =>
-  [{ id: 'mix', name: 'Gemischt', group: '', categories: bank.categories }, ...topics].map(({ id, name, group, categories }) => {
+  [{ id: 'mix', name: 'Gemischt', group: '', categories: columns }, ...topics].map(({ id, name, group, categories }) => {
     const all = categories.flatMap((c) => c.questions)
     return { id, name, group, left: all.filter((q) => !used.has(q.id)).length, total: all.length }
   })
@@ -36,9 +41,10 @@ export interface PunktewandView {
   turnId: string | null
   /** Name of the chosen topic, null for a mixed wall. */
   topic: string | null
-  /** Only during setup. `fresh` is false when a value has no unasked question left. */
-  setup: { id: string; name: string; fresh: boolean; picked: boolean }[] | null
-  categories: { name: string; open: boolean[] }[]
+  /** Only during setup: the six places, and the ids of columns where a value has no unasked question left. */
+  setup: { places: (Place | null)[]; played: string[] } | null
+  /** `topic` is null for mixed categories, and in a game about a single topic. */
+  categories: { name: string; topic: string | null; open: boolean[] }[]
   scores: { id: string; score: number }[]
   question: {
     category: number
@@ -54,6 +60,12 @@ export interface PunktewandView {
   } | null
   canUndo: boolean
   secret: { answer: string; accepted: string[] } | null
+}
+
+/** A column in one of the six places. `by` is null when it was drawn, or when that person was removed. */
+export interface Place {
+  id: string
+  by: string | null
 }
 
 interface Open {
@@ -76,14 +88,13 @@ interface Ruling {
 
 export class Punktewand implements Running {
   private phase: PunktewandView['phase'] = 'setup'
-  private picked: string[] = []
-  private wall: { name: string; cells: (Question | null)[] }[] = []
+  private places: (Place | null)[] = Array(CATEGORY_COUNT).fill(null)
+  private wall: { name: string; topic: string | null; cells: (Question | null)[] }[] = []
   /** Players without an entry have 0 points, so latecomers can simply join in. */
   private scores = new Map<string, number>()
   private question: Open | null = null
   private rulings: Ruling[] = []
   private used: UsedQuestions
-  private bank: Category[] = bank.categories
   private topic: string | null = null
   private turnId: string | null = null
   /** Everyone in seat order while the turn player was last at the table, so a removed one still has a place in it. */
@@ -108,9 +119,9 @@ export class Punktewand implements Running {
       topic: this.topic,
       setup:
         this.phase === 'setup'
-          ? this.bank.map((c) => ({ id: c.id, name: c.name, fresh: this.isFresh(c), picked: this.picked.includes(c.id) }))
+          ? { places: this.places, played: columns.filter((c) => !this.isFresh(c)).map((c) => c.id) }
           : null,
-      categories: this.wall.map((c) => ({ name: c.name, open: c.cells.map((x) => x !== null) })),
+      categories: this.wall.map((c) => ({ name: c.name, topic: c.topic, open: c.cells.map((x) => x !== null) })),
       scores: ids.filter((x) => x !== directorId).map((x) => ({ id: x, score: this.scores.get(x) ?? 0 })),
       question: q && {
         category: q.category,
@@ -132,15 +143,13 @@ export class Punktewand implements Running {
     const m = raw as Record<string, unknown>
     this.settle(seats)
     if (m.a === 'buzz') return id !== seats.directorId && seats.ids.includes(id) && this.buzz(id)
+    if (m.a === 'pick') return this.phase === 'setup' && this.pick(id, m.id)
+    if (m.a === 'unpick') return this.phase === 'setup' && this.unpick(id, m.id, id === seats.directorId)
     if (id !== seats.directorId) return false
     const q = this.question
     switch (m.a) {
-      case 'pick':
-        return this.phase === 'setup' && this.pick(m.id)
       case 'shuffle':
-        if (this.phase !== 'setup') return false
-        this.picked = shuffled(this.bank.filter((c) => this.isFresh(c))).slice(0, CATEGORY_COUNT).map((c) => c.id)
-        return true
+        return this.phase === 'setup' && this.shuffle()
       case 'begin':
         return this.phase === 'setup' && this.begin()
       case 'open':
@@ -191,6 +200,7 @@ export class Punktewand implements Running {
   /** A player who was removed or became director must not hold up the game, nor one who is offline on the board. */
   private settle(seats: Seats) {
     const q = this.question
+    this.places = this.places.map((p) => (p?.by && !seats.ids.includes(p.by) ? { ...p, by: null } : p))
     const plays = (id: string | null) => id !== null && id !== seats.directorId && seats.ids.includes(id)
     if (q && !isDone(q) && !plays(q.buzzed)) {
       q.buzzed = null
@@ -211,25 +221,44 @@ export class Punktewand implements Running {
   private isPlayed = () => this.wall.every((c) => c.cells.every((x) => !x))
   private add = (id: string, points: number) => this.scores.set(id, (this.scores.get(id) ?? 0) + points)
 
-  private pick(id: unknown) {
-    const category = this.bank.find((c) => c.id === id)
-    if (!category) return false
-    if (this.picked.includes(category.id)) this.picked = this.picked.filter((x) => x !== category.id)
-    else if (this.picked.length < CATEGORY_COUNT && this.isFresh(category)) this.picked.push(category.id)
-    else return false
+  /** Only adds, so two people who click the same column at once do not cancel each other out. */
+  private pick(by: string, id: unknown) {
+    const column = columns.find((c) => c.id === id)
+    const free = this.places.indexOf(null)
+    if (!column || free < 0 || !this.isFresh(column) || this.places.some((p) => p?.id === id)) return false
+    this.places[free] = { id: column.id, by }
+    return true
+  }
+
+  private unpick(who: string, id: unknown, any: boolean) {
+    const at = this.places.findIndex((p) => p !== null && p.id === id && (any || p.by === null || p.by === who))
+    if (at < 0) return false
+    this.places[at] = null
+    return true
+  }
+
+  /** Keeps what people picked and draws the other places again. */
+  private shuffle() {
+    const kept = this.places.map((p) => (p?.by ? p : null))
+    const pool = shuffled(columns.filter((c) => this.isFresh(c) && !kept.some((p) => p?.id === c.id)))
+    this.places = kept.map((p) => {
+      const drawn = p ? undefined : pool.pop()
+      return drawn ? { id: drawn.id, by: null } : p
+    })
     return true
   }
 
   private begin() {
-    if (this.picked.length !== CATEGORY_COUNT) return false
-    this.build(this.picked.map((id) => this.bank.find((c) => c.id === id)!))
+    if (this.places.includes(null)) return false
+    this.build(this.places.map((p) => columns.find((c) => c.id === p!.id)!))
     return true
   }
 
   /** Tiles without an unasked question start empty, so a topic goes on where it was left. */
-  private build(columns: Category[]) {
-    this.wall = columns.map((c) => ({
+  private build(picked: Category[]) {
+    this.wall = picked.map((c) => ({
       name: c.name,
+      topic: c.topic ?? null,
       cells: VALUES.map((v) => shuffled(c.questions.filter((q) => q.value === v && !this.used.has(q.id)))[0] ?? null),
     }))
     this.phase = 'board'

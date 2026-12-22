@@ -370,7 +370,8 @@ root.addEventListener('pointerdown', (event) => {
 
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'Space' || view?.gameId !== 'punktewand' || !view.game) return
-  if (view.directorId === you) return
+  // Before the start the space bar presses buttons as usual, so columns can be picked with it.
+  if (view.directorId === you || (view.game as PunktewandView).phase === 'setup') return
   // Keeps the space bar from pressing whatever button has the focus.
   e.preventDefault()
   if (!e.repeat && canBuzz(view.game as PunktewandView, you)) act({ act: 'buzz' })

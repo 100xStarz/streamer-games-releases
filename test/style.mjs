@@ -10,7 +10,7 @@ app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
 app.commandLine.appendSwitch('disable-gpu')
 app.on('window-all-closed', () => {})
 
-const scenes = ['library', 'library-12', 'topics', 'setup', 'adjust', 'ranking', 'board', 'board-director', 'board-mine', 'ask-mine', 'ask-other', 'ask-director', 'ask-offline', 'roster', 'roster-turn', 'roster-library', 'buzz', 'question-director', 'solved', 'turn', 'turn-mine', 'turn-director', 'joker', 'answered', 'hearts-adjust', 'vote', 'vote-director', 'vote-runoff', 'loss', 'reveal', 'reveal-decide', 'sudden', 'winner']
+const scenes = ['library', 'library-12', 'topics', 'setup', 'setup-empty', 'setup-full-end', 'setup-player', 'setup-player-some-end', 'setup-player-full', 'board-mixed', 'ask-mixed', 'ask-mixed-director', 'adjust', 'ranking', 'board', 'board-director', 'board-mine', 'ask-mine', 'ask-other', 'ask-director', 'ask-offline', 'roster', 'roster-turn', 'roster-library', 'buzz', 'question-director', 'solved', 'turn', 'turn-mine', 'turn-director', 'joker', 'answered', 'hearts-adjust', 'vote', 'vote-director', 'vote-runoff', 'loss', 'reveal', 'reveal-decide', 'sudden', 'winner']
 // The panel with wrong answers, open for every seat.
 const panels = [...Array.from({ length: 9 }, (_, i) => `wrong-${i + 1},10`), 'wrong-all-1,10', 'wrong-all-5,10', 'wrong-all-9,10', 'wrong-1,3', 'wrong-2,3', 'wrong-all-2,3']
 const wanted = process.argv.slice(2).filter((a) => a.includes(','))
@@ -26,13 +26,22 @@ const CHECK = `(() => {
   for (const e of document.querySelectorAll('#app *:not(.avatar *)')) {
     const r = e.getBoundingClientRect()
     if (!r.width) continue
-    if (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1) bad.push('outside ' + name(e))
+    // Inside the list of columns only the way it scrolls is free. Sideways and the list itself count like everything else.
+    const scrolled = e.parentElement.closest('.columns')
+    if (r.right > innerWidth + 1 || r.left < -1 || (!scrolled && (r.bottom > innerHeight + 1 || r.top < -1))) bad.push('outside ' + name(e))
     const box = e.parentElement.closest('button:not(.cover)')?.getBoundingClientRect()
     if (box && (r.left < box.left + 3 || r.right > box.right - 3)) bad.push('touches the button edge ' + name(e))
     if (e.matches('.markers i') && r.width < r.height - 1) bad.push('squashed marker ' + e.parentElement.children.length)
     const next = e.matches('.stepper button') && e.nextElementSibling?.getBoundingClientRect()
     if (next && next.left - r.right < 3) bad.push('no gap ' + name(e))
-    if (e.matches('.desk, .question, .board h2, .nameplate, .ranking li, button:not(.cover), .answer, .wrongs, .roster') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
+    if (e.matches('.desk, .question, .board h2, .nameplate, .ranking li, .place > *, button:not(.cover), .answer, .wrongs, .roster') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
+  }
+  const list = document.querySelector('.columns')
+  if (list) {
+    const end = list.scrollHeight - list.clientHeight
+    if (end < 200 || list.scrollWidth > list.clientWidth) bad.push('the list does not scroll, or sideways')
+    if (Math.abs(list.scrollTop - (location.hash.includes('-end') ? end : 0)) > 2) bad.push('the list is at ' + list.scrollTop + ' of ' + end)
+    if (list.querySelectorAll('button').length !== 354) bad.push('columns missing')
   }
   return bad.slice(0, 4)
 })()`
@@ -65,7 +74,7 @@ async function shoot(job) {
 
 app.whenReady().then(async () => {
   const queue = [...jobs]
-  await Promise.all(Array.from({ length: 4 }, async () => {
+  await Promise.all(Array.from({ length: 8 }, async () => {
     for (let job; (job = queue.shift()); ) await shoot(job)
   }))
   console.log(problems.length ? problems.join('\n') : `PASS ${jobs.length * 2} screenshots, nothing clipped or outside`)

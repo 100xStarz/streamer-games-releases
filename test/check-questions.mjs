@@ -53,6 +53,9 @@ for (const t of topics) {
   }
 }
 
+const columnIds = [...categories, ...topics.flatMap((t) => t.categories)].map((c) => c.id)
+must(columnIds.length === 354 && new Set(columnIds).size === 354, '354 columns with ids of their own expected')
+
 const wackel = JSON.parse(readFileSync(new URL('../src/games/wackelkandidat/questions.json', import.meta.url), 'utf8')).questions
 must(wackel.length === 700, `700 Wackelkandidat questions expected, found ${wackel.length}`)
 for (const level of ['easy', 'medium', 'hard']) {

@@ -57,9 +57,9 @@ button:disabled { cursor: default; }
 .secondary, .tool { background: linear-gradient(#ffffff26, #ffffff0d); box-shadow: inset 0 0.0625rem 0 #ffffff59, inset 0 0 0 0.0625rem #ffffff1f; }
 .secondary { font-weight: 700; }
 /* Hover is a light film on top, so only opacity changes. */
-.primary::before, .secondary::before, .tool::before, .rule::before, .field::before, .topicpick::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+.primary::before, .secondary::before, .tool::before, .rule::before, .field::before, .topicpick::before, .place::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
 .primary:hover:not(:disabled)::before { opacity: 0.22; }
-:is(.secondary, .tool, .rule, .field, .topicpick):hover:not(:disabled)::before { opacity: 0.1; }
+:is(.secondary, .tool, .rule, .field, .topicpick, .place):hover:not(:disabled)::before { opacity: 0.1; }
 :is(.primary, .secondary, .rule, .tool):disabled { color: #93a4b8; background: #18222f; box-shadow: inset 0 0 0 0.0625rem #ffffff14; }
 .quiet { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.9rem; border-radius: 0.8rem; font-weight: 600; }
 .quiet:hover:not(:disabled) { background: #ffffff17; }
