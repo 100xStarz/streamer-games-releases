@@ -11,13 +11,19 @@ Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-1.9.0.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-1.9.1.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
 4. Ab 1.4.0 geht es ohne neue Datei: Gibt es eine neuere Version, steht auf
    der Startseite "Update auf ...". Ein Klick lädt sie, installiert sie und
    startet das Spiel neu.
+
+
+NEU IN 1.9.1
+- Wackelkandidat: Die Liste der falschen Antworten sagt jetzt klar "Falsch
+  beantwortet" und nennt darunter, was richtig wäre.
+- 1.9.0 und 1.9.1 können zusammen spielen.
 
 
 NEU IN 1.9.0

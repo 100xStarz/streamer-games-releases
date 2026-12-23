@@ -110,7 +110,7 @@
 .hearts { top: 0.5rem; right: 0.5rem; gap: 0.05rem; padding: 0.15rem 0.35rem; color: var(--no); }
 .hearts .icon { width: 1.2rem; height: 1.2rem; }
 .markers { top: 0.5rem; left: 0.5rem; gap: 0.25rem; padding: 0.25rem 0.3rem; }
-.markers i { display: grid; place-items: center; flex: none; width: 1.05rem; height: 1.05rem; border-radius: 50%; color: var(--on-bright); background: #ffffff33; }
+:is(.markers, .wrongs) i { display: grid; place-items: center; flex: none; width: 1.05rem; height: 1.05rem; border-radius: 50%; color: var(--on-bright); background: #ffffff33; }
 /* Above the button that covers the card, so it can be hovered. Without a wrong answer clicks go through. */
 .markers:not(:disabled) { z-index: 2; interest-delay: 0.1s 0s; }
 .markers:disabled { pointer-events: none; }
@@ -120,14 +120,18 @@
 :is(.wrongs, .roster):popover-open { opacity: 1; }
 @starting-style { :is(.wrongs, .roster):popover-open { opacity: 0; } }
 .wrongs:not(:has(li)) { display: none; }
-.wrongs li { padding: 0.55rem 0; line-height: 1.35; }
-.wrongs li + li { box-shadow: 0 -0.0625rem 0 #ffffff1f; }
-.wrongs b { display: block; margin-top: 0.15rem; color: var(--yes); }
+.wrongs h3 { display: flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0 0.5rem; font: 700 1.15rem/1.2 var(--display); letter-spacing: 0; color: var(--no); }
+.wrongs h3 .icon { width: 1.3rem; height: 1.3rem; stroke-width: 4; }
+.wrongs li { display: flex; gap: 0.6rem; padding: 0.55rem 0; line-height: 1.35; box-shadow: 0 -0.0625rem 0 #ffffff1f; }
+.wrongs li i { margin-top: 0.15rem; }
+.wrongs .correct { margin-top: 0.15rem; color: var(--dim); }
+.wrongs b { color: var(--text); }
 /* Jokers can pile up on one person. */
-.wrongs:has(li:nth-child(5)):popover-open { width: 60rem; display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.5rem; }
+.wrongs:has(li:nth-child(5)) { width: 60rem; }
+.wrongs ul:has(li:nth-child(5)) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.5rem; }
 .markers .yes { background: var(--yes); }
-.markers .no { background: var(--no); }
-.markers .icon { width: 0.8rem; height: 0.8rem; stroke-width: 4; }
+:is(.markers, .wrongs) .no { background: var(--no); }
+:is(.markers, .wrongs) i .icon { width: 0.8rem; height: 0.8rem; stroke-width: 4; }
 .joker { top: 2.4rem; left: 0.5rem; padding: 0.3rem; color: var(--late); }
 .joker .icon { width: 1.1rem; height: 1.1rem; }
 .joker.is-used { color: #8496ab; }

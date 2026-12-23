@@ -34,9 +34,10 @@ function markers({ id, results }: Candidate, name: string, slots: number, pick: 
   return html`<button class="markers" interestfor="wrong-${id}" aria-label="${name}: ${words}${pick && `. ${pick.label}`}" ${!wrong.length ? html`disabled` : pick && html`data-act="${pick.act}" data-id="${id}"`}>
     ${all.map((r) => (r === undefined ? html`<i></i>` : r === true ? html`<i class="yes">${icons.check}</i>` : html`<i class="no">${icons.cross}</i>`))}
   </button>
-  <ul class="wrongs" id="wrong-${id}" popover="hint" aria-label="Falsche Antworten von ${name}">
-    ${wrong.map((w) => html`<li><p>${w.text}</p>${w.answer !== null && html`<b>Antwort: ${w.answer}</b>`}</li>`)}
-  </ul>`
+  <section class="wrongs" id="wrong-${id}" popover="hint" aria-label="Falsche Antworten von ${name}">
+    <h3>${icons.cross}Falsch beantwortet</h3>
+    <ul>${wrong.map((w) => html`<li><i class="no">${icons.cross}</i><div><p>${w.text}</p>${w.answer !== null && html`<p class="correct">Richtig wäre: <b>${w.answer}</b></p>`}</div></li>`)}</ul>
+  </section>`
 }
 
 const canPass = (v: WackelkandidatView, you: string) =>
