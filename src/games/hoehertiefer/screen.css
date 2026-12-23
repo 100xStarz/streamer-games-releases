@@ -1,0 +1,47 @@
+.hoehertiefer .pool { display: grid; gap: 0.6rem; }
+.hoehertiefer .pool h2 { display: flex; align-items: center; gap: 1rem; min-height: 2.75rem; }
+.hoehertiefer .pool h2 .tool { font-family: 'Atkinson Hyperlegible Next Variable', sans-serif; letter-spacing: 0; padding: 0 0.8rem; }
+.hoehertiefer .pool > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 6.5rem; gap: 0.6rem; }
+/* With teams below there is only room for the names. */
+.hoehertiefer .pool > .is-dense { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 2.9rem; gap: 0.45rem; }
+.hoehertiefer .is-dense .topicpick small { display: none; }
+.hoehertiefer .is-dense .topicpick strong { font-size: 0.95rem; font-stretch: 76%; }
+.hoehertiefer .topicpick.is-on { box-shadow: inset 0 0 0 0.125rem var(--accent); }
+.hoehertiefer .topicpick.is-off { opacity: 0.6; }
+.hoehertiefer .topicpick[aria-pressed='true'] small { color: var(--on-bright); }
+
+.duel { min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) / 1fr 1fr; gap: 0.9rem 1.25rem; }
+.duel header { grid-column: 1 / -1; text-align: center; }
+.duel h1 { font-size: 2.4rem; letter-spacing: -0.02em; }
+.duel header p { color: var(--dim); font-size: 0.95rem; }
+.item { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(5rem, auto); align-items: center; justify-items: center; gap: 0.5rem; padding: 1.5rem; text-align: center; animation: arrive 0.4s var(--ease); }
+.item h2 { font-size: 2.6rem; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.item h2.is-long { font-stretch: 78%; }
+.item.is-open { background: linear-gradient(#ffffff1f, #ffffff08 45%, #ffffff12), #0f3558; }
+.value { display: grid; justify-items: center; gap: 0.2rem; }
+.value output { font: 800 4rem/1 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--accent); }
+.value.is-long output { font-size: 3.2rem; font-stretch: 84%; }
+.value small { font-size: 1.1rem; font-weight: 600; }
+.origin { color: #c3d0e0; align-self: end; }
+.item .pair { grid-row: 3; width: 100%; max-width: 24rem; }
+.item .pair .secondary { min-height: 4rem; font: 800 1.35rem/1 var(--display); }
+.item .pair [aria-pressed='true'] { background: linear-gradient(#ffffff80, #fff0 55%), #4cc8f7; color: var(--on-bright); }
+.item .pair .icon { width: 1.6rem; height: 1.6rem; }
+.foot { display: grid; justify-items: center; align-self: end; gap: 0.5rem; }
+/* The value runs up first, then the result and the picks appear. */
+.verdict { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1.1rem; border-radius: 0.8rem; background: var(--accent); color: var(--on-bright); font: 800 1.3rem/1.2 var(--display); }
+.hoehertiefer :is(.verdict, .is-shown .mark) { animation: dim 0.3s 1.2s ease-out backwards; }
+.hoehertiefer .mark { display: inline-flex; align-items: center; gap: 0.2rem; }
+.hoehertiefer .is-mine.mark { background: var(--accent); color: var(--on-bright); }
+.hoehertiefer .is-right.mark { background: var(--yes); color: var(--on-bright); }
+.hoehertiefer .is-wrong.mark { background: var(--no); color: var(--on-bright); }
+.hoehertiefer .strip .nameplate small { line-height: 1; }
+.speaker { position: absolute; z-index: 1; top: 2.3rem; right: 0.35rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #0a1322f2; color: var(--late); box-shadow: inset 0 0 0 0.0625rem #ffffff40; }
+.speaker .icon { width: 1.05rem; height: 1.05rem; }
+.scores { display: grid; gap: 0.4rem; }
+.scores li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 0.5rem 0.9rem; border-radius: 0.8rem; background: var(--well); box-shadow: var(--well-edge); }
+.scores output { font: 800 1.4rem/1 var(--display); }
+.scores small { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.35rem; font-size: 0.95rem; font-weight: 700; }
+.scores small .icon { width: 1rem; height: 1rem; }
+.streak { display: grid; grid-template-columns: 1fr auto; gap: 0.6rem; align-items: baseline; padding: 1rem 1.25rem; border-radius: 0.9rem; background: var(--well); box-shadow: var(--well-edge); font-size: 1.15rem; }
+.streak dd { margin: 0; font: 800 2rem/1 var(--display); text-align: right; }

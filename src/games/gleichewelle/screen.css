@@ -1,0 +1,78 @@
+.gleichewelle.is-running > header { column-gap: 1rem; }
+.gleichewelle.is-running { grid-template: auto minmax(0, 1fr) / 15.5rem minmax(0, 1fr) 15.5rem; gap: 0.9rem 1.1rem; }
+.gleichewelle.is-running .stage { grid-area: 2 / 2; }
+.side { grid-row: 2; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.9rem; }
+.side:last-child { grid-column: 3; }
+.crew { position: relative; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.6rem; padding: 0.75rem; border-radius: 1.25rem; background: var(--glass); box-shadow: inset 0 0.25rem 0 var(--team), var(--edge); }
+.crew::before { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity 0.3s; pointer-events: none; box-shadow: 0 0 0 0.15rem var(--team), 0 0 1.5rem -0.25rem var(--team); }
+.crew.is-up::before { opacity: 1; }
+.crew header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.3rem 0.5rem; }
+.crew h2 { font-size: 1rem; }
+.crew output { grid-row: span 2; font: 800 2.4rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.crew output.is-minus { color: #ff8b9e; }
+.crew header ul { display: flex; gap: 0.35rem; }
+.crew header li { position: relative; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 0.55rem; background: var(--well); box-shadow: inset 0 0 0 0.0625rem #ffffff33; color: var(--late); }
+.crew header li .icon { width: 1.1rem; height: 1.1rem; }
+.crew header li.is-used { color: #8496ab; }
+.crew header li.is-used::after { content: ''; position: absolute; width: 1.6rem; height: 0.125rem; rotate: -45deg; background: currentColor; }
+.crew .nameplate { bottom: 0.3rem; padding: 0.1rem 0.55rem; }
+.crew .nameplate strong { font-size: 0.9rem; }
+.crew .nameplate .is-long { font-stretch: 60%; }
+.crew .away { top: 0.35rem; translate: -50% 0; font-size: 0.8125rem; }
+.crew .mark { top: 0.35rem; font-size: 0.8125rem; }
+.crew .mark.is-done { left: auto; right: 0.35rem; translate: none; width: 1.6rem; height: 1.6rem; padding: 0; border-radius: 50%; background: var(--yes); color: var(--on-bright); }
+.crew .is-giver { background: var(--accent); color: var(--on-bright); }
+
+.wave { min-height: 0; min-width: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto; gap: 0.9rem; padding: 1.25rem 1.5rem; }
+.wave > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 6.5rem; }
+.wave h1 { font-size: 2.2rem; letter-spacing: -0.02em; text-wrap: balance; }
+.wave header p { color: #c3d0e0; font-size: 1.15rem; }
+.say { min-height: 0; display: grid; align-content: center; }
+.say blockquote { font: 800 3.2rem/1.08 var(--display); letter-spacing: -0.02em; text-align: center; text-wrap: balance; overflow-wrap: anywhere; animation: arrive 0.4s var(--ease); }
+.say .is-long { font-size: 2.3rem; }
+.thinking { font: 800 4rem/1 var(--display); text-align: center; color: var(--dim); }
+.clue { display: grid; gap: 0.45rem; }
+.clue label { font-weight: 700; font-size: 1.1rem; }
+.clue input { height: 3.75rem; padding: 0 1.1rem; border: 0; border-radius: 0.9rem; font-size: 1.4rem; font-weight: 600; background: #040913b3; box-shadow: inset 0 0 0 0.0625rem #ffffff4d, inset 0 0.25rem 0.75rem #0008; user-select: text; }
+.clue input[aria-invalid] { box-shadow: inset 0 0 0 0.125rem var(--no); }
+.clue .error { min-height: 1.5rem; margin: 0; }
+.scale ol { list-style: none; padding: 1.9rem 0 2rem; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0.4rem; }
+.scale li { position: relative; }
+/* From cold to hot. */
+.scale li:nth-child(1) { --hue: #4a9dff; }
+.scale li:nth-child(2) { --hue: #3fb6f7; }
+.scale li:nth-child(3) { --hue: #45cde0; }
+.scale li:nth-child(4) { --hue: #62dbb5; }
+.scale li:nth-child(5) { --hue: #a3e07c; }
+.scale li:nth-child(6) { --hue: #ecdc5c; }
+.scale li:nth-child(7) { --hue: #ffc348; }
+.scale li:nth-child(8) { --hue: #ff9f42; }
+.scale li:nth-child(9) { --hue: #ff7b42; }
+.scale li:nth-child(10) { --hue: #ff5544; }
+.scale button { width: 100%; height: 4.2rem; border-radius: 0.8rem; font: 800 1.7rem/1 var(--display); color: var(--on-bright); background: linear-gradient(#ffffff73, #fff0 55%), var(--hue); box-shadow: inset 0 0.0625rem 0 #ffffffb3, inset 0 0 0 0.0625rem #ffffff40; }
+.scale li:not(.is-marked) button:hover:not(:disabled) { filter: brightness(1.15); }
+.scale .is-marked button { box-shadow: 0 0 0 0.25rem var(--bg), 0 0 0 0.45rem var(--text); }
+.scale .is-hit button { box-shadow: 0 0 0 0.25rem var(--bg), 0 0 0 0.45rem var(--yes), 0 0 2rem 0.4rem var(--yes); }
+.scale .is-cut button { color: #a9b9cc; background: #18222f; box-shadow: inset 0 0 0 0.0625rem #ffffff1f; text-decoration: line-through; }
+.flag, .pin { position: absolute; left: 50%; translate: -50% 0; display: inline-flex; align-items: center; gap: 0.15rem; font-size: 0.9rem; font-weight: 700; white-space: nowrap; }
+.flag { bottom: calc(100% + 0.6rem); color: #8df0c2; }
+.pin { top: calc(100% + 0.55rem); }
+.pin .icon { width: 1rem; height: 1rem; }
+.scale > p { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.15rem; font-weight: 700; }
+.wave footer { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.75rem 1rem; min-height: 4.25rem; }
+.wave .line { flex: 1 1 12rem; font-size: 1.2rem; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.wave footer .note { margin: 0; }
+.gain { flex: 1; font: 800 2.2rem/1 var(--display); }
+.gain.is-plus { color: #8df0c2; } .gain.is-minus { color: #ff9fae; }
+.played { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.8rem; border-radius: 0.7rem; background: var(--late); color: #1d1200; font-weight: 700; }
+.mycard.number { min-height: 4.25rem; min-width: 15rem; }
+.mycard.number .front strong { font-size: 2.6rem; }
+.jokers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.jokers .tool { min-height: 3.4rem; text-align: left; line-height: 1.2; }
+.jokers b, .jokers small { display: block; }
+.jokers b { font-size: 1rem; }
+.jokers small { font-size: 0.875rem; font-weight: 500; }
+.jokers .tool:not(:disabled) .icon { color: var(--late); }
+.wave.is-skipped { grid-template-rows: none; align-content: center; justify-items: center; gap: 1.25rem; text-align: center; font-size: 1.25rem; }
+.wave.is-skipped h1 { font-size: 2.8rem; }
+.wave.is-skipped .note { margin: 0; }

@@ -29,6 +29,13 @@ export const icons = {
   shuffle: icon(html`<path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c5 0 5-10 10-10h3"/><path d="m18 4 3 3-3 3M18 14l3 3-3 3"/>`),
   sound: icon(html`<path d="M4 9.500h4L13 5v14l-5-4.500H4z"/><path d="M16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>`),
   mute: icon(html`<path d="M4 9.500h4L13 5v14l-5-4.500H4z"/><path d="m17 9.500 5 5M22 9.500l-5 5"/>`),
+  up: icon(html`<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>`),
+  down: icon(html`<path d="M12 5v14"/><path d="m6 13 6 6 6-6"/>`),
+  crown: icon(html`<path d="M4 18V8l5 4 3-6 3 6 5-4v10z" fill="currentColor"/>`),
+  search: icon(html`<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>`),
+  scissors: icon(html`<circle cx="6.500" cy="6.500" r="2.500"/><circle cx="6.500" cy="17.500" r="2.500"/><path d="M8.500 8 20 18M8.500 16 20 6"/>`),
+  bolt: icon(html`<path d="M13 3 5 14h6l-1 7 8-11h-6z" fill="currentColor"/>`),
+  equal: icon(html`<path d="M6 9.500h12M6 14.500h12"/>`),
   plus: icon(html`<path d="M12 5v14M5 12h14"/>`),
 }
 

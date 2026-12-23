@@ -23,6 +23,8 @@ export interface Timer {
 export interface UsedQuestions {
   has(id: string): boolean
   add(id: string): void
+  /** All of them, the one asked longest ago first. */
+  order(): string[]
 }
 
 /** Something the host can choose before the start. */
@@ -66,7 +68,7 @@ export interface Game {
   /** Sounds follow the state, so everyone hears them, whoever pressed the button. */
   /** The line the narrator is saying. A new `n` is a new line, `age` is how long ago it began. */
   line?(view: unknown): { n: number; url: string; age: number } | null
-  sound?(before: unknown, after: unknown): SoundName | null
+  sound?(before: unknown, after: unknown, you: string): SoundName | null
 }
 
 export function shuffled<T>(items: T[]) {

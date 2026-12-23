@@ -4,6 +4,18 @@ import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import '../../src/style.css'
 import '../../src/ui/game.css'
 import '../../src/games/werwoelfe/screen.css'
+import '../../src/games/hoehertiefer/screen.css'
+import '../../src/games/gleichewelle/screen.css'
+import '../../src/games/stadtlandfluss/screen.css'
+import { categories as pool } from '../../src/games/hoehertiefer/rules.ts'
+import type { HoeherTieferView } from '../../src/games/hoehertiefer/rules.ts'
+import { hoeherTieferScreen } from '../../src/games/hoehertiefer/screen.ts'
+import type { GleicheWelleView } from '../../src/games/gleichewelle/rules.ts'
+import { gleicheWelleScreen } from '../../src/games/gleichewelle/screen.ts'
+import waves from '../../src/games/gleichewelle/topics.json' with { type: 'json' }
+import { categories as fields } from '../../src/games/stadtlandfluss/rules.ts'
+import type { Answer, StadtLandFlussView } from '../../src/games/stadtlandfluss/rules.ts'
+import { stadtLandFlussScreen } from '../../src/games/stadtlandfluss/screen.ts'
 import { punktewandScreen } from '../../src/games/punktewand/screen.ts'
 import walls from '../../src/games/punktewand/topics.json' with { type: 'json' }
 import wackel from '../../src/games/wackelkandidat/questions.json' with { type: 'json' }
@@ -23,7 +35,7 @@ import { roster } from '../../src/ui/table.ts'
 import type { Table } from '../../src/ui/table.ts'
 
 const [scene = 'board', people = '10', topicNo] = location.hash.slice(1).split(',')
-const names = ['Dörte', 'Annegret', 'Björn', 'Maximilian-Paul', 'Cemal', 'Emil', 'Frauke', 'Heidi', 'Ingo', 'Jörg']
+const names = ['Dörte', 'Annegret', 'Björn', 'Maximilian-Pauls', 'Cemal', 'Emil', 'Frauke', 'Heidi', 'Ingo', 'Jörg']
 const players: PlayerView[] = names.slice(0, Number(people)).map((name, i) => ({
   id: `p${i}`, name, color: i, figure: i % LOOK.figure, mood: [0, 1, 2, 0, 5, 3, 4, 1, 0, 2][i]!, extra: [4, 1, 0, 6, 3, 8, 0, 5, 2, 7][i]!, peerId: '', cam: i % 3 !== 2, connected: i !== 7,
 }))
@@ -33,6 +45,7 @@ const table = (you: string): Table => ({
   you,
   players,
   isHost: you === 'p1',
+  search: scene === 's-search' ? 'st' : scene === 's-search-none' ? 'xyz' : '',
   adjusting: ['adjust', 'hearts-adjust', 'joker'].includes(scene),
   age: 0,
   voice: scene !== 'w-day-host',
@@ -131,6 +144,59 @@ const chronicle: Entry[] = [1, 2, 3, 4].flatMap((night) => [
   { night, what: 'seherin', ids: ['p4'] }, { night, what: 'goethe', ids: ['p3'] }, { night, what: 'tote', ids: ['p3', 'p1'] }, { night, what: 'jaeger', ids: ['p3'] }, { night, what: 'wahl', ids: ['p3'] },
 ])
 
+// Höher oder Tiefer. The longest texts of the content show whether there is room.
+const seated = players.map((p) => p.id)
+const longer = <T>(list: T[], text: (x: T) => string) => list.reduce((a, b) => (text(b).length > text(a).length ? b : a))
+const deal = (count: number) => Array.from({ length: count }, (_, team) => seated.filter((_, i) => i % count === team))
+const things = { name: longer(pool, (c) => c.name).name, question: longer(pool, (c) => c.question).question, unit: longer(pool, (c) => c.unit).unit, metric: longer(pool, (c) => c.metric).metric }
+const entries = pool.flatMap((c) => c.items)
+const most = Math.max(...entries.map((i) => i.value))
+const known1 = { ...longer(entries, (i) => i.name), value: most }
+const hidden1 = { ...longer(entries, (i) => longer(i.name.split(/[ -]/), (w) => w)), value: most }
+const duel: HoeherTieferView = {
+  phase: 'pick', mode: 'alle', modes: ['alle', 'teams'], chosen: pool.map((c) => c.id), rounds: 20, teams: { lists: deal(2), free: [] }, fits: true, round: 12,
+  category: things, left: known1, right: { name: hidden1.name },
+  players: seated.map((id, i) => ({ id, team: null, score: (i * 5) % 12, picked: i % 2 === 0, pick: id === 'p1' ? 1 : null, speaker: false })),
+  answer: null, scores: [], timer: { total: 15_000, left: 9000, running: true }, best: 14, record: false,
+}
+const shownDuel: Partial<HoeherTieferView> = { phase: 'reveal', right: hidden1, answer: -1, timer: null, players: duel.players.map((p, i) => ({ ...p, picked: i !== 4, pick: i === 4 ? null : i % 3 ? -1 : 1 })) }
+const inTeams = (count: number, v: Partial<HoeherTieferView> = {}): Partial<HoeherTieferView> => ({
+  ...v, mode: 'teams', scores: Array.from({ length: count }, (_, i) => ({ score: 3 + i, pick: v.phase === 'reveal' ? ([1, -1, null, -1] as const)[i]! : null })),
+  players: (v.players ?? duel.players).map((p, i) => ({ ...p, team: i % count, speaker: i < count, pick: v.phase === 'reveal' || i % count === 1 % count ? p.pick : null })),
+})
+const higher = (part: Partial<HoeherTieferView>, you = 'p1') => hoeherTieferScreen({ ...duel, ...part }, table(you))
+const alone = (part: Partial<HoeherTieferView>) => higher({ mode: 'solo', modes: ['solo'], timer: null, ...part, players: [{ id: 'p1', team: null, score: 13, picked: true, pick: part.phase === 'reveal' ? 1 : null, speaker: false }] })
+
+// Gleiche Welle
+const allWaves = waves.groups.flatMap((g) => g.topics)
+const wave = (count: number, part: Partial<GleicheWelleView> = {}, you = 'p1') => {
+  const lists = deal(Math.min(count, Math.floor(players.length / 2)))
+  const v: GleicheWelleView = {
+    phase: 'guess', turns: 6, setup: null, fits: true, teams: lists.map((ids, i) => ({ ids, score: [7, -4, 12, 0][i]!, used: (['risiko', 'zweite', 'schere'] as const).slice(0, i) })),
+    lap: 4, playoff: false, team: 1, giver: 'p3', role: 'guesser', topic: longer(allWaves, (w) => w.name + w.low + w.high), number: null,
+    clue: 'Oma nach drei Tassen Kaffee am Morgenxxx'.replace('drei', 'viel').replace('xxx', 'grau'), problem: null, marker: 7, confirmed: ['p5'], removed: [], joker: null, points: null, skipped: null, timer: { total: 90_000, left: 52_000, running: true },
+    ...part,
+  }
+  return gleicheWelleScreen(v, table(you))
+}
+const giving: Partial<GleicheWelleView> = { phase: 'clue', giver: 'p1', role: 'giver', number: 8, clue: null, marker: null, confirmed: [], timer: { total: 60_000, left: 33_000, running: true } }
+
+// Stadt Land Fluss: ten categories with the longest names.
+const ten = fields.toSorted((a, b) => b.name.length - a.name.length).slice(0, 10)
+const words = ['Schwäbisch Gmünd', 'Sachsen-Anhalt', 'Saale', '', 'Siebenschläfer', 'Schornsteinfegermeisterin aus Stuttgarts', 'Berlin', 'Spree', 'Spree', 'S']
+const sheet: StadtLandFlussView = {
+  phase: 'write', places: ten.map((c) => ({ id: c.id, by: 'p1' })), rounds: 5, limit: 120, fits: true, round: 3, letter: 'S',
+  players: seated.map((id, i) => ({ id, score: 40 + i * 15, filled: i === 6 ? null : (i * 3) % 11 })),
+  mine: words, stopper: null, timer: { total: 120_000, left: 64_000, running: true }, review: null, linking: null,
+}
+const states: Answer['state'][] = ['gut', 'gut', 'zweifel', 'leer', 'gut', 'gut', 'buchstabe', 'gut', 'gut', 'gut']
+const judged: Partial<StadtLandFlussView> = {
+  phase: 'review', timer: null, mine: null,
+  review: { category: 0, answers: seated.map((id, i) => ({ id, text: words[i]!, state: states[i]!, doubts: [0, 1, 5, 0, 2, 0, 0, 0, 0, 1][i]!, needed: 5, mine: i === 2 || i === 4, linked: i === 0 || i === 4, points: states[i] !== 'gut' ? 0 : i > 6 && i < 9 ? 5 : 10 })) },
+}
+const words1 = (part: Partial<StadtLandFlussView>, you = 'p1') => stadtLandFlussScreen({ ...sheet, ...part }, table(you))
+const someFields = (n: number, picked: number) => Array.from({ length: n }, (_, i) => (i < picked ? { id: ten[i]!.id, by: i % 3 === 2 ? null : seated[i % players.length]! } : null))
+
 const scenes: Record<string, () => ReturnType<typeof html>> = {
   'w-setup': () => round({ phase: 'setup', players: [], me: null, called: null, ...said('willkommen') }),
   'w-setup-guest': () => round({ phase: 'setup', players: [], me: null, called: null, ...said('willkommen') }, 'p0'),
@@ -157,7 +223,52 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   'w-paused': () => round({ ...day, paused: true }),
   'w-over': () => round({ phase: 'over', players: known, winner: 'dorf', log: chronicle, ...said('sieg-dorf') }),
   'w-over-wolf': () => round({ phase: 'over', players: known, winner: 'wolf', log: chronicle, ...said('sieg-wolf') }, 'p0'),
-  library: () => shelf(3),
+  'h-setup': () => higher({ phase: 'setup', players: [], timer: null }),
+  'h-setup-guest': () => higher({ phase: 'setup', players: [], timer: null, chosen: [pool[1]!.id] }, 'p0'),
+  'h-setup-teams': () => higher({ phase: 'setup', mode: 'teams', players: [], timer: null, fits: false, teams: { lists: deal(4).map((l) => l.filter((id) => id !== 'p2')), free: ['p2'] } }),
+  'h-setup-teams-guest': () => higher({ phase: 'setup', mode: 'teams', players: [], timer: null, fits: false, teams: { lists: [[], []], free: seated } }, 'p0'),
+  'h-setup-solo': () => alone({ phase: 'setup' }),
+  'h-pick': () => higher({}),
+  'h-pick-guest': () => higher({}, 'p0'),
+  'h-pick-watch': () => higher({ players: duel.players.filter((p) => p.id !== 'p1') }),
+  'h-pick-teams': () => higher(inTeams(4)),
+  'h-pick-solo': () => alone({}),
+  'h-reveal': () => higher(shownDuel),
+  'h-reveal-teams': () => higher(inTeams(2, shownDuel)),
+  'h-reveal-solo': () => alone({ ...shownDuel, answer: 1, record: true }),
+  'h-over': () => higher({ phase: 'over', category: null, left: null, right: null, timer: null }),
+  'h-over-teams': () => higher({ ...inTeams(4), phase: 'over', category: null, left: null, right: null, timer: null }),
+  'h-over-solo': () => alone({ phase: 'over', category: null, left: null, right: null, record: true }),
+  'g-setup': () => wave(2, { phase: 'setup', teams: [], topic: null, timer: null, setup: { lists: deal(4), free: [] } }),
+  'g-setup-guest': () => wave(2, { phase: 'setup', teams: [], topic: null, timer: null, fits: false, setup: { lists: [['p1'], []], free: seated.filter((id) => id !== 'p1') } }, 'p0'),
+  'g-clue-giver': () => wave(2, { ...giving, problem: 'Zahlwörter von zwei bis zehn sind nicht erlaubt.' }),
+  'g-clue-guesser': () => wave(3, { phase: 'clue', clue: null, marker: null, confirmed: [], timer: giving.timer! }),
+  'g-guess': () => wave(2),
+  'g-guess-3': () => wave(3, { joker: 'schere', removed: [2, 9] }),
+  'g-guess-4': () => wave(4),
+  'g-guess-other': () => wave(4, { role: 'other', number: 3, team: 2, giver: 'p2' }, 'p1'),
+  'g-reveal': () => wave(2, { phase: 'reveal', number: 7, points: 6, joker: 'risiko', timer: null }),
+  'g-reveal-miss': () => wave(4, { phase: 'reveal', number: 10, points: -2, marker: 1, timer: null }),
+  'g-skip': () => wave(3, { phase: 'skip', skipped: 'leer', topic: null, clue: null, giver: null, marker: null, timer: null, confirmed: [] }),
+  'g-over': () => wave(4, { phase: 'over', topic: null, timer: null, giver: null }),
+  's-setup': () => words1({ phase: 'setup', places: someFields(6, 3), players: [], fits: false }),
+  's-setup-10': () => words1({ phase: 'setup', places: someFields(10, 10), players: [] }),
+  's-setup-guest': () => words1({ phase: 'setup', places: someFields(6, 6), players: [] }, 'p0'),
+  's-search': () => words1({ phase: 'setup', places: someFields(6, 0), players: [], fits: false }),
+  's-search-none': () => words1({ phase: 'setup', places: someFields(3, 0), players: [], fits: false }),
+  's-draw': () => words1({ phase: 'draw', letter: null, mine: null, timer: null }),
+  's-write': () => words1({}),
+  's-write-3': () => words1({ places: sheet.places.slice(0, 3), mine: ['Stuttgart', '', ''] }),
+  's-write-full': () => words1({ mine: words.map((w) => w || 'Sahne') }),
+  's-write-stopped': () => words1({ stopper: 'p3', timer: { total: 5000, left: 3000, running: true } }),
+  's-write-mine': () => words1({ stopper: 'p1', mine: words.map((w) => w || 'Sahne'), timer: { total: 5000, left: 3000, running: true } }),
+  's-write-watch': () => words1({ mine: null }, 'p0'),
+  's-review': () => words1(judged),
+  's-review-guest': () => words1(judged, 'p0'),
+  's-review-link': () => words1({ ...judged, linking: 'p0' }),
+  's-standings': () => words1({ phase: 'standings', timer: null, letter: null, mine: null }),
+  's-over': () => words1({ phase: 'over', timer: null, letter: null, mine: null }),
+  library: () => shelf(6),
   'library-12': () => shelf(12),
   topics: () => page(topicWall(topics, 't-minecraft', players)),
   setup: () => punktewandScreen(some, table('p0')),
@@ -180,7 +291,7 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   'ask-offline': () => punktewandScreen({ ...wall, question: { ...asked, buzzers: 'closed', buzzed: 'p7' }, secret: wallSecret }, table('p0')),
   roster: () => punktewandScreen(wall, table('p1')),
   'roster-turn': () => wackelkandidatScreen(wobble, table('p1')),
-  'roster-library': () => shelf(3),
+  'roster-library': () => shelf(6),
   buzz: () => punktewandScreen({ ...wall, question: asked }, table('p1')),
   'question-director': () => punktewandScreen({ ...wall, question: { ...asked, text: longText, buzzed: 'p2', lockedOut: ['p1'] }, secret: wallSecret }, table('p0')),
   solved: () => punktewandScreen({ ...wall, question: { ...asked, text: longText, answer: wallSecret.answer, lockedOut: ['p1'] } }, table('p1')),

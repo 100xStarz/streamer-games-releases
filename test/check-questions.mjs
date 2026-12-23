@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 
 const problems = []
+const FULL = { higher: [12, 40], waves: [10, 300], places: [15, 300] }
 const must = (ok, text) => ok || problems.push(text)
 const plain = (s) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
@@ -67,5 +68,61 @@ for (const q of wackel) {
   check(q)
 }
 
-console.log(problems.length ? problems.join('\n') : `PASS ${all.length} Punktewand questions in ${categories.length} categories, ${topics.length} topics with 90 questions each, ${wackel.length} Wackelkandidat questions`)
+const read = (name) => JSON.parse(readFileSync(new URL(`../src/games/${name}`, import.meta.url), 'utf8'))
+const own = (list, what) => {
+  const seen = new Set()
+  for (const x of list) {
+    must(typeof x === 'string' && x.trim() === x && x, `${what}: empty or with spaces around it: ${x}`)
+    must(!seen.has(plain(x)), `${what} used twice: ${x}`)
+    seen.add(plain(x))
+  }
+}
+/** Broken letters, and the usual words written with ae, oe, ue or ss instead of the real letter. */
+const german = (text, where) => must(!/[\uFFFD]|Ã|\b(fuer|ueber|koenn|moeg|groess|hoeh|schoen|gruen|muess|spaet|laeng|staerk|waer|haess|suess|strasse|gross|heiss|weiss|tuer|kueche|getraenk|gemuese|baeck|kaese|broet)/i.test(text), `${where}: umlaut? ${text}`)
+
+const higher = read('hoehertiefer/items.json').categories
+must(higher.length === FULL.higher[0], `${FULL.higher[0]} Höher oder Tiefer categories expected, found ${higher.length}`)
+own(higher.map((c) => c.id), 'id')
+own(higher.map((c) => c.name), 'category')
+own(higher.flatMap((c) => c.items.map((i) => i.id)), 'item id')
+for (const c of higher) {
+  must(c.items.length >= FULL.higher[1], `${c.name}: ${c.items.length} items`)
+  must(c.question.endsWith('?') && c.unit && c.metric, `${c.name}: question, unit or metric missing`)
+  own(c.items.map((i) => i.name), c.name)
+  for (const i of c.items) {
+    must(Number.isFinite(i.value) && i.value > 0, `${i.id}: value ${i.value}`)
+    must(Number.isInteger(i.year) && i.year >= 1990 && i.year <= new Date().getFullYear(), `${i.id}: year ${i.year}`)
+    must(i.source.startsWith('https://') && URL.canParse(i.source), `${i.id}: source ${i.source}`)
+    must(i.unit === c.unit, `${i.id}: unit ${i.unit}`)
+    must(i.name.length <= 40, `${i.id}: ${i.name.length} characters`)
+    german(i.name, i.id)
+  }
+  const pairs = c.items.flatMap((a, n) => c.items.slice(n + 1).map((b) => Math.abs(a.value - b.value) >= 0.05 * Math.max(a.value, b.value)))
+  const apart = pairs.filter(Boolean).length / pairs.length
+  must(apart >= 0.8, `${c.name}: only ${Math.round(apart * 100)} % of the pairs are 5 % apart`)
+}
+
+const waves = read('gleichewelle/topics.json').groups
+const wave = waves.flatMap((g) => g.topics)
+must(waves.length === FULL.waves[0] && wave.length === FULL.waves[1], `${FULL.waves.join(' groups and ')} topics expected, found ${waves.length} and ${wave.length}`)
+own(wave.map((x) => x.id), 'topic id')
+own(wave.map((x) => x.name), 'topic')
+for (const x of wave) {
+  must(x.low?.trim() && x.high?.trim() && plain(x.low) !== plain(x.high), `${x.id}: needs two poles`)
+  must(x.name.length <= 40 && x.low.length <= 28 && x.high.length <= 28, `${x.id}: too long`)
+  german(`${x.name} ${x.low} ${x.high}`, x.id)
+}
+
+const lists = read('stadtlandfluss/categories.json').groups
+const places = lists.flatMap((g) => g.categories)
+must(lists.length === FULL.places[0] && places.length === FULL.places[1], `${FULL.places.join(' groups and ')} categories expected, found ${lists.length} and ${places.length}`)
+own(places.map((x) => x.id), 'category id')
+own(places.map((x) => x.name), 'category')
+for (const name of ['Stadt', 'Land', 'Fluss', 'Name', 'Tier', 'Beruf']) must(places.some((x) => x.name === name), `${name} is missing for "Klassisch"`)
+for (const x of places) {
+  must(x.name.length <= 28, `${x.id}: ${x.name.length} characters`)
+  german(x.name, x.id)
+}
+
+console.log(problems.length ? problems.join('\n') : `PASS ${higher.flatMap((c) => c.items).length} items in ${higher.length} categories, ${wave.length} topics, ${places.length} Stadt Land Fluss categories, ${all.length} Punktewand questions in ${categories.length} categories, ${topics.length} topics with 90 questions each, ${wackel.length} Wackelkandidat questions`)
 process.exit(problems.length ? 1 : 0)

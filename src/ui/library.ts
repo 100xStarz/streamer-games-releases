@@ -13,10 +13,10 @@ const heading = (title: string, count: number, players: PlayerView[], extra: unk
   <small>${players.length} von ${MAX_PLAYERS} da</small>
 </div>`
 
-/** The wall of covers: one row up to five games, then two, then it scrolls. */
+/** The wall of covers: one row up to six games, then two, then it scrolls. */
 export function library(games: Pick<Game, 'id' | 'title' | 'cover' | 'min'>[], players: PlayerView[]) {
   const n = games.length
-  const rows = n <= 5 ? 1 : 2
+  const rows = n <= 6 ? 1 : 2
   return html`${heading('Alle Spiele', n, players)}
     <div class="fit"><div class="covers" style="--cols:${Math.min(8, Math.ceil(n / rows))};--rows:${rows}">
       ${games.map((g) => html`<button class="cover" data-do="game" data-id="${g.id}" aria-label="${g.title}, ${g.min ?? MIN_PLAYERS} bis ${MAX_PLAYERS} Personen">

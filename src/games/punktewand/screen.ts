@@ -1,17 +1,12 @@
-import { avatar } from '../../ui/avatar.ts'
 import { html } from '../../ui/dom.ts'
-import { act, adjustButton, answerCard, desk, face, gameHeader, nameOf, nameTag, questionCard, toLobby } from '../../ui/table.ts'
+import { act, adjustButton, answerCard, choiceCard, desk, face, fullName, gameHeader, nameOf, nameTag, placeCard, points, portrait, questionCard, ranking, toLobby } from '../../ui/table.ts'
 import { icons } from '../../ui/icons.ts'
 import type { SoundName } from '../../ui/sounds.ts'
 import type { Table } from '../../ui/table.ts'
 import { CATEGORY_COUNT, columns, VALUES } from './rules.ts'
 import topicBank from './topics.json' with { type: 'json' }
-import type { Category, Place, PunktewandView } from './rules.ts'
+import type { Category, PunktewandView } from './rules.ts'
 
-const points = (n: number) => String(n).replace('-', '−')
-
-/** For lines that have no room for the topic above the name. */
-const fullName = ({ name, topic }: { name: string; topic?: string | null }) => (topic ? `${topic}: ${name}` : name)
 const pickedIn = (v: PunktewandView) => v.setup!.places.filter((p) => p !== null)
 const isShort = (v: PunktewandView) => columns.length - v.setup!.played.length < CATEGORY_COUNT
 const tooFew = 'Zu wenig neue Fragen. Der Host kann gespielte Fragen in der Lobby zurücksetzen.'
@@ -33,31 +28,11 @@ function statusOf(v: PunktewandView, t: Table) {
 const groups = [...Map.groupBy(topicBank.topics, (t) => t.group)].map(([name, topics]) => ({ name, topics }))
 const mixed = columns.filter((c) => !c.topic)
 
-function place(p: Place | null, i: number, t: Table, mine: boolean) {
-  const c = p && columns.find((x) => x.id === p.id)
-  if (!c) return html`<li data-key="place-${i}"><span class="slot" role="img" aria-label="Platz ${i + 1}, noch frei"></span></li>`
-  const by = t.players.find((x) => x.id === p.by)
-  const may = mine || !p.by || p.by === t.you
-  return html`<li data-key="place-${i}"><button class="card place ${by && `c${by.color}`}" data-key="${c.id}" data-act="unpick" data-id="${c.id}" aria-label="${fullName(c)}, ${by ? `von ${by.name}` : 'zufällig gezogen'}${may ? ', entfernen' : ''}" ${!may && html`disabled`}>
-    ${c.topic && html`<small>${c.topic}</small>`}
-    <strong>${c.name}</strong>
-    <span class="by">${by ? html`<i></i>${by.name}` : 'Zufällig'}</span>
-    ${may && icons.cross}
-  </button></li>`
-}
-
 const picker = ({ places, played }: NonNullable<PunktewandView['setup']>, t: Table, mine: boolean) => {
   const full = !places.includes(null)
-  // A picked one stays focusable, so the keyboard does not lose its place. Only the six places remove.
-  const choice = (c: Category, topic?: string) => {
-    const on = places.some((p) => p?.id === c.id)
-    const gone = played.includes(c.id)
-    return html`<button class="card topicpick" data-id="${c.id}" aria-label="${fullName({ name: c.name, topic })}${gone && ', schon gespielt'}" aria-pressed="${on}" ${on ? html`aria-disabled="true"` : html`data-act="pick"`} ${!on && (gone || full) && html`disabled`}>
-      <strong>${c.name}</strong>${gone && html`<small>Schon gespielt</small>`}
-    </button>`
-  }
+  const choice = (c: Category, topic?: string) => choiceCard(c, fullName({ name: c.name, topic }), places.some((p) => p?.id === c.id), played.includes(c.id), full)
   return html`<div class="picker" data-key="picker">
-    <ol class="places" aria-label="Gewählte Kategorien">${places.map((p, i) => place(p, i, t, mine))}</ol>
+    <ol class="places" aria-label="Gewählte Kategorien">${places.map((p, i) => placeCard(i, p && columns.find((x) => x.id === p.id), p?.by ?? null, t, mine))}</ol>
     <div class="columns" data-key="columns" role="group" aria-label="Alle Kategorien" tabindex="0">
       <section aria-label="Allgemein"><h2>Allgemein</h2><div class="mixed">${mixed.map((c) => choice(c))}</div></section>
       ${groups.map((g) => html`<section aria-label="${g.name}"><h2>${g.name}</h2>
@@ -77,23 +52,6 @@ const board = (v: PunktewandView, mine: boolean) => html`<div class="board" data
     ),
   )}
 </div>`
-
-const portrait = (t: Table, id: string) => {
-  const p = t.players.find((x) => x.id === id)
-  return html`<i class="portrait c${p?.color}">${p && avatar(p)}</i>`
-}
-
-function ranking(v: PunktewandView, t: Table) {
-  const sorted = v.scores.toSorted((a, b) => b.score - a.score)
-  const rank = (score: number) => sorted.findIndex((s) => s.score === score) + 1
-  const winners = sorted.filter((s) => rank(s.score) === 1).map((s) => nameOf(t, s.id))
-  return html`<div class="card ranking" data-key="ranking">
-    <h2>${winners.length > 1 ? `Gleichstand: ${winners.join(', ')}` : `${winners[0] ?? 'Niemand'} gewinnt`}</h2>
-    <ol style="--rows:${Math.ceil(sorted.length / (sorted.length > 5 ? 2 : 1))}">
-      ${sorted.map((s) => html`<li class="${rank(s.score) === 1 && 'is-first'}"><b>${rank(s.score)}.</b>${portrait(t, s.id)}<span>${nameOf(t, s.id)}</span><output class="${s.score < 0 && 'is-minus'}">${points(s.score)}</output></li>`)}
-    </ol>
-  </div>`
-}
 
 function player(v: PunktewandView, t: Table, { id, score }: PunktewandView['scores'][number]) {
   const p = t.players.find((x) => x.id === id)
@@ -173,7 +131,7 @@ export function punktewandScreen(v: PunktewandView, t: Table) {
       ${v.phase === 'setup'
         ? picker(v.setup!, t, mine)
         : v.phase === 'ranking'
-          ? ranking(v, t)
+          ? ranking(v.scores.map(({ id, score }) => ({ id, score, name: nameOf(t, id), picture: portrait(t, id) })))
           : q ? questionCard(`${fullName(v.categories[q.category]!)} für ${q.value}`, q.text, q.answer) : board(v, mine)}
     </section>
     ${desk(v.directorId, t, mine ? controls(v, t) : corner(v, t))}

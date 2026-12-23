@@ -1,7 +1,7 @@
 {
   "name": "streamer-games",
   "productName": "Streamer Games",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "Private Spielesammlung für die Freundesrunde",
   "author": "Streamer Games",
@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build && vite build --ssr src/main.ts --outDir dist-main",
     "start": "npm run build && electron .",
     "test": "node test/check-questions.mjs && node --test \"test/*.test.ts\"",
-    "e2e": "npm run build && electron test/e2e.mjs lobby && electron test/e2e.mjs ten && electron test/e2e.mjs game && electron test/e2e.mjs hearts && electron test/e2e.mjs wolves",
+    "e2e": "npm run build && electron test/e2e.mjs lobby && electron test/e2e.mjs ten && electron test/e2e.mjs game && electron test/e2e.mjs hearts && electron test/e2e.mjs wolves && electron test/e2e.mjs higher && electron test/e2e.mjs waves && electron test/e2e.mjs words",
     "update": "npm run build && node test/update.mjs",
     "style": "vite build test/style --base ./ --outDir ../../test-output/style-build --emptyOutDir && electron test/style.mjs",
     "dist": "npm test && npm run build && electron-builder --win --publish never"

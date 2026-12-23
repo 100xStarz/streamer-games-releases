@@ -12,10 +12,14 @@ app.on('window-all-closed', () => {})
 
 const scenes = ['library', 'library-12', 'topics', 'setup', 'setup-empty', 'setup-full-end', 'setup-player', 'setup-player-some-end', 'setup-player-full', 'board-mixed', 'ask-mixed', 'ask-mixed-director', 'adjust', 'ranking', 'board', 'board-director', 'board-mine', 'ask-mine', 'ask-other', 'ask-director', 'ask-offline', 'roster', 'roster-turn', 'roster-library', 'buzz', 'question-director', 'solved', 'turn', 'turn-mine', 'turn-director', 'joker', 'answered', 'hearts-adjust', 'vote', 'vote-director', 'vote-runoff', 'loss', 'reveal', 'reveal-decide', 'sudden', 'winner']
 const wolves = ['w-setup', 'w-setup-guest', 'w-deal', 'w-asleep', 'w-amor', 'w-paar', 'w-wolf', 'w-pack', 'w-hexe', 'w-hexe-empty', 'w-seherin', 'w-seherin-done', 'w-morning', 'w-shot', 'w-day', 'w-day-host', 'w-vote', 'w-result', 'w-tie', 'w-last', 'w-dead', 'w-watch', 'w-paused', 'w-over', 'w-over-wolf']
+// Every phase of the newer games with the smallest and the largest group.
+const higher = ['h-setup', 'h-setup-guest', 'h-setup-teams', 'h-setup-teams-guest', 'h-pick', 'h-pick-guest', 'h-pick-watch', 'h-pick-teams', 'h-reveal', 'h-reveal-teams', 'h-over', 'h-over-teams'].flatMap((s) => [`${s},10`, `${s},4`]).concat(['h-setup-solo,2', 'h-pick-solo,2', 'h-reveal-solo,2', 'h-over-solo,2', 'h-pick,2', 'h-reveal,2', 'h-over,2'])
+const wave = ['g-setup', 'g-setup-guest', 'g-clue-giver', 'g-clue-guesser', 'g-guess', 'g-guess-3', 'g-guess-4', 'g-guess-other', 'g-reveal', 'g-reveal-miss', 'g-skip', 'g-over'].flatMap((s) => [`${s},10`, `${s},4`])
+const words = ['s-setup', 's-setup-10', 's-setup-guest', 's-search', 's-search-none', 's-draw', 's-write', 's-write-3', 's-write-full', 's-write-stopped', 's-write-mine', 's-write-watch', 's-review', 's-review-guest', 's-review-link', 's-standings', 's-over'].flatMap((s) => [`${s},10`, `${s},2`])
 // The panel with wrong answers, open for every seat.
 const panels = [...Array.from({ length: 9 }, (_, i) => `wrong-${i + 1},10`), 'wrong-all-1,10', 'wrong-all-5,10', 'wrong-all-9,10', 'wrong-1,3', 'wrong-2,3', 'wrong-all-2,3']
-const wanted = process.argv.slice(2).filter((a) => a.includes(','))
-const jobs = wanted.length ? wanted : scenes.flatMap((s) => [`${s},10`, `${s},3`]).filter((j) => !/^(vote|reveal).*,3$/.test(j)).concat(wolves.flatMap((s) => [`${s},10`, `${s},5`]), panels) // two candidates never vote
+const wanted = process.argv.slice(2).filter((a) => a.includes(',')).concat(...['h-', 'g-', 's-'].map((k, i) => (process.argv.includes(k) ? [higher, wave, words][i] : [])))
+const jobs = wanted.length ? wanted : scenes.flatMap((s) => [`${s},10`, `${s},3`]).filter((j) => !/^(vote|reveal).*,3$/.test(j)).concat(wolves.flatMap((s) => [`${s},10`, `${s},5`]), higher, wave, words, panels) // two candidates never vote
 const problems = []
 
 // Content outside the window, clipped text, and buttons or labels that overlap each other.
@@ -24,7 +28,7 @@ const CHECK = `(() => {
   if (location.hash.includes('wrong') && !document.querySelector('.wrongs:popover-open li')) bad.push('no open panel')
   if (location.hash.includes('roster') && !document.querySelector('.roster:popover-open li')) bad.push('no open list')
   const name = (e) => (e.getAttribute('class') || e.tagName) + ':' + e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 24)
-  for (const e of document.querySelectorAll('#app *:not(.avatar *, .sky *)')) {
+  for (const e of document.querySelectorAll('#app *:not(.avatar *, .sky *, .reel div *)')) {
     const r = e.getBoundingClientRect()
     if (!r.width) continue
     // Inside the list of columns only the way it scrolls is free. Sideways and the list itself count like everything else.
@@ -35,9 +39,9 @@ const CHECK = `(() => {
     if (e.matches('.markers i') && r.width < r.height - 1) bad.push('squashed marker ' + e.parentElement.children.length)
     const next = e.matches('.stepper button') && e.nextElementSibling?.getBoundingClientRect()
     if (next && next.left - r.right < 3) bad.push('no gap ' + name(e))
-    if (e.matches('.desk, .question, .board h2, .nameplate, .ranking li, .place > *, button:not(.cover), .answer, .wrongs, .roster, .rolecard, .mycard, .tale, .ending ul li') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
+    if (e.matches('.desk, .question, .board h2, .nameplate, .ranking li, .place > *, button:not(.cover), .answer, .wrongs, .roster, .rolecard, .mycard, .tale, .ending ul li, .setting, .member, .team, .item, .item h2, .value, .scores li, .crew, .crew .teamtag, .wave, .wave > header, .say, .say blockquote, .jokers .tool, .fields label, .fields span, .reply, .reply > p, .state, .acts') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
   }
-  const list = document.querySelector('.columns')
+  const list = document.querySelector('.punktewand .columns')
   if (list) {
     const end = list.scrollHeight - list.clientHeight
     if (end < 200 || list.scrollWidth > list.clientWidth) bad.push('the list does not scroll, or sideways')

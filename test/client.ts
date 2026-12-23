@@ -22,3 +22,24 @@ export class BaseClient implements Conn {
   }
   get id() { return this.state.you }
 }
+
+export const NAMES = ['Anna', 'Ben', 'Cem', 'Dora', 'Emil', 'Finn', 'Gül', 'Hugo', 'Ina', 'Jan']
+
+/** Numbers that look random but are the same in every run. */
+export function dice(seed: number) {
+  let s = seed
+  return () => {
+    s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32
+  }
+}
+
+/** What nobody may send. Every game has to ignore all of it without a new state. */
+export const RUBBISH: unknown[] = [
+  null, 7, 'pick', [], {}, { a: null }, { a: 'nichts' }, { a: '__proto__' }, { a: ['pick'] },
+  ...['pick', 'unpick', 'team', 'teams', 'mode', 'category', 'rounds', 'turns', 'limit', 'places', 'clue', 'mark', 'joker', 'stop', 'doubt', 'same'].flatMap((a) => [
+    { a }, { a, id: null, value: NaN, delta: NaN }, { a, id: 'x', value: 1.5, delta: 2, text: 'x' }, { a, id: {}, value: '4', delta: '1', text: [{}] }, { a, value: -1, text: ['x'.repeat(5000)] }, { a, value: 99, text: Array(999).fill('x') },
+  ]),
+]

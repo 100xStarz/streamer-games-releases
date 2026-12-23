@@ -38,7 +38,10 @@ export class Host {
   private usedHere = new Set<string>()
   private asked: UsedQuestions = {
     has: (id) => this.used.has(id),
+    order: () => [...this.used],
     add: (id) => {
+      // Asked again, it goes to the end of the line.
+      this.used.delete(id)
       this.used.add(id)
       this.usedHere.add(id)
       this.storage.save([...this.used])

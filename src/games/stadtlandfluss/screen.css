@@ -1,0 +1,63 @@
+.stadtlandfluss .picker { grid-template-rows: auto auto minmax(0, 1fr); }
+.stadtlandfluss .places { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: 3.9rem; gap: 0.45rem; }
+.stadtlandfluss .place strong { font-size: 0.95rem; font-stretch: 78%; }
+.find { flex: 1 1 12rem; display: flex; align-items: center; gap: 0.5rem; height: 2.75rem; padding: 0 0.9rem; border-radius: 0.8rem; background: #040913b3; box-shadow: inset 0 0 0 0.0625rem #ffffff4d; }
+.find input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; user-select: text; }
+.find:has(:focus-visible) { box-shadow: inset 0 0 0 0.1875rem #fff; }
+.find input::placeholder { color: var(--dim); }
+.stadtlandfluss .columns { animation: arrive 0.4s var(--ease); }
+.nothing { padding: 2rem; text-align: center; color: var(--dim); font-size: 1.1rem; }
+.stadtlandfluss .mixed { margin-bottom: 0.45rem; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+.letter { display: grid; place-items: center; flex: none; width: 1.9em; height: 1.9em; border-radius: 0.4em; font: 800 3.4rem/1 var(--display); color: var(--on-bright); background: linear-gradient(#ffffff8c, #ffffff00 52%), linear-gradient(#6fdcff, #35b6ec); box-shadow: inset 0 0.0625rem 0 #ffffffd9, 0 0 2rem -0.25rem #5fd4ff99; animation: arrive 0.4s var(--ease); }
+.reel { animation: arrive 0.4s var(--ease); display: grid; place-content: center; justify-items: center; gap: 1.5rem; }
+.reel p { font: 700 1.9rem/1.1 var(--display); }
+.reel div { width: 13rem; height: 13rem; overflow: hidden; border-radius: 2.4rem; background: linear-gradient(#0a1322, #1f3f60 50%, #0a1322); box-shadow: var(--edge), 0 0 4rem -0.5rem #5fd4ff80; }
+/* Letters run past and slow down. The real one comes with the next state, for everyone at once. */
+.reel i { display: block; animation: spin 2.6s cubic-bezier(0.2, 0.6, 0.35, 1) both; }
+.reel b { display: grid; place-items: center; height: 13rem; font: 800 9rem/1 var(--display); }
+@keyframes spin { to { transform: translateY(-286rem); } }
+
+.sheet { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.8rem; }
+.fields { min-height: 0; display: grid; grid-auto-flow: column; grid-template: repeat(var(--rows), minmax(0, 7.5rem)) / 1fr 1fr; align-content: center; gap: 0.55rem 1.5rem; }
+.fields label { min-width: 0; display: grid; align-content: center; gap: 0.25rem; }
+.fields span { font: 700 1.1rem/1.1 var(--display); font-stretch: 88%; }
+.fields input { width: 100%; height: 3rem; padding: 0 1rem; border: 0; border-radius: 0.8rem; font-size: 1.25rem; font-weight: 600; background: #040913b3; box-shadow: inset 0 0 0 0.0625rem #ffffff4d, inset 0 0.25rem 0.75rem #0008; user-select: text; }
+.fields input:not(:placeholder-shown, :invalid) { box-shadow: inset 0 0 0 0.125rem #35cf8c; }
+.fields input:disabled { color: #c3d0e0; background: #18222f; }
+.sheet .primary { justify-self: center; min-width: 20rem; }
+/* The browser itself knows whether every field is filled. */
+.sheet:invalid .primary { color: #93a4b8; background: #18222f; box-shadow: inset 0 0 0 0.0625rem #ffffff14; }
+.watching { display: grid; place-content: center; justify-items: center; gap: 0.9rem; text-align: center; font-size: 1.25rem; }
+.watching h1 { font-size: 2.6rem; }
+.signal { display: flex; align-items: center; justify-content: space-evenly; }
+
+.review { min-height: 0; grid-row: 1 / -1; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.9rem; }
+.stadtlandfluss:has(.review, .ranking, .picker, .reel) .stage { grid-row: 2 / 4; }
+.review h1 { display: flex; align-items: center; justify-content: center; gap: 0.9rem; font-size: 2.4rem; letter-spacing: -0.02em; }
+.review h1 .letter { font-size: 1.8rem; }
+.review ul { min-height: 0; display: grid; grid-template: repeat(var(--rows), minmax(0, 20rem)) / repeat(var(--cols), minmax(0, 15rem)); place-content: center; gap: 0.7rem; }
+.reply { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 6.6rem) minmax(0, 1fr) auto auto; gap: 0.4rem; padding: 0.5rem; text-align: center; animation: arrive 0.35s var(--ease); }
+.reply .tile { animation: none; }
+.reply .tile .nameplate { bottom: 0.3rem; padding: 0.1rem 0.55rem; }
+.reply .tile .nameplate strong { font-size: 0.9rem; }
+.reply > p { align-self: center; font: 700 1.45rem/1.1 var(--display); overflow-wrap: anywhere; hyphens: auto; text-wrap: balance; }
+.reply > .is-long { font-size: 1.05rem; font-stretch: 84%; }
+.reply:is(.is-leer, .is-buchstabe, .is-zweifel) > p { color: var(--dim); }
+.reply:is(.is-buchstabe, .is-zweifel) > p { text-decoration: line-through; }
+.state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.1rem 0.5rem; min-height: 1.7rem; font-size: 0.875rem; font-weight: 600; line-height: 1.2; }
+.state output { font: 800 1.4rem/1 var(--display); color: #8df0c2; }
+.reply:not(.is-gut) .state output { color: #ff9fae; }
+.state span { display: inline-flex; align-items: center; gap: 0.2rem; }
+.state .icon { width: 0.95rem; height: 0.95rem; }
+.state .doubts { color: var(--late); }
+.acts { display: flex; gap: 0.3rem; min-height: 2.75rem; }
+.acts .tool { flex: 1; min-width: 0; justify-content: center; gap: 0.2rem; padding: 0 0.2rem; font-size: 0.8125rem; }
+.acts .tool .icon { width: 0.95rem; height: 0.95rem; }
+.reply.is-linking { box-shadow: inset 0 0 0 0.1875rem var(--accent), var(--drop); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reel i { animation: none; }
+  .reel b { font-size: 0; }
+  .reel b:first-child::before { content: '?'; font-size: 9rem; }
+}

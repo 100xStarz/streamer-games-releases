@@ -16,6 +16,8 @@ export interface Table {
   isHost: boolean
   /** The correction buttons are open, or a player is choosing whom to hand the question to. */
   adjusting: boolean
+  /** What this player typed into the search field of a long list. */
+  search: string
   /** The narrator's voice is on, on this PC. */
   voice: boolean
   /** Milliseconds since this view arrived, for running clocks. */
@@ -85,6 +87,51 @@ export const act = (act: string, icon: Icon, label: string, kind = 'tool', enabl
 /** Opens or closes the correction buttons on the tiles. Only changes this screen. */
 export const adjustButton = (label: string, t: Table) =>
   html`<button class="tool" data-do="adjust" aria-pressed="${t.adjusting}">${icons.adjust}<span>${t.adjusting ? 'Fertig' : label}</span></button>`
+
+export const points = (n: number) => String(n).replace('-', '−')
+
+export const portrait = (t: Table, id: string) => {
+  const p = t.players.find((x) => x.id === id)
+  return html`<i class="portrait c${p?.color}">${p && avatar(p)}</i>`
+}
+
+/** Everyone or every team by score. Equal scores share the place. */
+export function ranking(rows: { id: string; name: string; score: number; picture: Html }[], heading?: string) {
+  const sorted = rows.toSorted((a, b) => b.score - a.score)
+  const rank = (score: number) => sorted.findIndex((s) => s.score === score) + 1
+  const winners = sorted.filter((s) => rank(s.score) === 1).map((s) => s.name)
+  return html`<div class="card ranking" data-key="ranking">
+    <h2>${heading ?? (winners.length > 1 ? `Gleichstand: ${winners.join(', ')}` : `${winners[0] ?? 'Niemand'} gewinnt`)}</h2>
+    <ol style="--rows:${Math.ceil(sorted.length / (sorted.length > 5 ? 2 : 1))}">
+      ${sorted.map((s) => html`<li class="${rank(s.score) === 1 && 'is-first'}" data-key="${s.id}"><b>${rank(s.score)}.</b>${s.picture}<span>${s.name}</span><output class="${s.score < 0 && 'is-minus'}">${points(s.score)}</output></li>`)}
+    </ol>
+  </div>`
+}
+
+/** For lines that have no room for the topic above the name. */
+export const fullName = ({ name, topic }: { name: string; topic?: string | null }) => (topic ? `${topic}: ${name}` : name)
+
+interface Choice { id: string; name: string; topic?: string }
+
+/** One of the places that everyone fills together. `any` may remove what others picked. */
+export function placeCard(i: number, c: Choice | null | undefined, owner: string | null, t: Table, any: boolean) {
+  if (!c) return html`<li data-key="place-${i}"><span class="slot" role="img" aria-label="Platz ${i + 1}, noch frei"></span></li>`
+  const by = t.players.find((x) => x.id === owner)
+  const may = any || !owner || owner === t.you
+  return html`<li data-key="place-${i}"><button class="card place ${by && `c${by.color}`}" data-key="${c.id}" data-act="unpick" data-id="${c.id}" aria-label="${fullName(c)}, ${by ? `von ${by.name}` : 'zufällig gezogen'}${may ? ', entfernen' : ''}" ${!may && html`disabled`}>
+    ${c.topic && html`<small>${c.topic}</small>`}
+    <strong>${c.name}</strong>
+    <span class="by">${by ? html`<i></i>${by.name}` : 'Zufällig'}</span>
+    ${may && icons.cross}
+  </button></li>`
+}
+
+/** One entry of the list the places are filled from. */
+export const choiceCard = (c: Choice, label: string, on: boolean, gone: boolean, full: boolean) =>
+  // A picked one stays focusable, so the keyboard does not lose its place. Only the places remove.
+  html`<button class="card topicpick" data-id="${c.id}" aria-label="${label}${gone && ', schon gespielt'}" aria-pressed="${on}" ${on ? html`aria-disabled="true"` : html`data-act="pick"`} ${!on && (gone || full) && html`disabled`}>
+    <strong>${c.name}</strong>${gone && html`<small>Schon gespielt</small>`}
+  </button>`
 
 export const toLobby = html`<button class="primary" data-do="stop">${icons.leave}<span>Zur Lobby</span></button>`
 

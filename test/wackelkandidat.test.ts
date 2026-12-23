@@ -113,7 +113,7 @@ for (const players of [2, 3, 9]) {
     const orders = new Set<string>()
     for (let n = 0; n < 300; n++) {
       // Cards that never run out, so every question has the level of its turn.
-      const game = new Wackelkandidat({ has: () => false, add() {} }, seats, cards)
+      const game = new Wackelkandidat({ has: () => false, add() {}, order: () => [] }, seats, cards)
       // The second round shows that every round is dealt anew.
       const rounds = [1, 2].map((round) => {
         const passes = [0, 1, 2].map(() => ids.map((id) => {

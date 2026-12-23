@@ -206,3 +206,17 @@ test('room codes use only readable characters', () => {
   for (let i = 0; i < 500; i++) assert.match(makeCode(), new RegExp(`^[${CODE_ALPHABET}]{6}$`))
   assert.equal(cleanCode(' ab-c 2o34x9 '), 'ABC234')
 })
+
+test('the smallest groups: one for Höher oder Tiefer, two for Stadt Land Fluss, four for Gleiche Welle', () => {
+  const starts = (id: string, ...names: string[]) => {
+    const { host, conns: [a] } = lobby(...names)
+    host.receive(a!, { t: 'game', id })
+    host.receive(a!, { t: 'start' })
+    return !!a!.state.view.game
+  }
+  assert.equal(starts('hoehertiefer', 'Anna'), true)
+  assert.equal(starts('stadtlandfluss', 'Anna'), false)
+  assert.equal(starts('stadtlandfluss', 'Anna', 'Ben'), true)
+  assert.equal(starts('gleichewelle', 'Anna', 'Ben', 'Cem'), false)
+  assert.equal(starts('gleichewelle', 'Anna', 'Ben', 'Cem', 'Dora'), true)
+})

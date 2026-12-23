@@ -1,16 +1,28 @@
 ﻿STREAMER GAMES
-Zwei Quizspiele und Werwölfe für 3 bis 10 Leute. Reden tut ihr nebenbei in eurem
-eigenen Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
+Sechs Spiele für bis zu 10 Leute. Reden tut ihr nebenbei in eurem eigenen
+Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
+
+  Punktewand          3 bis 10 Leute, eine Person leitet
+  Wackelkandidat      3 bis 10 Leute, eine Person leitet
+  Werwölfe            5 bis 10 Leute
+  Höher oder Tiefer   1 bis 10 Leute
+  Gleiche Welle       4 bis 10 Leute
+  Stadt Land Fluss    2 bis 10 Leute
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-1.7.0.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-1.8.0.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
 4. Ab 1.4.0 geht es ohne neue Datei: Gibt es eine neuere Version, steht auf
    der Startseite "Update auf ...". Ein Klick lädt sie, installiert sie und
    startet das Spiel neu.
+
+
+NEU IN 1.8.0
+- Drei neue Spiele: Höher oder Tiefer, Gleiche Welle und Stadt Land Fluss.
+- Alle müssen auf 1.8.0 updaten. Mit 1.7.0 kommt niemand mehr in die Lobby.
 
 
 NEU IN 1.1.0
@@ -30,7 +42,8 @@ MITSPIELEN
 5. Der Host sucht ein Spiel aus, bei Punktewand auch ein Thema, gibt einer
    Person die Leitung und startet.
    Die Leitung sieht die Antworten, öffnet die Fragen und entscheidet,
-   was richtig ist. Sie spielt nicht mit. Werwölfe braucht keine Leitung.
+   was richtig ist. Sie spielt nicht mit. Nur Punktewand und Wackelkandidat
+   brauchen eine Leitung.
 6. F11 schaltet das Vollbild ein und aus.
 7. Der Host kann oben über "Personen" jemanden rauswerfen. Punkte und Herzen
    sind dann weg, mit dem Code kann die Person aber neu beitreten.
@@ -71,6 +84,45 @@ wenn alle Wölfe tot sind, die Wölfe, wenn fast niemand mehr übrig ist.
 - Wer tot ist, sieht alle Rollen und schweigt bis zum Ende.
 - "Stimme an" schaltet die Erzählstimme nur auf eurem PC aus.
 - Der Host kann das Spiel anhalten, die Diskussion verlängern oder abkürzen.
+
+
+HÖHER ODER TIEFER
+Zwei Karten, eine Frage, zum Beispiel "Was wiegt mehr?". Links steht der Wert,
+rechts nicht: Liegt er höher oder tiefer? Danach rutscht die rechte Karte nach
+links, und eine neue kommt. Nach fünf Runden wechselt die Kategorie.
+Der Host wählt aus zwölf Kategorien, und wie ihr spielt:
+- Jeder gegen jeden: 15 Sekunden Zeit, jede richtige Wahl bringt einen Punkt.
+- Teams: 30 Sekunden zum Beraten, die Mehrheit im Team zählt. Steht es gleich,
+  entscheidet die Person, die in der Runde das Sprechen übernimmt.
+- Solo, wenn du allein bist: ohne Uhr, bis zum ersten Fehler. Dein Rekord bleibt
+  auf deinem PC.
+Unter jedem Wert stehen Jahr und Quelle. Viele Zahlen ändern sich mit der Zeit.
+
+
+GLEICHE WELLE
+Zwei bis vier Teams mit mindestens zwei Leuten. Eine Person aus dem Team sieht ein
+Thema und eine geheime Zahl von 1 bis 10, zum Beispiel bei "Eissorte" von
+"eklig" bis "göttlich". Sie tippt einen Hinweis, der zur Zahl passt, und schweigt
+dann. Ziffern, Zahlwörter und Wörter aus dem Thema gehen nicht.
+Das Team berät, setzt den Marker und bestätigt. Genau getroffen bringt 3 Punkte,
+eins daneben 1, zwei daneben nichts, alles andere kostet 2.
+Jedes Team hat drei Joker, jeden einmal pro Spiel:
+- Risiko: genau getroffen bringt 6 Punkte, alles andere kostet 3.
+- Zweite Chance: gleiche Zahl, neues Thema, neuer Hinweis.
+- Schere: zwei falsche Zahlen fallen weg.
+Steht es am Ende gleich, geht es in die Verlängerung.
+
+
+STADT LAND FLUSS
+Ihr sucht zusammen 3 bis 10 aus 300 Kategorien aus, der Host mischt den Rest.
+"Klassisch" nimmt Stadt, Land, Fluss, Name, Tier und Beruf. Dann kommt ein
+Buchstabe, und alle schreiben gleichzeitig. Wer alle Felder voll hat, darf "Stopp"
+drücken: Dann bleiben den anderen noch 5 Sekunden.
+Danach geht ihr die Antworten Kategorie für Kategorie durch. Zweifelt mehr als die
+Hälfte der anderen eine Antwort an, zählt sie nicht. Der Host kann zwei Antworten
+gleichsetzen, zum Beispiel "Handy" und "Mobiltelefon".
+Hast nur du etwas Gültiges, gibt es 20 Punkte. Sonst bringt eine eigene Antwort 10
+und eine doppelte 5.
 
 
 WENN ETWAS HAKT

@@ -3,6 +3,9 @@ import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import './style.css'
 import './ui/game.css'
 import './games/werwoelfe/screen.css'
+import './games/hoehertiefer/screen.css'
+import './games/gleichewelle/screen.css'
+import './games/stadtlandfluss/screen.css'
 import type { PunktewandView } from './games/punktewand/rules.ts'
 import { canBuzz } from './games/punktewand/screen.ts'
 import type { Timer } from './games/game.ts'
@@ -14,6 +17,7 @@ import type { LobbyView, Look, PlayerView, Profile } from './net/protocol.ts'
 import { joinLobby, openLobby } from './net/session.ts'
 import type { Events, Session } from './net/session.ts'
 import { avatar, EXTRA_NAMES, FIGURE_NAMES, MOOD_NAMES } from './ui/avatar.ts'
+import { countUp } from './ui/count.ts'
 import { html, render } from './ui/dom.ts'
 import { icons, logo } from './ui/icons.ts'
 import { library, topicWall } from './ui/library.ts'
@@ -57,6 +61,11 @@ let heard = 0
 /** What the host is looking through. Everyone else is always in the lobby room. */
 let browsing: 'games' | 'topics' | null = null
 let leaveAsked = 0
+/** What this player typed to filter a long list. */
+let search = ''
+/** The form that got the focus when it appeared. */
+let form: HTMLFormElement | null = null
+let draftTimer = 0
 /** Whom the host is about to remove. */
 let kickAsked: string | null = null
 let kickTimer = 0
@@ -138,7 +147,7 @@ function homeScreen() {
   </main>`
 }
 
-const table = (v: LobbyView): Table => ({ you, players: v.players, live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, voice: store.voice !== 'off', age: performance.now() - arrived })
+const table = (v: LobbyView): Table => ({ you, players: v.players, live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, search, voice: store.voice !== 'off', age: performance.now() - arrived })
 
 const tools = (v: LobbyView) => html`<div class="tools">
   <button class="quiet" data-do="cam" aria-pressed="${!!cams.own}" ${camBusy && html`disabled`}>${cams.own ? icons.cam : icons.camOff}<span>${cams.own ? 'Kamera an' : 'Kamera aus'}</span></button>
@@ -268,6 +277,10 @@ function draw() {
     if (video.srcObject !== stream) video.srcObject = stream
     if (stream && video.paused) void video.play().catch(() => {})
   }
+  for (const value of root.querySelectorAll<HTMLElement>('[data-count]')) countUp(value)
+  const now = root.querySelector<HTMLFormElement>('form[data-say]')
+  if (now !== form) now?.querySelector<HTMLInputElement>('input:enabled')?.focus()
+  form = now
 }
 
 const events: Events = {
@@ -276,7 +289,7 @@ const events: Events = {
     const back = screen !== 'lobby' || reconnecting
     screen = 'lobby'
     reconnecting = false
-    const sound = view?.game && next.game ? gameOf(next)?.sound?.(view.game, next.game) : null
+    const sound = view?.game && next.game ? gameOf(next)?.sound?.(view.game, next.game, id) : null
     if (sound) play(sound)
     const line = next.game ? gameOf(next)?.line?.(next.game) : null
     if (!line) hush()
@@ -288,6 +301,7 @@ const events: Events = {
     // The director keeps the correction buttons open, a player's choice ends with the question.
     const asked = (v: LobbyView | null) => (v?.game as { question?: { text: string } | null } | null)?.question?.text
     if (!next.game || next.directorId !== view?.directorId || (next.directorId !== id && asked(next) !== asked(view))) adjusting = false
+    if (!next.game) search = ''
     view = next
     arrived = performance.now()
     you = id
@@ -296,6 +310,8 @@ const events: Events = {
     if (back && cams.own) session?.send({ t: 'cam', on: true })
     cams.update(next.players, you)
     draw()
+    // What was typed while the connection was gone.
+    if (back) queueDraft()
   },
   onLost() {
     reconnecting = true
@@ -381,8 +397,22 @@ async function copy(what: 'code' | 'report') {
 }
 
 /** Sends a game button's action with its data-* values. The host checks everything. */
-function act({ act: a, id, category, value, delta }: DOMStringMap) {
-  session?.send({ t: 'act', action: { a, id, category: Number(category), value: Number(value), delta: Number(delta) } })
+function act({ act: a, id, category, value, delta }: DOMStringMap, text?: string[]) {
+  session?.send({ t: 'act', action: { a, id, category: Number(category), value: Number(value), delta: Number(delta), text } })
+}
+
+const typed = (f: HTMLFormElement) => [...f.querySelectorAll('input')].map((i) => i.value)
+
+/** Fields that are saved while someone types, at most every 300 ms. */
+function queueDraft() {
+  if (!form?.dataset.draft || draftTimer) return
+  const mine = form
+  draftTimer = window.setTimeout(() => {
+    draftTimer = 0
+    // A form of the next round is another one.
+    if (mine === form) act({ act: mine.dataset.draft }, typed(mine))
+    else queueDraft()
+  }, 300)
 }
 
 // Buzzing counts from the press, not from the release.
@@ -390,6 +420,16 @@ root.addEventListener('pointerdown', (event) => {
   const e = event as PointerEvent
   const button = (e.target as Element).closest<HTMLButtonElement>('[data-act=buzz]')
   if (button && !button.disabled && e.button === 0) act(button.dataset)
+})
+
+// In a form with many fields Enter goes to the next one, and from the last one to the button.
+root.addEventListener('keydown', (event) => {
+  const e = event as KeyboardEvent
+  const input = e.target as HTMLInputElement
+  if (e.key !== 'Enter' || input.tagName !== 'INPUT' || !input.form?.dataset.draft) return
+  e.preventDefault()
+  const fields = [...input.form.querySelectorAll<HTMLElement>('input, button')]
+  fields[fields.indexOf(input) + 1]?.focus()
 })
 
 window.addEventListener('keydown', (e) => {
@@ -471,14 +511,20 @@ root.addEventListener('input', (e) => {
     store[part] = String((profile[part] = Number(input.value)))
     draw()
   }
+  if (input.name === 'search') {
+    search = input.value
+    draw()
+  }
+  if (input.form?.dataset.draft) queueDraft()
   if (input.name === 'code') input.value = store.code = cleanCode(input.value)
 })
 
 root.addEventListener('submit', (e) => {
   e.preventDefault()
-  if (session) return
+  const target = e.target as HTMLFormElement
+  if (session) return target.dataset.say ? act({ act: target.dataset.say }, typed(target)) : undefined
   const code = cleanCode(root.querySelector<HTMLInputElement>('#code')!.value)
-  const joining = (e.target as HTMLElement).dataset.form === 'join'
+  const joining = target.dataset.form === 'join'
   const fail = (at: 'name' | 'code', text: string) => {
     error = { at, text }
     draw()
