@@ -105,6 +105,18 @@ input.code { font-size: 1.3rem; }
 .status { min-height: 2.75rem; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; justify-content: space-between; margin: -0.6rem 0; }
 .status .secondary { width: 100%; min-height: 2.75rem; }
 
+.update { color: var(--on-bright); }
+/* The focus only marks where Tab goes on, the buttons show their own ring. */
+.popup { inset: 0; margin: auto; width: 27rem; gap: 1rem; padding: 2rem; border: 0; border-radius: 1.25rem; color: var(--text); text-align: center; text-wrap: balance; background: linear-gradient(#ffffff1a, #ffffff08), #111b2c; box-shadow: var(--edge), var(--drop); outline: none; opacity: 0; transform: scale(0.96); transition: opacity 0.2s, transform 0.25s var(--ease), display 0.25s allow-discrete, overlay 0.25s allow-discrete; }
+.popup:popover-open { display: grid; opacity: 1; transform: none; }
+.popup::backdrop { background: #040810b3; opacity: 0; transition: opacity 0.2s, display 0.25s allow-discrete, overlay 0.25s allow-discrete; }
+.popup:popover-open::backdrop { opacity: 1; }
+@starting-style {
+  .popup:popover-open { opacity: 0; transform: scale(0.96); }
+  .popup:popover-open::backdrop { opacity: 0; }
+}
+.popup .quiet { justify-self: center; }
+
 /* Library and lobby room */
 .lobby, .library { height: 100%; display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: 1rem 2rem 1.5rem; }
 .library { grid-template-rows: auto auto minmax(0, 1fr); }

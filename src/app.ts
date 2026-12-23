@@ -83,9 +83,18 @@ const choices = (part: keyof Look, title: string, names: string[]) => html`<fiel
 
 const updateButton = () =>
   update.version && html`${update.failed && html`<p class="error" role="alert">Das Update hat nicht geklappt. Versuch es noch einmal.</p>`}
-    <button class="secondary" data-do="update" ${update.percent !== null && html`disabled`}>${icons.restart}<span>${
+    <button class="secondary yes update" data-do="update" ${update.percent !== null && html`disabled`}>${icons.restart}<span>${
       update.percent === null ? `Update auf ${update.version}` : update.percent < 100 ? `Update lädt … ${update.percent} %` : 'Startet gleich neu …'
     }</span></button>`
+
+/** Opens once after the start. Later the button on the start page is enough. */
+const updatePopup = () =>
+  update.version && html`<div class="popup" id="update" popover role="dialog" aria-labelledby="update-title" tabindex="-1" autofocus>
+    <h2 id="update-title">Update verfügbar</h2>
+    <p>Streamer Games ${update.version} ist da. Zusammen spielen könnt ihr nur mit derselben Version.</p>
+    ${updateButton()}
+    <button class="quiet" popovertarget="update" popovertargetaction="hide">Später</button>
+  </div>`
 
 function homeScreen() {
   const busy = screen === 'connecting'
@@ -122,6 +131,7 @@ function homeScreen() {
       </div>
       ${reportButton()}
     </section>
+    ${!busy && updatePopup()}
   </main>`
 }
 
@@ -474,4 +484,4 @@ window.addEventListener('beforeunload', (e) => {
 })
 
 draw()
-void syncUpdate()
+void syncUpdate().then(() => root.querySelector<HTMLElement>('#update')?.showPopover())

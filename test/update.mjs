@@ -91,10 +91,15 @@ try {
   const press = () => js(`document.querySelector('[data-do=update]').click()`)
 
   await until('the button names the new version', async () => (await label()) === 'Update auf 9.9.9')
-  await shot('ready')
-  await press()
-  await until('a failed download is reported and can be repeated', async () => (await js('document.body.innerText')).includes('Das Update hat nicht geklappt') && (await label()) === 'Update auf 9.9.9')
+  await until('it also pops up after the start', () => js(`!!document.querySelector('#update:popover-open')`))
+  assert.equal(await js(`document.activeElement.id`), 'update', 'typing on must not press the button')
+  await shot('popup')
+  await js(`document.querySelector('#update [data-do=update]').click()`)
+  await until('a failed download is reported and can be repeated', async () => (await js(`document.querySelector('#update').innerText`)).includes('Das Update hat nicht geklappt') && (await label()) === 'Update auf 9.9.9')
   await shot('failed')
+  await js(`document.querySelector('#update .quiet').click()`)
+  await until('"Später" closes it, the button on the start page stays', async () => !(await js(`!!document.querySelector('#update:popover-open')`)) && (await label()) === 'Update auf 9.9.9')
+  await shot('ready')
   assert.ok(version().startsWith('0.0.1'))
   broken = false
   const before = checks
