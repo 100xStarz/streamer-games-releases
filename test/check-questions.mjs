@@ -9,13 +9,13 @@ const { categories } = JSON.parse(readFileSync(new URL('../src/games/punktewand/
 const all = categories.flatMap((c) => c.questions.map((q) => ({ ...q, category: c.name })))
 
 must(categories.length === 30, `30 categories expected, found ${categories.length}`)
-must(all.length === 450, `450 questions expected, found ${all.length}`)
+must(all.length === 750, `750 questions expected, found ${all.length}`)
 for (const c of categories) {
   must(c.id && c.name, 'category without id or name')
   must(c.name.split(/[\s-]/).every((w) => w.length <= 14), `${c.name}: too long for a board column`)
   for (const v of [100, 200, 300, 400, 500]) {
     const n = c.questions.filter((q) => q.value === v).length
-    must(n === 3, `${c.name}: ${n} questions for ${v}`)
+    must(n === 5, `${c.name}: ${n} questions for ${v}`)
   }
   const answers = c.questions.map((q) => plain(q.answer))
   answers.forEach((a, i) => must(answers.indexOf(a) === i, `${c.name}: answer used twice: ${a}`))
@@ -48,7 +48,7 @@ for (const t of topics) {
   answers.forEach((a, i) => must(answers.indexOf(a) === i, `${t.name}: answer used twice: ${a}`))
   for (const c of t.categories) {
     must(c.name.split(/[\s-]/).every((w) => w.length <= 14), `${t.name}, ${c.name}: too long for a board column`)
-    must(c.questions.map((q) => q.value).join() === '100,200,300,400,500', `${t.name}, ${c.name}: wrong values`)
+    must(c.questions.map((q) => q.value).join() === '100,100,100,200,200,200,300,300,300,400,400,400,500,500,500', `${t.name}, ${c.name}: wrong values`)
     c.questions.forEach(check)
   }
 }
@@ -67,5 +67,5 @@ for (const q of wackel) {
   check(q)
 }
 
-console.log(problems.length ? problems.join('\n') : `PASS ${all.length} Punktewand questions in ${categories.length} categories, ${topics.length} topics with 30 questions each, ${wackel.length} Wackelkandidat questions`)
+console.log(problems.length ? problems.join('\n') : `PASS ${all.length} Punktewand questions in ${categories.length} categories, ${topics.length} topics with 90 questions each, ${wackel.length} Wackelkandidat questions`)
 process.exit(problems.length ? 1 : 0)

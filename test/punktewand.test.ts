@@ -168,7 +168,7 @@ test('each of the 354 columns can be picked while nothing is played', () => {
   assert.deepEqual(dora.picked, [])
 })
 
-test('a topic column is shared between "Gemischt" and its topic, and partly played it is refused', () => {
+test('a topic column is shared between "Gemischt" and its topic, and refused once a value has no question left', () => {
   const zelda = topicBank.topics.find((t) => t.id === 't-zelda')!
   const { host, anna, ben, dora } = table()
   const lobby = (id: string) => anna.state.view.topics.find((t) => t.id === id)!.left
@@ -177,6 +177,8 @@ test('a topic column is shared between "Gemischt" and its topic, and partly play
     host.receive(anna, { t: 'topic', id: topic })
     host.receive(anna, { t: 'start' })
   }
+  const texts = (value: number) => zelda.categories[0]!.questions.filter((q) => q.value === value).map((q) => q.question)
+  const asked: string[] = []
   ben.act('pick', { id: zelda.categories[0]!.id })
   dora.act('shuffle')
   // Only the picked column may come from Zelda.
@@ -185,21 +187,25 @@ test('a topic column is shared between "Gemischt" and its topic, and partly play
   assert.deepEqual([ben.game.topic, ben.game.categories[0]!.name, ben.game.categories[0]!.topic], [null, 'Figuren', 'Zelda'])
   for (const value of [100, 200, 300, 400, 500]) {
     dora.act('open', { category: 0, value })
-    assert.equal(dora.q.text, zelda.categories[0]!.questions.find((q) => q.value === value)!.question)
+    assert.ok(texts(value).includes(dora.q.text))
+    asked.push(dora.q.text)
     dora.act('skip')
   }
   host.receive(anna, { t: 'stop' })
-  assert.deepEqual([lobby('t-zelda'), lobby('mix')], [25, 2065])
+  assert.deepEqual([lobby('t-zelda'), lobby('mix')], [85, 5605])
 
   restart('t-zelda')
-  assert.deepEqual(ben.game.categories.map((c) => [c.topic, c.open[0]]), zelda.categories.map((_, i) => [null, i > 0]))
-  dora.act('open', { category: 1, value: 100 })
-  dora.act('skip')
-
-  restart('mix')
-  assert.deepEqual(ben.game.setup!.played, zelda.categories.slice(0, 2).map((c) => c.id))
+  assert.ok(ben.game.categories.every((c) => c.topic === null && c.open.every(Boolean)), 'a played field gets a new question')
+  for (const round of [2, 3]) {
+    dora.act('open', { category: 0, value: 100 })
+    asked.push(dora.q.text)
+    dora.act('skip')
+    restart(round === 2 ? 't-zelda' : 'mix')
+  }
+  assert.deepEqual(asked.filter((q) => texts(100).includes(q)).sort(), texts(100).sort(), 'three different ones for 100')
+  assert.deepEqual(ben.game.setup!.played, [zelda.categories[0]!.id])
   for (const c of [ben, dora]) for (const { id } of zelda.categories.slice(0, 3)) c.act('pick', { id })
-  assert.deepEqual(dora.picked, [zelda.categories[2]!.id])
+  assert.deepEqual(dora.picked, zelda.categories.slice(1, 3).map((c) => c.id))
 })
 
 test('the turn player answers first, then the first buzz wins and locks the others', () => {
@@ -525,7 +531,7 @@ test('a player who becomes director while answering is no longer up', () => {
   assert.equal(one.q.buzzed, two.id)
 })
 
-test('a topic is one whole wall, goes on where it was left, and cannot start when played out', () => {
+test('a topic is one whole wall, lasts three rounds without a repeat, and cannot start when played out', () => {
   const minecraft = topicBank.topics.find((t) => t.id === 't-minecraft')!
   const { host, anna, ben, dora } = table()
   const lobby = () => anna.state.view
@@ -538,7 +544,7 @@ test('a topic is one whole wall, goes on where it was left, and cannot start whe
   host.receive(anna, { t: 'topic', id: 'nothing' })
   assert.equal(lobby().topicId, 'mix', 'only the host, and only what exists')
   host.receive(anna, { t: 'topic', id: minecraft.id })
-  assert.equal(left(), 30)
+  assert.equal(left(), 90)
   start()
   assert.deepEqual([ben.game.phase, ben.game.topic, ben.game.categories.map((c) => c.name)], ['board', 'Minecraft', minecraft.categories.map((c) => c.name)])
 
@@ -557,11 +563,15 @@ test('a topic is one whole wall, goes on where it was left, and cannot start whe
   }
   play(2, 300)
   start()
-  assert.equal(ben.game.categories[2]!.open[2], false, 'the played tile stays empty in the next game')
-  for (let category = 0; category < 6; category++) for (const value of [100, 200, 300, 400, 500]) if (category !== 2 || value !== 300) play(category, value)
-  assert.equal(ben.game.phase, 'ranking')
-  assert.equal(new Set(asked).size, 30)
-  start()
+  assert.equal(ben.game.categories[2]!.open[2], true, 'the played tile has a new question in the next game')
+  for (let round = 1; round <= 3; round++) {
+    for (let category = 0; category < 6; category++) for (const value of [100, 200, 300, 400, 500]) if (round < 3 || category !== 2 || value !== 300) play(category, value)
+    assert.equal(ben.game.phase, 'ranking')
+    start()
+    if (round === 2) assert.deepEqual(ben.game.categories.map((c) => c.open[2]), [true, true, false, true, true, true], 'only a tile without a question left stays empty')
+  }
+  assert.equal(asked.length, 90)
+  assert.equal(new Set(asked).size, 90)
   assert.equal(anna.state.view.game, null)
   assert.equal(left(), 0)
   host.receive(anna, { t: 'topic', id: 'mix' })
@@ -572,14 +582,14 @@ test('a topic is one whole wall, goes on where it was left, and cannot start whe
 test('questions never repeat in a lobby session, and old ones come back after a reset', () => {
   const old = bank.categories[0]!.questions.filter((q) => q.value === 100).map((q) => q.id)
   const { host, anna, dora, saved } = table(old)
-  assert.equal(anna.state.view.resettable, 3)
+  assert.equal(anna.state.view.resettable, 5)
   assert.deepEqual(dora.game.setup!.played, [bank.categories[0]!.id])
   dora.act('pick', { id: bank.categories[0]!.id })
   assert.deepEqual(dora.picked, [])
 
   const texts: string[] = []
-  // 24 categories hold three games of the same six, so play the same six three times.
-  for (let round = 0; round < 3; round++) {
+  // Every category holds five games, so play the same six five times.
+  for (let round = 0; round < 5; round++) {
     for (const c of bank.categories.slice(1, 7)) dora.act('pick', { id: c.id })
     dora.act('begin')
     for (let category = 0; category < 6; category++) {
@@ -593,9 +603,9 @@ test('questions never repeat in a lobby session, and old ones come back after a 
     if (round === 0) host.receive(anna, { t: 'reset' })
     host.receive(anna, { t: 'start' })
   }
-  assert.equal(new Set(texts).size, 90)
+  assert.equal(new Set(texts).size, 150)
   assert.deepEqual(dora.game.setup!.played, bank.categories.slice(1, 7).map((c) => c.id), 'reset brings the old ones back, but not those of this session')
-  assert.equal(saved().length, 90)
+  assert.equal(saved().length, 150)
 })
 
 test('malformed column ids change nothing during setup', () => {

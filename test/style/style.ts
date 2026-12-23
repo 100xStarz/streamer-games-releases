@@ -58,6 +58,7 @@ const asked: PunktewandView['question'] = {
 const longest = (all: { answer: string; accepted: string[] }[]) => all.reduce((a, b) => (b.answer.length + b.accepted.join().length > a.answer.length + a.accepted.join().length ? b : a))
 const wallSecret = longest(columns.flatMap((c) => c.questions))
 const wobbleSecret = longest(wackel.questions)
+const longText = columns.flatMap((c) => c.questions).reduce((a, b) => (b.question.length > a.question.length ? b : a)).question
 
 // The longest questions show whether the panel has room enough.
 const wrong = [
@@ -99,7 +100,7 @@ const mixedWall: PunktewandView = {
 }
 
 // Some of them partly played.
-const topics = [{ id: 'mix', name: 'Gemischt', group: '', left: 300, total: 420 }, ...walls.topics.map((t, i) => ({ id: t.id, name: t.name, group: t.group, left: i % 9 === 4 ? 0 : i % 9 === 7 ? 12 : 30, total: 30 }))]
+const topics = [{ id: 'mix', name: 'Gemischt', group: '', left: 4300, total: 5610 }, ...walls.topics.map((t, i) => ({ id: t.id, name: t.name, group: t.group, left: i % 9 === 4 ? 0 : i % 9 === 7 ? 12 : 90, total: 90 }))]
 
 // Sample entries only: they show that the wall of covers holds more games.
 const page = (content: unknown) => html`<main class="library" data-key="library"><header><div class="wordmark">${logo}<span>Streamer Games</span></div>
@@ -181,8 +182,8 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   'roster-turn': () => wackelkandidatScreen(wobble, table('p1')),
   'roster-library': () => shelf(3),
   buzz: () => punktewandScreen({ ...wall, question: asked }, table('p1')),
-  'question-director': () => punktewandScreen({ ...wall, question: { ...asked, buzzed: 'p2', lockedOut: ['p1'] }, secret: wallSecret }, table('p0')),
-  solved: () => punktewandScreen({ ...wall, question: { ...asked, answer: wallSecret.answer, lockedOut: ['p1'] } }, table('p1')),
+  'question-director': () => punktewandScreen({ ...wall, question: { ...asked, text: longText, buzzed: 'p2', lockedOut: ['p1'] }, secret: wallSecret }, table('p0')),
+  solved: () => punktewandScreen({ ...wall, question: { ...asked, text: longText, answer: wallSecret.answer, lockedOut: ['p1'] } }, table('p1')),
   turn: () => wackelkandidatScreen(wobble, table('p1')),
   'turn-mine': () => wackelkandidatScreen({ ...wobble, activeId: 'p1', timer: { total: 30_000, left: 4000, running: true }, question: { ...wobble.question!, text: 'Wie heißt das physikalische Gesetz, nach dem die Dehnung einer Feder proportional zur wirkenden Kraft ist, benannt nach einem Engländer?' } }, table('p1')),
   'turn-director': () => wackelkandidatScreen({ ...wobble, secret: wobbleSecret }, table('p0')),

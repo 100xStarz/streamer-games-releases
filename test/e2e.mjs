@@ -285,7 +285,7 @@ async function game() {
   // A guest scrolls down with the wheel and picks a topic column with the mouse. Everyone sees whose it is.
   const guest = wins[5]
   const at = () => js(guest, `document.querySelector('.columns').scrollTop`)
-  const [figuren, orte] = ['t-harrypotter-figuren', 't-harrypotter-orte'].map((id) => `.topicpick[data-id=${id}]`)
+  const [figuren, mobs] = ['t-harrypotter-figuren', 't-minecraft-mobs'].map((id) => `.topicpick[data-id=${id}]`)
   const chosen = (w) => js(w, `[...document.querySelectorAll('.place')].map((p) => p.innerText.replace(/\\s+/g, ' ').trim()).join('|')`)
   const everywhere = async (check) => (await Promise.all(wins.map(chosen))).every(check)
   const [x, y] = await js(guest, `(() => { const r = document.querySelector('.columns').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map(Math.round) })()`)
@@ -302,10 +302,10 @@ async function game() {
   assert.ok(before > 400)
   await mouse(guest, figuren, 'mouseDown', 'mouseUp')
   await until("the guest's column with their name in all windows", () => everywhere((c) => c === `Harry Potter Figuren ${names[5]}`))
-  await click(director, orte)
-  await until('and the one of the director', () => everywhere((c) => c === `Harry Potter Figuren ${names[5]}|Harry Potter Orte ${names[2]}`))
+  await click(director, mobs)
+  await until('and the one of the director', () => everywhere((c) => c === `Harry Potter Figuren ${names[5]}|Minecraft Mobs ${names[2]}`))
   assert.equal(await at(), before, 'the list stays where the guest scrolled to')
-  assert.equal(await js(guest, `document.querySelector('.place[data-id=t-harrypotter-orte]').disabled`), true, 'a guest cannot remove the pick of the director')
+  assert.equal(await js(guest, `document.querySelector('.place[data-id=t-minecraft-mobs]').disabled`), true, 'a guest cannot remove the pick of the director')
   await js(guest, `document.querySelector('.columns').focus()`)
   await until('the keyboard scrolls the list', async () => {
     for (const type of ['keyDown', 'keyUp']) guest.webContents.sendInputEvent({ type, keyCode: 'PageDown' })
@@ -314,12 +314,10 @@ async function game() {
   await shots(guest, 'game-setup-guest')
   await press('shuffle')
   await until('6 categories picked', () => js(host, `document.querySelectorAll('.topicpick[aria-pressed=true]').length === 6`))
-  assert.ok(await everywhere((c) => c.startsWith(`Harry Potter Figuren ${names[5]}|Harry Potter Orte ${names[2]}|`) && c.split('|').length === 6), 'shuffling keeps what people picked')
+  assert.ok(await everywhere((c) => c.startsWith(`Harry Potter Figuren ${names[5]}|Minecraft Mobs ${names[2]}|`) && c.split('|').length === 6), 'shuffling keeps what people picked')
   await shotAll('game-setup')
   await press('begin')
   await step('board', (v) => v[1] === 30)
-  // Drawn columns of this topic are used up in its own wall later.
-  const minecraft = await js(host, `[...document.querySelectorAll('.board h2 small')].filter((s) => s.textContent === 'Minecraft').length`)
   console.log('ok   board with 30 tiles in all 10 windows')
 
   const expected = {}
@@ -449,7 +447,7 @@ async function game() {
   await until('everyone sees the topic', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('Thema: Minecraft')))
   await shots(host, 'lobby-topic')
   await click(host, '[data-do=start]')
-  await step('Minecraft wall', (v) => v[1] === 30 - 5 * minecraft && ['Mobs', 'Nether & End', 'Rund ums Spiel'].every((c) => v[0].includes(c)))
+  await step('Minecraft wall', (v) => v[1] === 30 && ['Mobs', 'Nether & End', 'Rund ums Spiel'].every((c) => v[0].includes(c)))
   await shots(host, 'game-topic')
   console.log('ok   a whole wall about one topic in all 10 windows')
 }

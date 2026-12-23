@@ -4,7 +4,7 @@ eigenen Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-1.6.0.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-1.7.0.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
@@ -45,8 +45,8 @@ weiter buzzern.
 Der Host wählt vorher das Thema, zum Beispiel Minecraft: Dann passen alle sechs
 Kategorien dazu. Bei "Gemischt" sucht ihr zusammen sechs von 354 Kategorien aus:
 Alle dürfen freie Plätze füllen, die Leitung mischt den Rest und startet.
-Ein Thema hat 30 Fragen. Gespielte Felder bleiben leer, bis der Host die Fragen
-zurücksetzt.
+Ein Thema reicht für drei volle Runden ohne Wiederholung. Danach bleiben seine
+Felder leer, bis der Host die Fragen zurücksetzt.
 
 
 WACKELKANDIDAT
