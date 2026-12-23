@@ -1,5 +1,5 @@
 import { html } from '../../ui/dom.ts'
-import { act, adjustButton, answerCard, choiceCard, desk, face, fullName, gameHeader, nameOf, nameTag, placeCard, points, portrait, questionCard, ranking, toLobby } from '../../ui/table.ts'
+import { act, adjustButton, answerCard, choiceCard, desk, face, fullName, gameHeader, nameOf, nameTag, placeCard, points, portrait, questionCard, ranking, timerRing, toLobby } from '../../ui/table.ts'
 import { icons } from '../../ui/icons.ts'
 import type { SoundName } from '../../ui/sounds.ts'
 import type { Table } from '../../ui/table.ts'
@@ -133,6 +133,7 @@ export function punktewandScreen(v: PunktewandView, t: Table) {
         : v.phase === 'ranking'
           ? ranking(v.scores.map(({ id, score }) => ({ id, score, name: nameOf(t, id), picture: portrait(t, id) })))
           : q ? questionCard(`${fullName(v.categories[q.category]!)} für ${q.value}`, q.text, q.answer) : board(v, mine)}
+      ${v.timer && timerRing(v.timer, t)}
     </section>
     ${desk(v.directorId, t, mine ? controls(v, t) : corner(v, t))}
     <ul class="strip" aria-label="Punktestand">${v.scores.map((s) => player(v, t, s))}</ul>
@@ -141,6 +142,7 @@ export function punktewandScreen(v: PunktewandView, t: Table) {
 
 export function punktewandSound({ question: a }: PunktewandView, { question: b }: PunktewandView): SoundName | null {
   if (!a || !b || a.text !== b.text) return null
+  if (!a.timeUp && b.timeUp) return 'time'
   if (!a.buzzed && b.buzzed && b.lockedOut.length >= a.lockedOut.length && !a.solvedBy) return 'buzz'
   if (!a.solvedBy && b.solvedBy) return 'right'
   return b.lockedOut.length > a.lockedOut.length ? 'wrong' : null

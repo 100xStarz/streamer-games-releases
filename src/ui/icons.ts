@@ -20,6 +20,7 @@ export const icons = {
   undo: icon(html`<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5 5 0 0 1 0 10h-3"/>`),
   pause: icon(html`<path d="M8 5v14M16 5v14"/>`),
   restart: icon(html`<path d="M19 12a7 7 0 1 1-2.500-5.400"/><path d="M17 3v4h-4"/>`),
+  back: icon(html`<path d="M19 12H6"/><path d="m11 6-6 6 6 6"/>`),
   next: icon(html`<path d="M5 12h13"/><path d="m13 6 6 6-6 6"/>`),
   swap: icon(html`<path d="M4 8h14l-3-3M20 16H6l3 3"/>`),
   skip: icon(html`<path d="m5 6 8 6-8 6z"/><path d="M18 6v12"/>`),

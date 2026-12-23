@@ -31,7 +31,7 @@ import type { PlayerView } from '../../src/net/protocol.ts'
 import { html, render } from '../../src/ui/dom.ts'
 import { icons, logo } from '../../src/ui/icons.ts'
 import { library, topicWall } from '../../src/ui/library.ts'
-import { roster } from '../../src/ui/table.ts'
+import { backButton, roster } from '../../src/ui/table.ts'
 import type { Table } from '../../src/ui/table.ts'
 
 const [scene = 'board', people = '10', topicNo] = location.hash.slice(1).split(',')
@@ -41,7 +41,12 @@ const players: PlayerView[] = names.slice(0, Number(people)).map((name, i) => ({
 }))
 const rivals = players.slice(1)
 
+// style.mjs shows every screen with the button in all its states. The longest question is the widest one.
+const BACK = { on: backButton(true), off: backButton(false), asks: backButton(true, 'Lobby beenden?') }
+let back: keyof typeof BACK = scene.endsWith('-asks') ? 'asks' : scene.endsWith('-off') ? 'off' : 'on'
+
 const table = (you: string): Table => ({
+  back: BACK[back],
   you,
   players,
   isHost: you === 'p1',
@@ -54,7 +59,7 @@ const table = (you: string): Table => ({
 })
 
 const wall: PunktewandView = {
-  phase: 'board', directorId: 'p0', turnId: rivals.length > 2 ? 'p3' : 'p2', topic: null, setup: null, canUndo: true,
+  timer: null, phase: 'board', directorId: 'p0', turnId: rivals.length > 2 ? 'p3' : 'p2', topic: null, setup: null, canUndo: true,
   categories: (topicNo ? walls.topics[+topicNo]!.categories.map((c) => c.name) : ['Minecraft', 'Retro-Spiele', 'Internetkultur', 'Counter-Strike', 'Erdkunde', 'Essen & Trinken']).map((name, i) => ({
     name,
     topic: null,
@@ -66,11 +71,13 @@ const wall: PunktewandView = {
 }
 const asked: PunktewandView['question'] = {
   category: 4, value: 300, text: 'Welcher Fluss fließt durch Wien, Budapest und Belgrad?',
-  answer: null, buzzers: 'open', buzzed: null, lockedOut: [], solvedBy: null,
+  answer: null, buzzers: 'open', buzzed: null, lockedOut: [], solvedBy: null, timeUp: false,
 }
 const longest = (all: { answer: string; accepted: string[] }[]) => all.reduce((a, b) => (b.answer.length + b.accepted.join().length > a.answer.length + a.accepted.join().length ? b : a))
 const wallSecret = longest(columns.flatMap((c) => c.questions))
 const wobbleSecret = longest(wackel.questions)
+const longTopic = walls.topics.reduce((a, b) => (b.name.length > a.name.length ? b : a)).name
+const ring = { total: 5000, left: 4000, running: true }
 const longText = columns.flatMap((c) => c.questions).reduce((a, b) => (b.question.length > a.question.length ? b : a)).question
 
 // The longest questions show whether the panel has room enough.
@@ -116,7 +123,7 @@ const mixedWall: PunktewandView = {
 const topics = [{ id: 'mix', name: 'Gemischt', group: '', left: 4300, total: 5610 }, ...walls.topics.map((t, i) => ({ id: t.id, name: t.name, group: t.group, left: i % 9 === 4 ? 0 : i % 9 === 7 ? 12 : 90, total: 90 }))]
 
 // Sample entries only: they show that the wall of covers holds more games.
-const page = (content: unknown) => html`<main class="library" data-key="library"><header><div class="wordmark">${logo}<span>Streamer Games</span></div>
+const page = (content: unknown) => html`<main class="library" data-key="library"><header><div class="lead">${BACK[back]}<div class="wordmark">${logo}<span>Streamer Games</span></div></div>
   <div class="room"><span>Code</span><output class="code">P8FSWQ</output><button class="quiet">${icons.copy}<span>Kopieren</span></button></div>${table('p1').tools}</header>
   ${content}</main>`
 const shelf = (n: number) => page(library(Array.from({ length: n }, (_, i) => ({ ...games[i % games.length]!, id: `g${i}` })), players))
@@ -256,7 +263,7 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   's-setup-guest': () => words1({ phase: 'setup', places: someFields(6, 6), players: [] }, 'p0'),
   's-search': () => words1({ phase: 'setup', places: someFields(6, 0), players: [], fits: false }),
   's-search-none': () => words1({ phase: 'setup', places: someFields(3, 0), players: [], fits: false }),
-  's-draw': () => words1({ phase: 'draw', letter: null, mine: null, timer: null }),
+  's-draw': () => words1({ phase: 'draw', mine: null, timer: null }),
   's-write': () => words1({}),
   's-write-3': () => words1({ places: sheet.places.slice(0, 3), mine: ['Stuttgart', '', ''] }),
   's-write-full': () => words1({ mine: words.map((w) => w || 'Sahne') }),
@@ -280,7 +287,12 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   'board-mixed': () => punktewandScreen(mixedWall, table('p1')),
   'ask-mixed': () => punktewandScreen({ ...mixedWall, question: { ...asked, category: 0 } }, table('p1')),
   'ask-mixed-director': () => punktewandScreen({ ...mixedWall, question: { ...asked, category: 2, buzzed: 'p2' }, secret: wallSecret }, table('p0')),
-  adjust: () => punktewandScreen({ ...wall, topic: 'League of Legends' }, table('p0')),
+  adjust: () => punktewandScreen({ ...wall, topic: longTopic }, table('p0')),
+  'back-asks': () => punktewandScreen({ ...wall, topic: longTopic }, table('p1')),
+  'back-off': () => punktewandScreen({ ...wall, topic: longTopic }, table('p1')),
+  'back-buzz': () => punktewandScreen({ ...wall, topic: longTopic, question: { ...asked, text: longText, lockedOut: ['p3'] }, timer: ring }, table('p1')),
+  'back-shelf-asks': () => shelf(6),
+  'back-shelf-off': () => shelf(6),
   ranking: () => punktewandScreen({ ...wall, phase: 'ranking' }, table('p1')),
   board: () => punktewandScreen(wall, table('p1')),
   'board-director': () => punktewandScreen(wall, table('p0')),
@@ -292,7 +304,9 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   roster: () => punktewandScreen(wall, table('p1')),
   'roster-turn': () => wackelkandidatScreen(wobble, table('p1')),
   'roster-library': () => shelf(6),
-  buzz: () => punktewandScreen({ ...wall, question: asked }, table('p1')),
+  buzz: () => punktewandScreen({ ...wall, question: asked, timer: ring }, table('p1')),
+  'buzz-director': () => punktewandScreen({ ...wall, question: { ...asked, text: longText, lockedOut: ['p1'] }, timer: ring, secret: wallSecret }, table('p0')),
+  'time-up': () => punktewandScreen({ ...wall, question: { ...asked, buzzers: 'closed', timeUp: true, answer: wallSecret.answer, lockedOut: ['p1'] } }, table('p1')),
   'question-director': () => punktewandScreen({ ...wall, question: { ...asked, text: longText, buzzed: 'p2', lockedOut: ['p1'] }, secret: wallSecret }, table('p0')),
   solved: () => punktewandScreen({ ...wall, question: { ...asked, text: longText, answer: wallSecret.answer, lockedOut: ['p1'] } }, table('p1')),
   turn: () => wackelkandidatScreen(wobble, table('p1')),
@@ -316,6 +330,7 @@ const view = () => seat
   ? wackelkandidatScreen({ ...(rivals.length > 2 ? voting : wobble), candidates: voting.candidates.map((c, i) => (i === +seat - 1 ? { ...c, results: many ? wrong : wrong.slice(1, 4) } : c)) }, table('p1'))
   : scenes[scene]!()
 render(document.querySelector('#app')!, view())
+Object.assign(window, { showBack: (state: keyof typeof BACK) => { back = state; render(document.querySelector('#app')!, view()) } })
 if (seat) {
   const source = document.querySelectorAll<HTMLElement>('.markers')[+seat - 1]!
   document.querySelectorAll<HTMLElement>('.wrongs')[+seat - 1]!.showPopover({ source })

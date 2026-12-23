@@ -47,9 +47,12 @@ function setup(v: StadtLandFlussView, t: Table) {
   </div>`
 }
 
+/** The other letters in a fixed order, so every new state draws the same reel. */
+const reel = (letter: string) => [...'KDSAMFWTBRGLEHPNUIOZCJV'.replace(letter, ''), letter]
+
 const draw = (v: StadtLandFlussView) => html`<div class="reel" data-key="reel-${v.round}">
   <p>Der Buchstabe ist …</p>
-  <div aria-hidden="true"><i>${[...'KDSAMFWTBRGLEHPNUIOZCJV'].map((l) => html`<b>${l}</b>`)}</i></div>
+  <div aria-hidden="true"><i>${reel(v.letter!).map((l) => html`<b>${l}</b>`)}</i></div>
 </div>`
 
 function write(v: StadtLandFlussView, t: Table) {

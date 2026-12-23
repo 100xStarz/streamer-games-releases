@@ -25,7 +25,7 @@ export const games: Game[] = [
     tagline: 'Sechs Kategorien, dreißig Felder. Wer dran ist, antwortet zuerst, dann wird gebuzzert.',
     cover: new URL('./punktewand/cover.webp', import.meta.url).href,
     topics: punktewandTopics,
-    start: (used, _seats, topicId) => new Punktewand(used, topicId),
+    start: (used, seats, topicId, changed) => new Punktewand(used, seats, topicId, changed),
     screen: (view, table) => punktewandScreen(view as PunktewandView, table),
     sound: (before, after) => punktewandSound(before as PunktewandView, after as PunktewandView),
   },

@@ -103,7 +103,7 @@ export class StadtLandFluss implements Running {
       limit: this.limit,
       fits: this.fits(),
       round: this.round,
-      letter: phase === 'write' || review ? this.letter : null,
+      letter: phase === 'over' ? null : this.letter,
       players: [...this.scores].map(([who, score]) => ({ id: who, score, filled: this.drafts.get(who)?.filter(Boolean).length ?? null })),
       mine: phase === 'write' ? (this.drafts.get(id) ?? null) : null,
       stopper: this.stopper,

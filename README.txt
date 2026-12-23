@@ -11,7 +11,7 @@ Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-1.8.0.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-1.9.0.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
@@ -20,9 +20,16 @@ INSTALLIEREN
    startet das Spiel neu.
 
 
+NEU IN 1.9.0
+- "Zurück" oben links geht einen Schritt zurück, in der Lobby und beim
+  Einrichten eines Spiels.
+- Punktewand: Fürs Buzzern habt ihr 5 Sekunden, dann geht es von allein weiter.
+- Stadt Land Fluss: Die Walze bleibt auf dem richtigen Buchstaben stehen.
+- Alle müssen auf 1.9.0 updaten. Mit 1.8.0 kommt niemand mehr in die Lobby.
+
+
 NEU IN 1.8.0
 - Drei neue Spiele: Höher oder Tiefer, Gleiche Welle und Stadt Land Fluss.
-- Alle müssen auf 1.8.0 updaten. Mit 1.7.0 kommt niemand mehr in die Lobby.
 
 
 NEU IN 1.1.0
@@ -44,8 +51,10 @@ MITSPIELEN
    Die Leitung sieht die Antworten, öffnet die Fragen und entscheidet,
    was richtig ist. Sie spielt nicht mit. Nur Punktewand und Wackelkandidat
    brauchen eine Leitung.
-6. F11 schaltet das Vollbild ein und aus.
-7. Der Host kann oben über "Personen" jemanden rauswerfen. Punkte und Herzen
+6. "Zurück" oben links geht einen Schritt zurück, nur für dich. Was alle
+   betrifft oder die Lobby verlässt, fragt vorher nach.
+7. F11 schaltet das Vollbild ein und aus.
+8. Der Host kann oben über "Personen" jemanden rauswerfen. Punkte und Herzen
    sind dann weg, mit dem Code kann die Person aber neu beitreten.
 
 
@@ -53,8 +62,9 @@ PUNKTEWAND
 Sechs Kategorien, Felder von 100 bis 500. Ihr seid reihum dran: Wer dran ist,
 sucht ein Feld aus und muss antworten. Richtig bringt die Punkte, falsch zieht
 sie ab. Erst dann öffnen sich die Buzzer für alle anderen: Knopf oder Leertaste.
-Auch dabei gilt: richtig bringt Punkte, falsch kostet welche, und der Rest darf
-weiter buzzern.
+Dafür habt ihr 5 Sekunden. Auch dabei gilt: richtig bringt Punkte, falsch kostet
+welche, und der Rest hat wieder 5 Sekunden zum Buzzern. Buzzert niemand, sehen
+alle 4 Sekunden lang die Antwort, dann ist die nächste Person dran.
 Der Host wählt vorher das Thema, zum Beispiel Minecraft: Dann passen alle sechs
 Kategorien dazu. Bei "Gemischt" sucht ihr zusammen sechs von 354 Kategorien aus:
 Alle dürfen freie Plätze füllen, die Leitung mischt den Rest und startet.

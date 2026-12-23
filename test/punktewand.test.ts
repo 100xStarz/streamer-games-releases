@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { afterEach, beforeEach, mock, test } from 'node:test'
 import bank from '../src/games/punktewand/questions.json' with { type: 'json' }
 import topicBank from '../src/games/punktewand/topics.json' with { type: 'json' }
 import { columns } from '../src/games/punktewand/rules.ts'
@@ -15,6 +15,9 @@ class Client extends BaseClient {
   by(id: string) { return this.game.setup!.places.find((p) => p?.id === id)?.by }
   score(of: Client) { return this.game.scores.find((s) => s.id === of.id)?.score }
 }
+
+beforeEach(() => mock.timers.enable({ apis: ['setTimeout', 'Date'] }))
+afterEach(() => mock.timers.reset())
 
 /** Anna is the host and plays, Dora directs. */
 function table(stored: string[] = []) {
@@ -47,6 +50,182 @@ function open(value = 300) {
   t.dora.act('wrong')
   return t
 }
+
+/** What the open buzzers and the answer after them look like to one player. */
+const wait = (c: Client) => [c.game.phase, c.game.question?.buzzers, !!c.game.question?.answer, c.game.timer?.left ?? null]
+const OPEN = ['question', 'open', false, 5_000]
+const SHOWN = ['question', 'closed', true, null]
+
+test('nobody buzzes: after 5 seconds the answer shows for 4 seconds, then the next one is up', () => {
+  const { turn, one, two, dora } = open()
+  for (const c of [turn, one, two, dora]) assert.deepEqual(wait(c), OPEN)
+  const { answer } = dora.game.secret!
+  mock.timers.tick(4_999)
+  assert.deepEqual([one.q.buzzers, one.q.answer, one.game.secret], ['open', null, null])
+  mock.timers.tick(1)
+  for (const c of [turn, one, two, dora]) {
+    assert.deepEqual(wait(c), SHOWN)
+    assert.deepEqual([c.q.answer, c.q.timeUp], [answer, true])
+  }
+  one.act('buzz')
+  assert.equal(dora.q.buzzed, null, 'too late')
+  mock.timers.tick(3_999)
+  assert.equal(one.game.phase, 'question')
+  mock.timers.tick(1)
+  assert.equal(one.game.phase, 'board')
+  assert.notEqual(one.game.turnId, turn.id)
+  assert.deepEqual([dora.score(turn), dora.score(one), dora.score(two)], [-300, 0, 0])
+  mock.timers.tick(60_000)
+  assert.equal(one.game.phase, 'board')
+})
+
+test('the director goes on before the 4 seconds are over, and the next question keeps its own time', () => {
+  const { one, dora } = open()
+  mock.timers.tick(6_000)
+  dora.act('close')
+  assert.equal(one.game.phase, 'board')
+  dora.act('open', { category: 1, value: 100 })
+  mock.timers.tick(60_000)
+  assert.deepEqual(wait(one), ['question', 'closed', false, null], 'no time limit for the turn player')
+  dora.act('wrong')
+  assert.deepEqual(wait(one), OPEN)
+})
+
+test('a buzz in the last moment stops the clock, and a wrong one starts it again', () => {
+  const { one, two, dora } = open()
+  mock.timers.tick(4_999)
+  one.act('buzz')
+  mock.timers.tick(60_000)
+  assert.deepEqual([dora.q.buzzed, ...wait(two)], [one.id, 'question', 'open', false, null])
+  dora.act('wrong')
+  assert.deepEqual(wait(two), OPEN)
+  mock.timers.tick(4_999)
+  assert.equal(two.q.answer, null)
+  two.act('buzz')
+  dora.act('right')
+  mock.timers.tick(60_000)
+  assert.deepEqual([two.game.phase, two.q.solvedBy, two.q.answer], ['question', two.id, null], 'a solved one waits for the director')
+})
+
+test('undo stops the clock, or gives open buzzers their full time again', () => {
+  const { host, anna, turn, one, two, dora } = open()
+  mock.timers.tick(3_000)
+  dora.act('undo')
+  mock.timers.tick(60_000)
+  assert.deepEqual([dora.q.buzzed, ...wait(one)], [turn.id, 'question', 'closed', false, null])
+  dora.act('wrong')
+  assert.deepEqual(wait(one), OPEN)
+  // Points of an earlier question go back while the buzzers of the next one are open.
+  dora.act('skip')
+  dora.act('open', { category: 1, value: 100 })
+  const up2 = [turn, one, two].find((c) => c.id === dora.game.turnId)!
+  // The host's own link never drops, but the rules must not care who it is.
+  host.drop(up2)
+  dora.act('buzzers')
+  assert.deepEqual(wait(dora), OPEN, 'opened by the director')
+  mock.timers.tick(3_000)
+  dora.act('undo')
+  assert.deepEqual([dora.score(turn), ...wait(dora)], [0, ...OPEN])
+  mock.timers.tick(5_000)
+  assert.deepEqual(wait(dora), SHOWN)
+  assert.ok(anna.state)
+})
+
+test('undo for someone who is gone leaves the buzzers open with a fresh clock', () => {
+  let t = open()
+  while (t.one === t.anna) t = open()
+  const { host, anna, one, two, dora } = t
+  one.act('buzz')
+  dora.act('wrong')
+  host.receive(anna, { t: 'kick', id: one.id })
+  mock.timers.tick(3_000)
+  dora.act('undo')
+  assert.deepEqual([dora.q.buzzed, ...wait(two)], [null, ...OPEN])
+})
+
+test('everyone is locked out: the clock runs down, and the director can still undo', () => {
+  const { one, two, dora } = open()
+  for (const c of [one, two]) {
+    c.act('buzz')
+    dora.act('wrong')
+  }
+  assert.equal(dora.q.lockedOut.length, 3)
+  assert.deepEqual(wait(dora), OPEN)
+  mock.timers.tick(4_000)
+  dora.act('undo')
+  assert.deepEqual([dora.q.buzzed, dora.game.timer], [two.id, null])
+  dora.act('wrong')
+  mock.timers.tick(5_000)
+  assert.deepEqual(wait(one), SHOWN)
+  mock.timers.tick(4_000)
+  assert.equal(one.game.phase, 'board')
+})
+
+test('the director is lost: nothing moves on, and the interrupted wait starts over', () => {
+  for (const back of ['same', 'other'] as const) for (const before of [3_000, 8_000]) {
+    let t = open()
+    while (t.one === t.anna || t.two === t.anna) t = open()
+    const { host, anna, one, two, dora } = t
+    mock.timers.tick(before)
+    const shown = before > 5_000
+    host.drop(dora)
+    mock.timers.tick(60_000)
+    assert.deepEqual([anna.state.view.paused, ...wait(anna)], [true, 'question', shown ? 'closed' : 'open', shown, null])
+    if (back === 'same') new Client(host, 'Dora')
+    else host.receive(anna, { t: 'director', id: two.id })
+    assert.deepEqual(wait(one), shown ? SHOWN : OPEN)
+    mock.timers.tick(shown ? 3_999 : 4_999)
+    assert.deepEqual([one.game.phase, !!one.q.answer], ['question', shown])
+    mock.timers.tick(1)
+    if (shown) assert.equal(one.game.phase, 'board')
+    else assert.deepEqual(wait(one), SHOWN)
+  }
+})
+
+test('the buzzers of a removed turn player open with a clock', () => {
+  let t = asked()
+  while (t.turn === t.anna) t = asked()
+  t.host.receive(t.anna, { t: 'kick', id: t.turn.id })
+  assert.deepEqual(wait(t.two), OPEN)
+})
+
+test('reveal, skip and end stop the clock', () => {
+  for (const a of ['reveal', 'skip', 'end']) {
+    const { one, dora } = open()
+    mock.timers.tick(2_000)
+    dora.act(a)
+    const { phase } = one.game
+    assert.deepEqual([phase, one.game.timer], [{ reveal: 'question', skip: 'board', end: 'ranking' }[a], null])
+    const sent = one.got.length
+    mock.timers.tick(60_000)
+    assert.deepEqual([one.game.phase, one.got.length], [phase, sent], a)
+  }
+})
+
+test('time runs out on the last tile: the ranking follows', () => {
+  const { ben, dora } = playing()
+  for (let category = 0; category < 6; category++) for (const value of [100, 200, 300, 400, 500]) {
+    dora.act('open', { category, value })
+    if (category < 5 || value < 500) dora.act('skip')
+  }
+  dora.act('wrong')
+  mock.timers.tick(5_000)
+  assert.deepEqual(wait(ben), SHOWN)
+  mock.timers.tick(4_000)
+  assert.equal(ben.game.phase, 'ranking')
+})
+
+test('a closed game or lobby leaves no clock behind', () => {
+  for (const before of [2_000, 7_000]) for (const how of ['stop', 'end']) {
+    const { host, anna, ben } = open()
+    mock.timers.tick(before)
+    if (how === 'stop') host.receive(anna, { t: 'stop' })
+    else host.end()
+    const sent = ben.got.length
+    mock.timers.tick(60_000)
+    assert.equal(ben.got.length, sent)
+  }
+})
 
 test('only the host starts, with a director and 3 people', () => {
   const host = new Host('ABC234', { load: () => [], save() {} })

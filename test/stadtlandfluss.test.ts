@@ -123,14 +123,15 @@ test('two people are enough, and one is not', () => {
   assert.equal(a.game.phase, 'setup')
 })
 
-test('the letter appears for everyone at the same moment', () => {
-  const { a, all } = lobby(3)
+test('everyone gets the real letter with the reel, and it stays the same', () => {
+  const { a, all, inner } = lobby(3)
   a.act('classic')
   a.act('begin')
-  assert.deepEqual(all.map((p) => [p.game.phase, p.game.letter, p.game.mine]), all.map(() => ['draw', null, null]))
+  const { letter } = inner
+  assert.match(letter, /^[A-PR-WZ]$/)
+  assert.deepEqual(all.map((p) => [p.game.phase, p.game.letter, p.game.mine]), all.map(() => ['draw', letter, null]))
   mock.timers.tick(2_600)
-  assert.equal(new Set(all.map((p) => p.game.letter)).size, 1)
-  assert.match(a.game.letter!, /^[A-PR-WZ]$/)
+  assert.deepEqual(all.map((p) => p.game.letter), all.map(() => letter))
   assert.deepEqual([a.game.phase, a.game.timer!.left, a.game.mine], ['write', 120_000, Array(6).fill('')])
 })
 
@@ -400,7 +401,7 @@ test('no view ever holds what others wrote before it is their category, or the l
       for (const p of all) {
         const v = p.game
         const text = JSON.stringify(v)
-        if (v.phase === 'draw') assert.equal(v.letter, null)
+        if (v.phase === 'draw') assert.equal(v.letter, inner.letter)
         for (const [, who, field] of text.matchAll(/wort-(\d+)-(\d+)-ende/g)) {
           if (v.phase === 'write') assert.equal(all[+who!], p)
           else assert.deepEqual([v.phase, +field!], ['review', v.review!.category])

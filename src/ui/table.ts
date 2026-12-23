@@ -11,6 +11,8 @@ export interface Table {
   players: PlayerView[]
   /** Whether there is a webcam picture for this player. */
   live(p: PlayerView): boolean
+  /** One step back, only for this player. */
+  back: Html
   /** Camera and leave buttons. */
   tools: Html
   isHost: boolean
@@ -73,8 +75,12 @@ export function timerRing(timer: Timer, t: Table) {
   </div>`
 }
 
+/** `asking` is the question before a step that everyone notices. While the list of people is open it only closes that. */
+export const backButton = (enabled: boolean, asking: string | null = null, listOpen = false) =>
+  html`<button class="quiet back" data-do="back" ${listOpen && html`popovertarget="roster" popovertargetaction="hide"`} ${!enabled && html`disabled`}>${icons.back}<span>${asking ?? 'Zurück'}</span></button>`
+
 export const gameHeader = (title: string, info: string, t: Table) => html`<header>
-  <div class="wordmark">${logo}<span>${title}</span></div>
+  <div class="lead">${t.back}<div class="wordmark">${logo}<span>${title}</span></div></div>
   <p class="phase" role="status">${info}</p>
   ${t.tools}
 </header>`

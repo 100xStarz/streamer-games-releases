@@ -115,8 +115,17 @@ async function kick(host, id, name) {
   await shots(host, name)
   await click(host, button)
   await until('the list goes on without them', () => js(host, `!!document.querySelector('.roster:popover-open') && !document.querySelector('${button}')`))
-  await click(host, '[popovertarget=roster]')
+  const screen = () => js(host, `document.querySelector('main').className + document.querySelector('main').dataset.key`)
+  const under = await screen()
+  await goBack(host)
+  await until('Back closes the list', () => js(host, `!document.querySelector('.roster:popover-open')`))
+  await sleep(300)
+  assert.equal(await screen(), under, 'and nothing else')
 }
+/** The back button and what it says. `off` when there is nothing to go back to. */
+const backText = (w) => js(w, `(() => { const b = document.querySelector('header [data-do=back]'); return b.disabled ? 'off' : b.textContent.trim() })()`)
+/** A real click, like the player's. */
+const goBack = (w) => mouse(w, 'header [data-do=back]', 'mouseMove', 'mouseDown', 'mouseUp')
 const row = async (w, name) => (await table(w)).split('\n').find((r) => r.split('|')[1] === name)
 
 async function open(count, game = 'punktewand') {
@@ -189,7 +198,20 @@ async function lobby() {
   await shots(host, 'lobby-3')
 
   await click(host, '[data-do=browse]')
-  await until('back in the library', () => js(host, `!!document.querySelector('.library')`))
+  await until('back in the library', () => has(host, '.library .cover'))
+  // Back through everything the host came through. The game and its topic stay chosen.
+  const chosen = await inner(wins[1], '.chosen')
+  for (const [what, sel] of [['the lobby room after "Spiel wechseln"', '.lobby .chosen'], ['the topic wall', '.topicpick'], ['the library', '.library .cover']]) {
+    assert.equal(await backText(host), 'Zurück')
+    await goBack(host)
+    await until(`Back leads to ${what}`, () => has(host, sel))
+  }
+  assert.equal(await inner(wins[1], '.chosen'), chosen, 'guests still see the same game and topic')
+  await goBack(host)
+  await goBack(wins[1])
+  await until('leaving asks first', async () => (await backText(host)) === 'Lobby beenden?' && (await backText(wins[1])) === 'Verlassen?')
+  await shots(host, 'back-asks')
+  await until('and forgets it after 4 seconds', async () => (await backText(host)) === 'Zurück' && (await backText(wins[1])) === 'Zurück', 6_000)
   await choose(host, wins, 'wackelkandidat')
   assert.equal(await js(wins[1], `!!document.querySelector('[data-do=browse], .pick')`), false, 'guests cannot choose')
 
@@ -229,8 +251,15 @@ async function lobby() {
   await until('back with the code on a new seat', async () => { const r = await row(host, names[2]); return !!r && !r.startsWith(seat) && (await same(wins)) })
 
   writeFileSync(path.join(OUT, 'diagnose-lobby.txt'), await diagnose(wins[2]))
+  await goBack(wins[1])
+  await until('a guest is asked', async () => (await backText(wins[1])) === 'Verlassen?')
+  await goBack(wins[1])
+  await until('and leaves with the second click, alone', async () => (await has(wins[1], '#name')) && !(await has(wins[1], '[data-do=back]')) && (await has(wins[2], '.lobby')))
+  await enter(wins[1], names[1], 1, room)
+  await until('and can come back', () => has(wins[1], '.lobby .chosen'))
   host.close()
   await until('host closes the window: everyone sees "Lobby beendet"', async () => (await Promise.all(wins.slice(1).map(text))).every((t) => t.includes('Lobby beendet')))
+  assert.equal(await has(wins[1], '[data-do=back]'), false)
   await shot(wins[1], 'ended', 1280, 720)
 }
 
@@ -305,6 +334,11 @@ async function game() {
   await click(director, mobs)
   await until('and the one of the director', () => everywhere((c) => c === `Harry Potter Figuren ${names[5]}|Minecraft Mobs ${names[2]}`))
   assert.equal(await at(), before, 'the list stays where the guest scrolled to')
+  await goBack(guest)
+  await until('Back takes only the own pick away', () => everywhere((c) => c === `Minecraft Mobs ${names[2]}`))
+  assert.equal(await backText(guest), 'off', 'nothing of their own is left')
+  await click(guest, figuren)
+  await until('and it can be picked again', () => everywhere((c) => c === `Harry Potter Figuren ${names[5]}|Minecraft Mobs ${names[2]}`))
   assert.equal(await js(guest, `document.querySelector('.place[data-id=t-minecraft-mobs]').disabled`), true, 'a guest cannot remove the pick of the director')
   await js(guest, `document.querySelector('.columns').focus()`)
   await until('the keyboard scrolls the list', async () => {
@@ -365,17 +399,12 @@ async function game() {
     const value = await js(director, `(() => { const f = document.querySelector('.field'); f.click(); return Number(f.dataset.value) })()`)
     await step('question', (v) => v[1] === 0 && v[0]?.includes(`für ${value}`))
     if (n === 0) await shotAll('game-question')
-    if (n % 10 === 9) {
-      await press('skip')
-      await step('skipped')
-      continue
-    }
     assert.equal(active(await step('the turn player answers', active)), turn)
     const players = wins.filter((w) => !w.isDestroyed() && w !== director)
     const can = (w) => js(w, `!document.querySelector('[data-act=buzz]').disabled`)
     const waitOpen = async (list) => { while (!(await Promise.all(list.map(can))).every(Boolean)) await sleep(20) }
     assert.equal((await Promise.all(players.map(can))).includes(true), false, 'buzzers stay closed for the turn player')
-    if (n % 5 === 4) {
+    if (n % 10 === 4) {
       await press('right')
       expected[turn] = (expected[turn] ?? 0) + value
       await step('points at once', (v) => Number(v[2].find((t) => t[0] === turn)[1].replace('−', '-')) === expected[turn])
@@ -390,6 +419,21 @@ async function game() {
     for (const w of players) if ((await js(w, `document.querySelector('.strip .is-locked').dataset.key`)) === turn && !(await js(w, `document.querySelector('.buzzer p').innerText`)).includes('gesperrt')) free.push(w)
     assert.equal(free.length, players.length - 1)
     await waitOpen(free)
+    if (n % 10 === 9) {
+      // Nobody buzzes: 5 seconds with the ring, 4 with the answer, then it goes on without a click.
+      const opened = Date.now()
+      const ring = () => Promise.all(wins.map((w) => js(w, `[!!document.querySelector('.stage .timer'), !!document.querySelector('.solution')].join()`)))
+      await until('the ring in every window', async () => (await ring()).every((r) => r === 'true,false'), 3_000)
+      if (n === 9) await shot(host, 'game-buzzers', 1280, 720)
+      await until('the answer in every window, without a ring', async () => (await ring()).every((r) => r === 'false,true'), 7_000)
+      const shown = Date.now()
+      if (n === 9) await shot(host, 'game-time-up', 1280, 720)
+      await step('it goes on alone', (v) => (n < 29 ? v[1] === 29 - n : /gewinnt|Gleichstand/.test(v[0])))
+      const waits = [shown - opened, Date.now() - shown]
+      console.log(`ok   nobody buzzed: answer after ${waits[0]} ms, on after ${waits[1]} ms`)
+      assert.ok(waits[0] > 3_500 && waits[0] < 6_500 && waits[1] > 2_800 && waits[1] < 5_500)
+      continue
+    }
     if (n === 1) await js(free[3], `window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }))`)
     else if (n === 2) {
       const [x, y] = await js(free[4], `(() => { const r = document.querySelector('[data-act=buzz]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map(Math.round) })()`)
@@ -881,7 +925,13 @@ async function waves() {
 
 /** Stadt Land Fluss: three people, three rounds, real typing while everything around it changes. */
 async function words() {
-  const { host, wins, add } = await open(3, 'stadtlandfluss')
+  const { host, wins, add } = await open(1, 'stadtlandfluss')
+  // One after the other: the checks below count on the order of the seats.
+  for (const i of [1, 2]) {
+    await add(i)
+    await until(`${i + 1} people`, async () => (await table(host)).split('\n').length === i + 1)
+  }
+  await until('the same table everywhere', () => same(wins))
   await begin(host, wins, '.picker')
   await js(host, `for (let i = 0; i < 3; i++) setTimeout(() => document.querySelector('[data-act=places]').click(), i * 400); 0`)
   await until('three places', async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.places > li').length`)))).every((n) => n === 3))
@@ -905,10 +955,27 @@ async function words() {
   const fields = (w) => js(w, `[...document.querySelectorAll('.fields input')].map((i) => i.value)`)
   const letters = new Set()
   for (let n = 1; n <= 3; n++) {
+    await until(`the reel of round ${n} everywhere`, async () => (await Promise.all(wins.map((w) => has(w, '.reel')))).every(Boolean))
+    // Watches the window of the reel until it is gone: which letter stood in the middle at the end, and for how long?
+    const reels = await Promise.all(wins.map((w) => js(w, `new Promise((done) => {
+      let last = '', since = 0
+      const look = () => {
+        const box = document.querySelector('.reel div')
+        if (!box) return done({ last, rest: Math.round(performance.now() - since), entries })
+        const b = box.getBoundingClientRect()
+        const at = [...box.querySelectorAll('b')].find((e) => Math.abs(e.getBoundingClientRect().top - b.top) < b.height / 2)?.textContent
+        if (at !== last) { last = at; since = performance.now() }
+        setTimeout(look, 20)
+      }
+      const entries = [...document.querySelectorAll('.reel b')].map((e) => e.textContent).join('')
+      look()
+    })`)))
     await until(`the letter of round ${n} everywhere`, async () => (await Promise.all(wins.map((w) => has(w, '.sheet')))).every(Boolean))
     const shown = await Promise.all(wins.map((w) => inner(w, '.signal .letter')))
     assert.equal(new Set(shown).size, 1)
     const L = shown[0]
+    for (const r of reels) assert.deepEqual([r.last, r.entries.at(-1), r.entries.length, new Set(r.entries).size], [L, L, 23, 23], 'the reel ends on the real letter')
+    console.log(`ok   round ${n}: the reel ends on ${L} in all windows and rests ${reels.map((r) => r.rest).join(', ')} ms`)
     letters.add(L)
     for (const w of wins) assert.equal((await field(w))[0], 'answer-0', 'the first field has the focus')
     const w = wins[1]
@@ -948,6 +1015,7 @@ async function words() {
     await click(v, '.sheet button')
     await until('five last seconds', async () => (await Promise.all(wins.map((x) => inner(x, '.sheet button')))).every((t) => /gestoppt/.test(t)))
     await until('the review everywhere', async () => (await Promise.all(wins.map((x) => js(x, `document.querySelectorAll('.reply').length`)))).every((c) => c === 3))
+    assert.deepEqual(await Promise.all(wins.map((x) => inner(x, '.review .letter'))), [L, L, L])
     const points = (x) => js(x, `[...document.querySelectorAll('.reply .state output')].map((o) => +o.textContent)`)
     assert.deepEqual(await points(host), [0, 5, 5])
     if (n === 1) {
@@ -971,7 +1039,10 @@ async function words() {
   await shots(host, 'words-over')
   await click(host, '[data-act=again]')
   await until('the same places again', async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.place').length`)))).every((n) => n === 3))
-  await click(host, '[data-do=stop]')
+  assert.deepEqual(await Promise.all(wins.map(backText)), ['Zurück', 'off', 'off'], 'only the host can take everyone back')
+  await goBack(host)
+  await until('the host is asked first', async () => (await backText(host)) === 'Alle zur Lobby?')
+  await goBack(host)
   await until('back in the lobby everywhere', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('In der Lobby')))
 }
 

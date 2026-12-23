@@ -13,8 +13,8 @@
 .reel { animation: arrive 0.4s var(--ease); display: grid; place-content: center; justify-items: center; gap: 1.5rem; }
 .reel p { font: 700 1.9rem/1.1 var(--display); }
 .reel div { width: 13rem; height: 13rem; overflow: hidden; border-radius: 2.4rem; background: linear-gradient(#0a1322, #1f3f60 50%, #0a1322); box-shadow: var(--edge), 0 0 4rem -0.5rem #5fd4ff80; }
-/* Letters run past and slow down. The real one comes with the next state, for everyone at once. */
-.reel i { display: block; animation: spin 2.6s cubic-bezier(0.2, 0.6, 0.35, 1) both; }
+/* Letters run past and slow down. The last one is the real one, and rests 0.4 s before the writing starts. */
+.reel i { display: block; animation: spin 2.2s cubic-bezier(0.2, 0.6, 0.35, 1) both; }
 .reel b { display: grid; place-items: center; height: 13rem; font: 800 9rem/1 var(--display); }
 @keyframes spin { to { transform: translateY(-286rem); } }
 

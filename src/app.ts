@@ -18,11 +18,13 @@ import { joinLobby, openLobby } from './net/session.ts'
 import type { Events, Session } from './net/session.ts'
 import { avatar, EXTRA_NAMES, FIGURE_NAMES, MOOD_NAMES } from './ui/avatar.ts'
 import { countUp } from './ui/count.ts'
+import { choiceOf } from './ui/choices.ts'
+import type { Choice, Send, Setup } from './ui/choices.ts'
 import { html, render } from './ui/dom.ts'
 import { icons, logo } from './ui/icons.ts'
 import { library, topicWall } from './ui/library.ts'
 import { hush, play, speak } from './ui/sounds.ts'
-import { face, nameTag, roster, seats, secondsLeft } from './ui/table.ts'
+import { backButton, face, nameTag, roster, seats, secondsLeft } from './ui/table.ts'
 import type { Table } from './ui/table.ts'
 import type { Update } from './update.ts'
 
@@ -59,7 +61,15 @@ let adjusting = false
 /** The narrator's last line, so none is played twice. */
 let heard = 0
 /** What the host is looking through. Everyone else is always in the lobby room. */
-let browsing: 'games' | 'topics' | null = null
+type Shelf = 'games' | 'topics' | null
+let browsing: Shelf = null
+/** The screens the host came through, and this player's own choices in the setup. The newest is last. */
+let trail: Shelf[] = []
+let picked: Choice[] = []
+/** When a choice was taken back. */
+let undoneAt = 0
+let backAsked: 'stop' | 'leave' | null = null
+let backTimer = 0
 let leaveAsked = 0
 /** What this player typed to filter a long list. */
 let search = ''
@@ -147,7 +157,81 @@ function homeScreen() {
   </main>`
 }
 
-const table = (v: LobbyView): Table => ({ you, players: v.players, live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, search, voice: store.voice !== 'off', age: performance.now() - arrived })
+const setupOf = (v: LobbyView) => v.game as Setup
+const stageOf = (v: LobbyView | null) => (!v?.game ? 'lobby' : setupOf(v).phase === 'setup' ? 'setup' : 'game')
+const listOpen = () => !!root.querySelector('.roster:popover-open')
+/** Another game may have no topics to go back to. */
+const lastScreen = (v: LobbyView) => trail.findLastIndex((s) => s !== browsing && (s !== 'topics' || v.topics.length > 0))
+const lastChoice = (v: LobbyView) => picked.findLastIndex((c) => c.fits(setupOf(v), v.players.filter((p) => p.connected).length))
+
+/** What the back button would do now. */
+function nextBack(v: LobbyView) {
+  if (listOpen()) return 'list'
+  if (adjusting) return 'adjust'
+  if (!v.game) return lastScreen(v) < 0 ? 'leave' : 'screen'
+  if (stageOf(v) === 'game') return null
+  if (lastChoice(v) >= 0) return 'choice'
+  return v.hostId === you || (v.directorId === you && !gameOf(v)?.undirected) ? 'stop' : null
+}
+
+function back(v: LobbyView) {
+  const step = nextBack(v)
+  if ((step === 'stop' || step === 'leave') && backAsked !== step) {
+    backAsked = step
+    clearTimeout(backTimer)
+    backTimer = window.setTimeout(() => {
+      backAsked = null
+      draw()
+    }, 4_000)
+    return draw()
+  }
+  backAsked = null
+  switch (step) {
+    // The button itself closes the list, see backButton().
+    case 'list': return
+    case 'adjust':
+      adjusting = false
+      break
+    case 'screen': {
+      const at = lastScreen(v)
+      browsing = trail[at]!
+      trail.length = at
+      break
+    }
+    case 'choice': {
+      // The last step is still on its way to the host, so what is on screen is old.
+      if (arrived < undoneAt && performance.now() - undoneAt < 1_000) return
+      undoneAt = performance.now()
+      const at = lastChoice(v)
+      const { undo } = picked[at]!
+      picked.length = at
+      for (const send of undo) act(send)
+      break
+    }
+    case 'stop': return session?.send({ t: 'stop' })
+    case 'leave': return session?.leave()
+  }
+  draw()
+}
+
+function forget() {
+  trail = []
+  picked = []
+  backAsked = null
+}
+
+function browse(to: Shelf) {
+  if (to !== browsing) trail.push(browsing)
+  browsing = to
+}
+
+const goBack = (v: LobbyView) => {
+  const step = nextBack(v)
+  const asking = step !== backAsked ? null : step === 'stop' ? 'Alle zur Lobby?' : step === 'leave' ? (v.hostId === you ? 'Lobby beenden?' : 'Verlassen?') : null
+  return backButton(!!step, asking, step === 'list')
+}
+
+const table = (v: LobbyView): Table => ({ you, players: v.players, back: goBack(v), live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, search, voice: store.voice !== 'off', age: performance.now() - arrived })
 
 const tools = (v: LobbyView) => html`<div class="tools">
   <button class="quiet" data-do="cam" aria-pressed="${!!cams.own}" ${camBusy && html`disabled`}>${cams.own ? icons.cam : icons.camOff}<span>${cams.own ? 'Kamera an' : 'Kamera aus'}</span></button>
@@ -190,7 +274,7 @@ function startPanel(v: LobbyView) {
 }
 
 const roomHeader = (v: LobbyView) => html`<header>
-  <div class="wordmark">${logo}<span>Streamer Games</span></div>
+  <div class="lead">${goBack(v)}<div class="wordmark">${logo}<span>Streamer Games</span></div></div>
   <div class="room">
     <span id="code-label">Code</span>
     <output class="code" aria-labelledby="code-label">${v.code}</output>
@@ -302,6 +386,7 @@ const events: Events = {
     const asked = (v: LobbyView | null) => (v?.game as { question?: { text: string } | null } | null)?.question?.text
     if (!next.game || next.directorId !== view?.directorId || (next.directorId !== id && asked(next) !== asked(view))) adjusting = false
     if (!next.game) search = ''
+    if (stageOf(next) !== stageOf(view)) forget()
     view = next
     arrived = performance.now()
     you = id
@@ -327,6 +412,7 @@ const events: Events = {
     reconnecting = false
     adjusting = false
     leaveAsked = 0
+    forget()
     error = null
     if (wasIn && message) {
       screen = 'ended'
@@ -397,7 +483,7 @@ async function copy(what: 'code' | 'report') {
 }
 
 /** Sends a game button's action with its data-* values. The host checks everything. */
-function act({ act: a, id, category, value, delta }: DOMStringMap, text?: string[]) {
+function act({ act: a, id, category, value, delta }: Send, text?: string[]) {
   session?.send({ t: 'act', action: { a, id, category: Number(category), value: Number(value), delta: Number(delta), text } })
 }
 
@@ -421,6 +507,9 @@ root.addEventListener('pointerdown', (event) => {
   const button = (e.target as Element).closest<HTMLButtonElement>('[data-act=buzz]')
   if (button && !button.disabled && e.button === 0) act(button.dataset)
 })
+
+// Opening or closing the list of people changes what the back button does.
+root.addEventListener('toggle', (e) => (e.target as Element).id === 'roster' && draw(), true)
 
 // In a form with many fields Enter goes to the next one, and from the last one to the button.
 root.addEventListener('keydown', (event) => {
@@ -446,24 +535,30 @@ root.addEventListener('click', (event) => {
   const button = (e.target as Element).closest<HTMLElement>('[data-do], [data-act]')
   if (!button) return
   // A mouse buzz was already sent on press. A click without a mouse has detail 0.
-  if (button.dataset.act) return button.dataset.act === 'buzz' && e.detail > 0 ? undefined : act(button.dataset)
+  if (button.dataset.act) {
+    if (button.dataset.act === 'buzz' && e.detail > 0) return
+    const choice = view?.game && !view.paused ? choiceOf(setupOf(view), { ...button.dataset }, you) : null
+    if (choice) picked.push(choice)
+    return act(button.dataset)
+  }
   const id = button.dataset.id ?? ''
   switch (button.dataset.do) {
     case 'cam': return void toggleCam()
     case 'copy-code': return void copy('code')
     case 'report': return void copy('report')
     case 'director': return session?.send({ t: 'director', id })
+    case 'back': return view ? back(view) : undefined
     case 'browse':
-      browsing = 'games'
+      browse('games')
       return draw()
     case 'topics':
-      browsing = 'topics'
+      browse('topics')
       return draw()
     case 'game':
-      browsing = games.find((g) => g.id === id)?.topics ? 'topics' : null
+      browse(games.find((g) => g.id === id)?.topics ? 'topics' : null)
       return session?.send({ t: 'game', id })
     case 'topic':
-      browsing = null
+      browse(null)
       return session?.send({ t: 'topic', id })
     case 'start': return session?.send({ t: 'start' })
     case 'stop': return session?.send({ t: 'stop' })

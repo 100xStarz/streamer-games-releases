@@ -123,7 +123,11 @@ input.code { font-size: 1.3rem; }
 .library:has(> .error) { grid-template-rows: auto auto auto minmax(0, 1fr); }
 .lobby { grid-template-columns: 17.5rem minmax(0, 1fr); column-gap: 2.25rem; }
 .lobby > header, .library > header { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 0.9rem; }
-.wordmark { display: flex; align-items: center; gap: 0.7rem; font-size: 1.35rem; letter-spacing: -0.01em; }
+/* Where the back button stands, on every screen. */
+.lead { display: flex; align-items: center; gap: 0.35rem; margin-left: -0.6rem; }
+.quiet.back { flex: none; padding: 0 0.75rem 0 0.6rem; white-space: nowrap; }
+.quiet.back:disabled { color: #93a4b8; opacity: 0.6; }
+.wordmark { white-space: nowrap; display: flex; align-items: center; gap: 0.7rem; font-size: 1.35rem; letter-spacing: -0.01em; }
 .wordmark .logo { width: 2.3rem; }
 .room { display: flex; align-items: center; gap: 0.75rem; padding: 0.15rem 0.3rem 0.15rem 1.25rem; border-radius: 1rem; background: var(--glass); box-shadow: var(--edge); }
 .room > span { color: var(--dim); }

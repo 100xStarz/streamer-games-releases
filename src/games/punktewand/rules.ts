@@ -1,5 +1,6 @@
 import { shuffled } from '../game.ts'
-import type { Running, Seats, Topic, UsedQuestions } from '../game.ts'
+import type { Running, Seats, Timer, Topic, UsedQuestions } from '../game.ts'
+import { Clock } from '../shared.ts'
 import bank from './questions.json' with { type: 'json' }
 import topicBank from './topics.json' with { type: 'json' }
 
@@ -7,6 +8,8 @@ const { topics } = topicBank
 
 export const VALUES = [100, 200, 300, 400, 500]
 export const CATEGORY_COUNT = 6
+const BUZZ_MS = 5_000
+const ANSWER_MS = 4_000
 
 export interface Question {
   id: string
@@ -57,7 +60,11 @@ export interface PunktewandView {
     buzzed: string | null
     lockedOut: string[]
     solvedBy: string | null
+    /** Nobody buzzed in time, so the answer shows and the wall comes back by itself. */
+    timeUp: boolean
   } | null
+  /** Runs while the buzzers are open. */
+  timer: Timer | null
   canUndo: boolean
   secret: { answer: string; accepted: string[] } | null
 }
@@ -76,6 +83,7 @@ interface Open {
   buzzed: string | null
   lockedOut: string[]
   solvedBy: string | null
+  timeUp: boolean
 }
 
 interface Ruling {
@@ -99,9 +107,15 @@ export class Punktewand implements Running {
   private turnId: string | null = null
   /** Everyone in seat order while the turn player was last at the table, so a removed one still has a place in it. */
   private order: string[] = []
+  private seats: Seats
+  private clock: Clock
+  /** What the clock is running for. */
+  private wait: 'buzz' | 'answer' | null = null
 
-  constructor(used: UsedQuestions, topicId: string | null = null) {
+  constructor(used: UsedQuestions, seats: Seats, topicId: string | null, changed: () => void) {
     this.used = used
+    this.seats = seats
+    this.clock = new Clock(changed)
     const topic = topics.find((t) => t.id === topicId)
     if (!topic) return
     this.topic = topic.name
@@ -132,7 +146,9 @@ export class Punktewand implements Running {
         buzzed: q.buzzed,
         lockedOut: q.lockedOut,
         solvedBy: q.solvedBy,
+        timeUp: q.timeUp,
       },
+      timer: this.clock.timer,
       canUndo: this.rulings.length > 0,
       secret: q && id === directorId ? { answer: q.source.answer, accepted: q.source.accepted } : null,
     }
@@ -197,8 +213,19 @@ export class Punktewand implements Running {
     }
   }
 
+  /** The director is gone. Once someone directs again, settle() starts the interrupted wait over. */
+  pause() {
+    this.clock.stop()
+    this.wait = null
+  }
+
+  stop() {
+    this.clock.stop()
+  }
+
   /** A player who was removed or became director must not hold up the game, nor one who is offline on the board. */
   private settle(seats: Seats) {
+    this.seats = seats
     const q = this.question
     this.places = this.places.map((p) => (p?.by && !seats.ids.includes(p.by) ? { ...p, by: null } : p))
     const plays = (id: string | null) => id !== null && id !== seats.directorId && seats.ids.includes(id)
@@ -208,6 +235,22 @@ export class Punktewand implements Running {
     }
     if (this.phase === 'board' && !(plays(this.turnId) && seats.online.includes(this.turnId!))) this.advance(seats)
     if (this.turnId && seats.ids.includes(this.turnId)) this.order = seats.ids
+    this.runClock()
+  }
+
+  /** Every change is followed by a view, so the clock only has to follow the state. */
+  private runClock() {
+    const { question: q, seats } = this
+    const wait =
+      !q || !seats.online.includes(seats.directorId!) ? null
+      : q.timeUp ? 'answer'
+      : !isDone(q) && q.buzzers === 'open' && !q.buzzed ? 'buzz'
+      : null
+    if (wait === this.wait) return
+    this.pause()
+    this.wait = wait
+    if (wait === 'buzz') this.clock.start(BUZZ_MS, () => Object.assign(q!, { revealed: true, timeUp: true, buzzers: 'closed' }))
+    if (wait === 'answer') this.clock.start(ANSWER_MS, () => this.close(this.seats), false)
   }
 
   /** The next connected player in seat order, at the start a random one. Stays if there is nobody else. */
@@ -274,7 +317,7 @@ export class Punktewand implements Running {
     column.cells[row] = null
     this.used.add(source.id)
     this.question = {
-      source, category: category as number, revealed: false, buzzers: 'closed', buzzed: this.turnId, lockedOut: [], solvedBy: null,
+      source, category: category as number, revealed: false, buzzers: 'closed', buzzed: this.turnId, lockedOut: [], solvedBy: null, timeUp: false,
     }
     this.phase = 'question'
     return true
@@ -307,6 +350,8 @@ export class Punktewand implements Running {
     if (!last) return false
     this.add(last.playerId, -last.points)
     const q = this.question
+    // Buzzers that stay open get their full time again.
+    if (this.wait === 'buzz') this.pause()
     // The question is still open: the same player is up for a new ruling. Otherwise only the points go back.
     if (q === last.question && !q.revealed) {
       q.solvedBy = null
