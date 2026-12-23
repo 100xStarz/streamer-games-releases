@@ -635,11 +635,15 @@ async function hearts() {
           console.log('ok   a click on the markers casts the vote')
         } else await click(win(t.id), `.vote[data-id="${target.id}"]`)
       }
-      v = await step('all voted', (x) => x.tiles.filter((t) => t.voted).length === voting.length)
-      assert.ok(v.tiles.every((t) => t.votes === null), 'no totals before the count')
-      if (votes === 0) await shotAll('hearts-vote')
+      // With one vote missing the director counts, otherwise the last vote does.
+      if (tying) {
+        v = await step('all but one voted', (x) => x.tiles.filter((t) => t.voted).length === voting.length)
+        assert.equal(voting.length, voters.length - 1)
+        assert.ok(v.tiles.every((t) => t.votes === null), 'no totals before the count')
+        if (votes === 0) await shotAll('hearts-vote')
+        await press('closeVote')
+      }
       votes++
-      await press('closeVote')
       v = await step('counted', (x) => x.phase.includes('Ergebnis') && x.tiles.some((t) => t.votes !== null))
       if (v.card.includes('Gleichstand')) console.log(`ok   vote ${votes} ends in a tie`)
       else if (!done.loss) {
@@ -1108,7 +1112,8 @@ async function frames() {
   await until('vote is open', () => js(host, `!!document.querySelector('.vote')`))
   await measure('vote and heart loss', async () => {
     for (const w of wins.filter((_, i) => i !== 2)) { await js(w, `document.querySelector('.vote')?.click()`); await sleep(200) }
-    await press('closeVote')
+    // The ninth vote closes it.
+    await until('votes are counted', () => js(host, `!!document.querySelector('.votes')`))
     await sleep(4500)
   })
 }

@@ -58,11 +58,13 @@ const columnIds = [...categories, ...topics.flatMap((t) => t.categories)].map((c
 must(columnIds.length === 354 && new Set(columnIds).size === 354, '354 columns with ids of their own expected')
 
 const wackel = JSON.parse(readFileSync(new URL('../src/games/wackelkandidat/questions.json', import.meta.url), 'utf8')).questions
-must(wackel.length === 700, `700 Wackelkandidat questions expected, found ${wackel.length}`)
+must(wackel.length === 1500, `1500 Wackelkandidat questions expected, found ${wackel.length}`)
 for (const level of ['easy', 'medium', 'hard']) {
   const n = wackel.filter((q) => q.level === level).length
-  must(n === 233 || n === 234, `${level}: ${n} questions`)
+  must(n === 500, `${level}: ${n} questions`)
 }
+const authors = wackel.filter((q) => q.topic === 'Bücher' && /\bschrieb|Autor|Schriftsteller|Dichter|verfasst|sammelte/.test(q.question)).length
+must(authors <= 5, `${authors} questions ask for an author, 5 at most`)
 for (const q of wackel) {
   must(['easy', 'medium', 'hard'].includes(q.level) && q.topic?.trim(), `${q.id}: no level or topic`)
   check(q)

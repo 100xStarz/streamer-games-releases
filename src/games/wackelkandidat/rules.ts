@@ -260,6 +260,7 @@ export class Wackelkandidat implements Running {
   private player = (id: unknown) => this.s.players.find((p) => p.id === id)
   private alive = () => this.s.players.filter((p) => p.hearts > 0)
   private isAlive = (id: string) => !!this.player(id)?.hearts
+  private allVoted = () => this.s.votes.size > 0 && this.alive().every((p) => this.s.votes.has(p.id))
   private isAsking = () => this.s.question?.ruled === null
 
   /** A player who was removed, became director or has no hearts left must not hold up the game. */
@@ -279,6 +280,8 @@ export class Wackelkandidat implements Running {
       if (!s.tied.length) s.tied = null
     }
     if (s.heartLoss && !this.player(s.heartLoss.id)) s.heartLoss = null
+    // Nobody is left to wait for. Not a step to undo: undoing it would only close the vote again.
+    if (s.phase === 'vote' && this.allVoted()) this.count()
   }
 
   private newRound() {
@@ -345,6 +348,13 @@ export class Wackelkandidat implements Running {
     const { s } = this
     if (s.phase !== 'vote' || this.left() <= 0 || !this.isAlive(id)) return false
     if (typeof target !== 'string' || target === id || !this.isAlive(target) || (s.tied && !s.tied.includes(target))) return false
+    // The last missing vote counts at once. Undo leads back to the vote without it.
+    if (this.alive().every((p) => p.id === id || s.votes.has(p.id))) {
+      return this.step(() => {
+        s.votes.set(id, target)
+        return this.count()
+      })
+    }
     s.votes.set(id, target)
     return true
   }

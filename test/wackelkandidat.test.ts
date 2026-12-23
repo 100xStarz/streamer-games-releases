@@ -132,7 +132,6 @@ for (const players of [2, 3, 9]) {
         game.act('d', { a: 'next' }, seats)
         if (players > 2) {
           for (const id of ids) game.act(id, { a: 'vote', id: id === 'p0' ? 'p1' : 'p0' }, seats)
-          game.act('d', { a: 'closeVote' }, seats)
         }
         game.act('d', { a: 'next' }, seats)
         return String(passes)
@@ -430,8 +429,8 @@ test('without the director the clock stops, and a player who takes over leaves t
 })
 
 test('a whole game with 10 people: no leak, no repeat, and it ends even without cards', () => {
-  // 300 questions are used up, so the longest game has to run out of cards.
-  const used = bank.questions.slice(0, 300).map((q) => q.id)
+  // Only 400 questions are left, so the longest game has to run out of cards.
+  const used = bank.questions.slice(0, -400).map((q) => q.id)
   const { all, director, byId } = table(9, used)
   const texts = new Set<string>()
   /** Wrong answers after their ruling. Only these are public, and one may equal the answer of an open question. */
@@ -474,7 +473,6 @@ test('a whole game with 10 people: no leak, no repeat, and it ends even without 
     } else if (g.phase === 'vote') {
       const most = alive.toSorted((a, b) => b.hearts - a.hearts)
       for (const c of alive) byId(c.id).act('vote', { id: (c === most[0] ? most[1]! : most[0]!).id })
-      director.act('closeVote')
     } else director.act('next')
   }
   assert.equal(all[0]!.game.candidates.filter((c) => c.hearts).length, 1)
@@ -484,6 +482,66 @@ test('a whole game with 10 people: no leak, no repeat, and it ends even without 
   assert.ok(leaksChecked >= questions * 9)
   console.log(`longest 10-person game: ${questions} questions in ${director.game.round} rounds, ${own} without a card`)
 })
+
+test('the last vote counts, and undo leads back to the vote without it', () => {
+  const { host, all: [anna, ben, cem], director, toVote } = table(3)
+  toVote()
+  anna.act('vote', { id: ben.id })
+  cem.act('vote', { id: anna.id })
+  cem.act('vote', { id: ben.id })
+  host.drop(ben)
+  assert.equal(director.game.phase, 'vote', 'someone who dropped out still counts as missing')
+  const back = new Client(host, 'Ben')
+  back.act('vote', { id: anna.id })
+  assert.deepEqual([director.game.phase, director.of(ben).hearts, director.of(ben).votes], ['reveal', 2, 2])
+  director.act('undo')
+  assert.deepEqual([director.game.phase, director.of(ben).hearts, director.game.timer!.running], ['vote', 3, false])
+  assert.deepEqual(director.game.candidates.map((c) => c.voted), [true, false, true])
+  back.act('vote', { id: cem.id })
+  assert.equal(director.game.phase, 'reveal')
+})
+
+test('a runoff counts once every living player has voted, not only the tied ones', () => {
+  const { all: [anna, ben, cem, dora], director, toVote } = table(4)
+  toVote()
+  anna.act('vote', { id: ben.id })
+  ben.act('vote', { id: anna.id })
+  director.act('closeVote')
+  director.act('runoff')
+  anna.act('vote', { id: ben.id })
+  ben.act('vote', { id: anna.id })
+  cem.act('vote', { id: ben.id })
+  assert.equal(director.game.phase, 'vote')
+  dora!.act('vote', { id: anna.id })
+  assert.equal(director.game.mustDecide, true)
+  director.act('undo')
+  assert.deepEqual([director.game.phase, director.of(dora!).voted], ['vote', false])
+  dora!.act('vote', { id: ben.id })
+  assert.deepEqual([director.game.phase, director.of(ben).hearts], ['reveal', 2])
+})
+
+for (const how of ['kicked', 'director', 'out of hearts'] as const) {
+  test(`the vote counts when the only missing voter is ${how}, and undo gets out of it`, () => {
+    const t = table(4)
+    const { host, all: [anna, ben, cem, dora], director } = t
+    if (how === 'out of hearts') for (let n = 0; n < 2; n++) director.act('hearts', { id: dora!.id, delta: -1 })
+    t.toVote()
+    for (const c of [anna, cem]) c.act('vote', { id: ben.id })
+    ben.act('vote', { id: anna.id })
+    let lead = director
+    if (how === 'kicked') kick(t, dora!)
+    else if (how === 'director') {
+      host.drop(director)
+      host.receive(anna, { t: 'director', id: dora!.id })
+      lead = dora!
+    } else director.act('hearts', { id: dora!.id, delta: -1 })
+    assert.deepEqual([anna.game.phase, anna.of(ben).hearts], ['reveal', 2])
+    lead.act('undo')
+    // Hearts can be given back, so that vote is open again. Someone who left cannot vote, so it goes back before the vote.
+    assert.equal(anna.game.phase, how === 'out of hearts' ? 'vote' : 'question')
+    assert.equal(anna.of(ben).hearts, 3)
+  })
+}
 
 const kick = ({ host, all }: ReturnType<typeof table>, who: Client) => host.receive(all[0]!, { t: 'kick', id: who.id })
 

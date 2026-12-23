@@ -11,13 +11,19 @@ Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-1.9.1.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-1.9.2.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
 4. Ab 1.4.0 geht es ohne neue Datei: Gibt es eine neuere Version, steht auf
    der Startseite "Update auf ...". Ein Klick lädt sie, installiert sie und
    startet das Spiel neu.
+
+
+NEU IN 1.9.2
+- Wackelkandidat: Die Fragen sind leichter, und es sind jetzt 1500 statt 700.
+- Wackelkandidat: Die Abstimmung endet von allein, sobald alle gewählt haben.
+- 1.9.0, 1.9.1 und 1.9.2 können zusammen spielen.
 
 
 NEU IN 1.9.1
@@ -81,7 +87,8 @@ Felder leer, bis der Host die Fragen zurücksetzt.
 WACKELKANDIDAT
 Jede Person hat 3 Herzen und 1 Joker. Pro Runde bekommt ihr je 3 Fragen mit
 30 Sekunden Zeit. Der Joker gibt eine Frage an jemand anderen weiter. Danach
-stimmt ihr geheim ab, wer ein Herz verliert. Wer keins mehr hat, ist raus.
+stimmt ihr geheim ab, wer ein Herz verliert. Haben alle gewählt, endet die
+Abstimmung von allein. Wer kein Herz mehr hat, ist raus.
 Bei zwei Leuten zählen nur noch die richtigen Antworten.
 Tipp für große Runden: Volle Partien dauern viele Stunden. Die Leitung kann über
 "Anpassen" vor der ersten Frage allen ein oder zwei Herzen nehmen.
