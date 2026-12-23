@@ -1,3 +1,5 @@
+import { log } from '../net/log.ts'
+
 let audio: AudioContext | null = null
 
 /** Short tones as [frequency in Hz, start in s, length in s]. */
@@ -24,4 +26,32 @@ export function play(name: SoundName) {
     tone.start(at)
     tone.stop(at + length!)
   }
+}
+
+let voice: AudioBufferSourceNode | null = null
+let spoken = 0
+
+/** Plays a recording and cuts off the one before it. The app protocol has no range requests, so an <audio> element would not do. */
+export async function speak(url: string) {
+  hush()
+  const mine = spoken
+  audio ??= new AudioContext()
+  try {
+    const file = await fetch(url)
+    if (!file.ok) throw new Error(`${file.status}`)
+    const buffer = await audio.decodeAudioData(await file.arrayBuffer())
+    if (mine !== spoken) return
+    voice = new AudioBufferSourceNode(audio, { buffer })
+    voice.connect(audio.destination)
+    voice.start()
+  } catch (e) {
+    // The subtitle is there anyway.
+    log(`voice ${e}`)
+  }
+}
+
+export function hush() {
+  spoken++
+  voice?.stop()
+  voice = null
 }

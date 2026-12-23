@@ -1,12 +1,12 @@
 // Drives the real built app through the real PeerJS broker, with Chromium's fake camera.
-// Usage: electron test/e2e.mjs lobby|ten|game|hearts|relay|frames
+// Usage: electron test/e2e.mjs lobby|ten|game|hearts|wolves|relay|frames
 import { app, BrowserWindow, screen } from 'electron'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-const scenario = process.argv.find((a) => ['ten', 'game', 'hearts', 'relay', 'frames'].includes(a)) ?? 'lobby'
+const scenario = process.argv.find((a) => ['ten', 'game', 'hearts', 'wolves', 'relay', 'frames'].includes(a)) ?? 'lobby'
 const OUT = path.join(import.meta.dirname, '../test-output')
 mkdirSync(OUT, { recursive: true })
 app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
@@ -69,7 +69,7 @@ async function shot(w, name, width, height) {
 }
 async function fits(w, what) {
   // What is scrolled away inside the list of columns is meant to be out of sight.
-  const spill = await js(w, `[...document.querySelectorAll('#app *:not(.avatar *, .columns *)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).opacity !== '0' && (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1) }).map((e) => e.getAttribute('class') || e.tagName).slice(0, 5).join()`)
+  const spill = await js(w, `[...document.querySelectorAll('#app *:not(.avatar *, .columns *, .chronicle *, .sky *)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).opacity !== '0' && (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1) }).map((e) => e.getAttribute('class') || e.tagName).slice(0, 5).join()`)
   assert.equal(spill, '', `${what} runs out of the window: ${spill}`)
 }
 const mouse = async (w, sel, ...types) => {
@@ -132,7 +132,7 @@ async function open(count, game = 'punktewand') {
   await Promise.all(names.slice(1, count).map((_, i) => add(i + 1)))
   // The host starts in the library, everyone else waits in the lobby room.
   await until('host sees everyone in the library', async () => (await js(host, `document.querySelectorAll('.library .crowd li').length`)) === count)
-  assert.equal(await js(host, `document.querySelectorAll('.library button.cover').length`), 2)
+  assert.equal(await js(host, `document.querySelectorAll('.library button.cover').length`), 3)
   await until('guests are told to wait', async () => (await Promise.all(wins.slice(1).map(text))).every((t) => t.includes('Der Host sucht ein Spiel aus.')))
   await shots(host, `library-${count}`)
   await shot(wins[1], `lobby-${count}-waiting`, 1280, 720)
@@ -631,6 +631,95 @@ async function hearts() {
   await until('back in the lobby everywhere', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('In der Lobby')) && (await same(wins)))
 }
 
+/** 8 people play Werwölfe to the end, without a director. The host's clocks run faster. */
+async function wolves() {
+  const FAST = 12
+  const { host, wins, add } = await open(8, 'werwoelfe')
+  assert.equal(await js(host, `!!document.querySelector('.pick, .is-director')`), false, 'nobody can get the lead')
+  // Only the rules use these two. The connection has its own clock.
+  await js(host, `{ const wait = setTimeout, from = Date.now(), now = Date.now; window.setTimeout = (f, ms, ...a) => wait(f, ms / ${FAST}, ...a); Date.now = () => from + (now() - from) * ${FAST} }; 0`)
+  await click(wins[0], '[data-do=cam]')
+  await click(wins[1], '[data-do=cam]')
+  await until('two cameras play', async () => (await Promise.all(wins.map(playing))).every((n) => n === 2))
+  await click(host, '[data-do=start]')
+  await until('everyone sees the deck', async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.rolecard').length`)))).every((n) => n === 11))
+  assert.equal(await js(wins[1], `!!document.querySelector('[data-act]')`), false, 'guests cannot change it')
+  await click(host, '[data-act=role][data-id=alte]')
+  await until('a role more for everyone', async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.deck i svg').length`)))).every((n) => n === 6))
+  await shots(host, 'wolves-setup')
+  await click(host, '[data-act=deal]')
+  const has = (w, sel) => js(w, `!!document.querySelector(${JSON.stringify(sel)})`)
+  await until('everyone has a card', async () => (await Promise.all(wins.map((w) => has(w, '.dealt .mycard')))).every(Boolean))
+  const card = (w) => js(w, `document.querySelector('.mycard .front strong').textContent`)
+  const roles = await Promise.all(wins.map(card))
+  assert.deepEqual(roles.toSorted(), ['Der Alte', 'Flugzeugträger', 'Goethe', 'Hexe', 'Jäger', 'Seherin', 'Werwolf', 'Werwolf'])
+  const shown = (w) => js(w, `getComputedStyle(document.querySelector('.mycard .front')).visibility`)
+  assert.equal(await shown(wins[3]), 'hidden')
+  await mouse(wins[3], '.mycard', 'mouseMove', 'mouseDown')
+  await until('the card shows its front while it is held', async () => (await shown(wins[3])) === 'visible')
+  await shot(wins[3], 'wolves-card', 1280, 720)
+  await mouse(wins[3], '.mycard', 'mouseUp')
+  await until('and hides it again', async () => (await shown(wins[3])) === 'hidden')
+  for (const w of wins) await click(w, '[data-act=done]')
+
+  const phase = (w) => js(w, `document.querySelector('.phase')?.textContent ?? ''`)
+  const dead = (w) => js(w, `[...document.querySelectorAll('.ring .tile.is-out')].map((t) => t.dataset.key).join()`)
+  const seen = new Set()
+  const once = async (name, w) => { if (!seen.has(name)) { seen.add(name); await shot(w, `wolves-${name}`, 1280, 720) } }
+  let left = null
+  const start = Date.now()
+  while (!(await phase(host)).includes('Spielende')) {
+    assert.ok(Date.now() - start < 240_000, `the game does not end: ${await text(host)}`)
+    for (const [i, w] of wins.entries()) {
+      if (w.isDestroyed()) continue
+      const now = await phase(w)
+      if (now.startsWith('Nacht')) {
+        const other = await js(w, `[...document.querySelectorAll('.stage video')].map((v) => v.dataset.player).join()`)
+        assert.ok(!other || roles[i] === 'Werwolf', 'no pictures of others at night')
+        await once((await has(w, '.asleep')) ? 'asleep' : 'awake', w)
+      }
+      // Everyone votes for the first picture, so somebody goes every day. The wolves agree the same way.
+      if (await has(w, '.vote:not([aria-pressed=true])') && !(await has(w, '.vote[aria-pressed=true]'))) await js(w, `document.querySelector('.vote')?.click()`)
+      if (await has(w, '.desk [data-act=done]:not(:disabled)')) await js(w, `document.querySelector('.desk [data-act=done]:not(:disabled)')?.click()`)
+    }
+    if ((await phase(host)).includes('Diskussion') && (await has(host, '[data-act=openVote]'))) {
+      await once('day', host)
+      if (left === null) {
+        left = wins.findLastIndex((w, i) => i > 1)
+        const role = roles[left]
+        wins[left].destroy()
+        await until('the lost player is marked', () => has(host, '.tile.is-away'))
+        await add(left)
+        await until('and is back with the same card', async () => (await has(wins[left], '.mycard')) && (await card(wins[left])) === role)
+        assert.equal(await dead(wins[left]), await dead(host))
+      }
+      await click(host, '[data-act=pause]')
+      await until('a pause for everyone', async () => (await Promise.all(wins.map((w) => has(w, '.moment')))).every(Boolean))
+      await click(host, '.moment [data-act=pause]')
+      await until('and on', async () => !(await has(host, '.moment')))
+      await js(host, `document.querySelector('[data-act=openVote]')?.click()`)
+    }
+    if ((await phase(host)).includes('Abstimmung')) await once('vote', wins[1])
+    await sleep(60)
+  }
+  await until('everyone sees the same end', async () => new Set(await Promise.all(wins.map((w) => js(w, `document.querySelector('.ending')?.innerText`)))).size === 1)
+  const ending = await js(host, `document.querySelector('.ending').innerText`)
+  assert.match(ending, /gewinn(t|en)/)
+  assert.match(ending, /Nacht 1/)
+  console.log(`ok   ${ending.split('\n')[0]}`)
+  await shots(host, 'wolves-over')
+  await click(host, '[data-act=again]')
+  await until('another round with the same deck', async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.deck i svg').length`)))).every((n) => n === 6))
+  await click(wins[1], '[data-do=voice]')
+  assert.equal(await js(wins[1], 'localStorage.voice'), 'off')
+  await click(host, '[data-act=deal]')
+  await until('cards again', () => has(host, '.dealt'))
+  await click(host, '[data-act=pause]')
+  await until('pause', () => has(host, '.moment [data-do=stop]'))
+  await click(host, '.moment [data-do=stop]')
+  await until('back in the lobby everywhere', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('In der Lobby')) && (await same(wins)))
+}
+
 // Can two PCs without any direct path still talk? Forces everything through the TURN servers.
 async function relay() {
   const force = `(() => { const R = RTCPeerConnection; window.RTCPeerConnection = class extends R { constructor(c) { super({ ...c, iceTransportPolicy: 'relay' }) } } })()`
@@ -699,7 +788,7 @@ async function frames() {
 
 app.whenReady().then(async () => {
   try {
-    await { lobby, ten, game, hearts, relay, frames }[scenario]()
+    await { lobby, ten, game, hearts, wolves, relay, frames }[scenario]()
     console.log(`PASS ${scenario}`)
     app.exit(0)
   } catch (e) {

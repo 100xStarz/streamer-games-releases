@@ -1,10 +1,11 @@
-// Starts the packaged app twice as separate Windows processes, with no Node on PATH, and plays host and guest.
+// Starts the packaged app as separate Windows processes, with no Node on PATH, and plays host and guests.
 // Usage: node test/packaged.mjs [folder with Streamer Games.exe]
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import lines from '../src/games/werwoelfe/lines.json' with { type: 'json' }
 
 const exe = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../release/win-unpacked'), 'Streamer Games.exe')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -66,7 +67,26 @@ try {
   assert.equal(await names(host), 'Jörg,Änne')
   assert.equal(await names(guest), 'Jörg,Änne')
   assert.equal(await guest(`document.fonts.check('20px "Anybody Variable"')`), true)
-  console.log('PASS packaged app: two processes, one lobby')
+
+  // Werwölfe with five people: the packaged voice files load, decode and play.
+  const more = await Promise.all([9333, 9334, 9335].map(start))
+  for (const [i, page] of more.entries()) {
+    await until(() => page(`!!document.querySelector('#name')`))
+    await page(fill('#name', ['Cem', 'Dora', 'Emil'][i]))
+    await page(fill('#code', code))
+    await page(`document.querySelector('[data-form=join] button').click()`)
+  }
+  await until(() => host(`document.querySelectorAll('.tile').length === 5`))
+  await guest(`{ window.voices = []; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { voices.push(this.buffer.duration * 1000); return start.apply(this, a) } }`)
+  await host(`document.querySelector('[data-do=browse]').click()`)
+  await until(() => host(`!!document.querySelector('button.cover[data-id=werwoelfe]')`))
+  await host(`document.querySelector('button.cover[data-id=werwoelfe]').click()`)
+  await until(() => host(`!!document.querySelector('[data-do=start]')`))
+  await host(`document.querySelector('[data-do=start]').click()`)
+  const heard = await until(() => guest(`voices[0]`))
+  assert.ok(Math.abs(heard - lines[0].ms) < 100, `the first voice lasts ${heard} ms`)
+  console.log(`ok   a guest hears "${lines[0].id}" (${Math.round(heard)} ms)`)
+  console.log('PASS packaged app: separate processes, one lobby, and a voice')
 } finally {
   for (const a of apps) a.kill()
 }

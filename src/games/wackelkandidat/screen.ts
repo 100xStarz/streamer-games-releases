@@ -2,7 +2,7 @@ import { avatar } from '../../ui/avatar.ts'
 import { html } from '../../ui/dom.ts'
 import { icons } from '../../ui/icons.ts'
 import type { SoundName } from '../../ui/sounds.ts'
-import { act, adjustButton, answerCard, desk, face, gameHeader, nameOf, nameTag, questionCard, seats, secondsLeft, toLobby } from '../../ui/table.ts'
+import { act, adjustButton, answerCard, desk, face, gameHeader, nameOf, names, nameTag, questionCard, seats, secondsLeft, timerRing, toLobby } from '../../ui/table.ts'
 import type { Table } from '../../ui/table.ts'
 import { START_HEARTS } from './rules.ts'
 import type { Candidate, WackelkandidatView } from './rules.ts'
@@ -10,29 +10,12 @@ import type { Candidate, WackelkandidatView } from './rules.ts'
 const LEVELS: Record<string, string> = { easy: 'leicht', medium: 'mittel', hard: 'schwer' }
 
 const living = (v: WackelkandidatView) => v.candidates.filter((c) => c.hearts > 0)
-const names = (t: Table, ids: string[], word: string) => {
-  const list = ids.map((id) => nameOf(t, id))
-  return list.length > 1 ? `${list.slice(0, -1).join(', ')} ${word} ${list.at(-1)}` : list.join()
-}
 
 function statusOf(v: WackelkandidatView) {
   if (v.phase === 'over') return 'Spielende'
   if (v.phase === 'vote') return `Runde ${v.round}, ${v.tied ? 'Stichwahl' : 'Geheime Abstimmung'}`
   if (v.phase === 'reveal') return `Runde ${v.round}, Ergebnis`
   return v.sudden ? `Runde ${v.round}, Stechen` : `Runde ${v.round}, Fragerunde`
-}
-
-function timer(v: WackelkandidatView, t: Table) {
-  const { total, running } = v.timer!
-  const left = secondsLeft(v.timer!, t.age)
-  return html`<div class="timer ${left <= 5 && 'is-low'}" role="timer" aria-label="Noch ${left} Sekunden">
-    <svg viewBox="0 0 80 80" aria-hidden="true">
-      <circle cx="40" cy="40" r="34"/>
-      <circle cx="40" cy="40" r="34" pathLength="100" stroke-dasharray="${Math.round((left * 100_000) / total)} 100"/>
-    </svg>
-    <strong>${left}</strong>
-    ${!running && html`<small>Pause</small>`}
-  </div>`
 }
 
 const hearts = (n: number) => html`<span class="hearts" role="img" aria-label="${n} von ${START_HEARTS} Herzen">
@@ -188,7 +171,7 @@ function moment(v: WackelkandidatView, t: Table) {
 export function wackelkandidatScreen(v: WackelkandidatView, t: Table) {
   return html`<main class="play wackelkandidat" data-key="wackelkandidat">
     ${gameHeader('Wackelkandidat', statusOf(v), t)}
-    <section class="stage">${center(v, t)}${v.timer && timer(v, t)}</section>
+    <section class="stage">${center(v, t)}${v.timer && timerRing(v.timer, t)}</section>
     ${seats('ring', 'Kandidaten', v.candidates.map((c) => candidate(v, t, c)))}
     ${desk(v.directorId, t, v.directorId === t.you ? controls(v, t) : myCorner(v, t))}
     ${moment(v, t)}

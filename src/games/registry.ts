@@ -5,6 +5,9 @@ import { punktewandScreen, punktewandSound } from './punktewand/screen.ts'
 import { Wackelkandidat } from './wackelkandidat/rules.ts'
 import type { WackelkandidatView } from './wackelkandidat/rules.ts'
 import { wackelkandidatScreen, wackelkandidatSound } from './wackelkandidat/screen.ts'
+import { Werwoelfe, WOLVES_MIN } from './werwoelfe/rules.ts'
+import type { WerwoelfeView } from './werwoelfe/rules.ts'
+import { werwoelfeScreen } from './werwoelfe/screen.ts'
 
 export const games: Game[] = [
   {
@@ -25,5 +28,19 @@ export const games: Game[] = [
     start: (used, seats) => new Wackelkandidat(used, seats),
     screen: (view, table) => wackelkandidatScreen(view as WackelkandidatView, table),
     sound: (before, after) => wackelkandidatSound(before as WackelkandidatView, after as WackelkandidatView),
+  },
+  {
+    id: 'werwoelfe',
+    title: 'Werwölfe',
+    tagline: 'Geheime Rollen, lange Nächte. Eine Erzählstimme führt euch, alle spielen mit.',
+    cover: new URL('./werwoelfe/cover.webp', import.meta.url).href,
+    undirected: true,
+    min: WOLVES_MIN,
+    start: (_used, seats, _topicId, changed) => new Werwoelfe(seats, changed),
+    screen: (view, table) => werwoelfeScreen(view as WerwoelfeView, table),
+    line: (view) => {
+      const { line } = view as WerwoelfeView
+      return line && { ...line, url: new URL(`./werwoelfe/voice/${line.id}.mp3`, import.meta.url).href }
+    },
   },
 ]

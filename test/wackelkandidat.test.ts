@@ -108,7 +108,7 @@ test('joker: the result counts for the receiver, the passer gets a new question'
 for (const players of [2, 3, 9]) {
   test(`levels are mixed, but fair, with ${players} players`, () => {
     const ids = Array.from({ length: players }, (_, i) => `p${i}`)
-    const seats = { directorId: 'd', ids: ['d', ...ids], online: ['d', ...ids] }
+    const seats = { directorId: 'd', hostId: 'a', ids: ['d', ...ids], online: ['d', ...ids] }
     const cards = ['easy', 'medium', 'hard'].map((level) => ({ id: level, topic: '', level, question: level, answer: '', accepted: [] }))
     const orders = new Set<string>()
     for (let n = 0; n < 300; n++) {

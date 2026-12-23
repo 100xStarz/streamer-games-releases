@@ -3,6 +3,7 @@ import '@fontsource-variable/anybody/standard.css'
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import '../../src/style.css'
 import '../../src/ui/game.css'
+import '../../src/games/werwoelfe/screen.css'
 import { punktewandScreen } from '../../src/games/punktewand/screen.ts'
 import walls from '../../src/games/punktewand/topics.json' with { type: 'json' }
 import wackel from '../../src/games/wackelkandidat/questions.json' with { type: 'json' }
@@ -10,6 +11,8 @@ import { columns } from '../../src/games/punktewand/rules.ts'
 import type { PunktewandView } from '../../src/games/punktewand/rules.ts'
 import { wackelkandidatScreen } from '../../src/games/wackelkandidat/screen.ts'
 import type { Candidate, WackelkandidatView } from '../../src/games/wackelkandidat/rules.ts'
+import { werwoelfeScreen } from '../../src/games/werwoelfe/screen.ts'
+import type { Entry, Role, WerwoelfeView } from '../../src/games/werwoelfe/rules.ts'
 import { games } from '../../src/games/registry.ts'
 import { LOOK } from '../../src/net/protocol.ts'
 import type { PlayerView } from '../../src/net/protocol.ts'
@@ -32,6 +35,7 @@ const table = (you: string): Table => ({
   isHost: you === 'p1',
   adjusting: ['adjust', 'hearts-adjust', 'joker'].includes(scene),
   age: 0,
+  voice: scene !== 'w-day-host',
   live: (p) => p.cam && p.connected,
   tools: html`<div class="tools"><button class="quiet">${icons.cam}<span>Kamera an</span></button>${you === 'p1' && roster(players, you, 'p2')}<button class="quiet">${icons.leave}<span>${you === 'p1' ? 'Wirklich für alle?' : 'Verlassen'}</span></button></div>`,
 })
@@ -103,8 +107,56 @@ const page = (content: unknown) => html`<main class="library" data-key="library"
   ${content}</main>`
 const shelf = (n: number) => page(library(Array.from({ length: n }, (_, i) => ({ ...games[i % games.length]!, id: `g${i}` })), players))
 
+// Werwölfe: everyone plays. p3 has the longest name.
+const cast: Role[] = ['werwolf', 'seherin', 'hexe', 'flugzeug', 'werwolf', 'jaeger', 'goethe', 'amor', 'heiler', 'dorf']
+const others = players.slice(1).map((p) => p.id)
+const village: WerwoelfeView = {
+  phase: 'night', night: 2, deck: { wolves: 2, roles: ['seherin', 'hexe', 'heiler', 'amor', 'jaeger', 'goethe', 'flugzeug'] }, fits: true,
+  players: players.map((p, i) => ({ id: p.id, alive: i !== 2 && i !== 8, role: null, done: false, votes: null, voteless: false })),
+  called: 'seherin', line: { id: 'seherin-erste', n: 1, age: 0 }, timer: null, paused: false,
+  me: { role: 'seherin', alive: true, lover: null, rhyme: false, powerless: false, seen: [] },
+  turn: null, tied: null, dead: [], loser: null, shot: null, winner: null, log: null,
+}
+const round = (part: Partial<WerwoelfeView>, you = 'p1') => werwoelfeScreen({ ...village, ...part }, table(you))
+const clock = (total: number, left: number) => ({ total: total * 1000, left: left * 1000, running: true })
+const myTurn = (kind: NonNullable<WerwoelfeView['turn']>['kind'], part: Partial<NonNullable<WerwoelfeView['turn']>> = {}) =>
+  ({ timer: clock(25, 17), turn: { kind, picks: [], max: 1, targets: others.slice(1), done: false, pack: [], hexe: null, ...part } })
+const said = (id: string) => ({ line: { id, n: 1, age: 0 } })
+const day: Partial<WerwoelfeView> = { phase: 'day', called: null, timer: clock(240, 151), ...said('diskussion.1') }
+const known = village.players.map((p, i) => ({ ...p, role: cast[i]! }))
+const chronicle: Entry[] = [1, 2, 3, 4].flatMap((night) => [
+  ...(night === 1 ? [{ night, what: 'amor' as const, ids: ['p1', 'p4'] }] : []),
+  { night, what: 'heiler', ids: ['p3'] }, { night, what: 'werwolf', ids: ['p2'] }, { night, what: 'heilung', ids: ['p2'] }, { night, what: 'gift', ids: ['p3'] },
+  { night, what: 'seherin', ids: ['p4'] }, { night, what: 'goethe', ids: ['p3'] }, { night, what: 'tote', ids: ['p3', 'p1'] }, { night, what: 'jaeger', ids: ['p3'] }, { night, what: 'wahl', ids: ['p3'] },
+])
+
 const scenes: Record<string, () => ReturnType<typeof html>> = {
-  library: () => shelf(2),
+  'w-setup': () => round({ phase: 'setup', players: [], me: null, called: null, ...said('willkommen') }),
+  'w-setup-guest': () => round({ phase: 'setup', players: [], me: null, called: null, ...said('willkommen') }, 'p0'),
+  'w-deal': () => round({ phase: 'deal', ...said('rollen'), ...myTurn('deal'), players: village.players.map((p, i) => ({ ...p, alive: true, done: i % 2 === 0 })) }),
+  'w-asleep': () => round({}),
+  'w-amor': () => round({ ...myTurn('amor', { max: 2, picks: ['p3', 'p1'], targets: players.map((p) => p.id) }), ...said('amor-wach') }),
+  'w-paar': () => round({ ...myTurn('paar', { targets: [] }), me: { ...village.me!, lover: 'p3' }, ...said('paar-wach') }),
+  'w-wolf': () => round({ ...myTurn('werwolf'), ...said('werwolf-wach.1') }),
+  'w-pack': () => round({ ...myTurn('werwolf', { picks: ['p3'], targets: others.filter((id) => id !== 'p4'), pack: [{ id: 'p4', pick: 'p3' }, { id: 'p0', pick: 'p2' }] }), ...said('werwolf-erste') }),
+  'w-hexe': () => round({ ...myTurn('hexe', { picks: ['p2'], hexe: { victim: 'p3', canHeal: true, heal: true, canPoison: true } }), ...said('hexe-erste') }),
+  'w-hexe-empty': () => round({ ...myTurn('hexe', { targets: [], hexe: { victim: 'p1', canHeal: true, heal: false, canPoison: false } }), ...said('hexe-wach.2') }),
+  'w-seherin': () => round({ ...myTurn('seherin', { picks: ['p3'] }), ...said('seherin-erste') }),
+  'w-seherin-done': () => round({ ...myTurn('seherin', { picks: ['p3'], done: true }), me: { ...village.me!, seen: [{ id: 'p3', evil: true }] }, ...said('seherin-erste') }),
+  'w-morning': () => round({ phase: 'morning', dead: ['p2', 'p3'], ...said('tote-2') }),
+  'w-shot': () => round({ phase: 'shot', ...myTurn('shot', { max: 2, picks: ['p3'] }), shot: { id: 'p1', role: 'flugzeug', picks: [] }, ...said('flugzeug-start') }),
+  'w-day': () => round({ ...day, me: { ...village.me!, rhyme: true } }, 'p0'),
+  'w-day-host': () => round(day),
+  'w-vote': () => round({ phase: 'vote', ...myTurn('vote', { picks: ['p3'] }), ...said('abstimmung.1'), players: village.players.map((p, i) => ({ ...p, done: p.alive && i % 2 === 1, voteless: i === 6, role: i === 6 ? 'depp' : null })) }),
+  'w-result': () => round({ phase: 'result', loser: 'p3', ...said('ergebnis.1'), players: village.players.map((p, i) => ({ ...p, votes: p.alive ? (i * 3) % 5 : null })) }),
+  'w-tie': () => round({ phase: 'result', tied: ['p1', 'p3', 'p4'], ...said('gleichstand'), players: village.players.map((p, i) => ({ ...p, votes: p.alive ? +(i < 5) : null })) }),
+  'w-last': () => round({ phase: 'last', loser: 'p1', timer: clock(15, 4), ...said('letzte-worte') }),
+  'w-dead': () => round({ players: known, me: { ...village.me!, alive: false }, log: chronicle }),
+  'w-watch': () => round({ me: null }),
+  'w-paused': () => round({ ...day, paused: true }),
+  'w-over': () => round({ phase: 'over', players: known, winner: 'dorf', log: chronicle, ...said('sieg-dorf') }),
+  'w-over-wolf': () => round({ phase: 'over', players: known, winner: 'wolf', log: chronicle, ...said('sieg-wolf') }, 'p0'),
+  library: () => shelf(3),
   'library-12': () => shelf(12),
   topics: () => page(topicWall(topics, 't-minecraft', players)),
   setup: () => punktewandScreen(some, table('p0')),
@@ -127,7 +179,7 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   'ask-offline': () => punktewandScreen({ ...wall, question: { ...asked, buzzers: 'closed', buzzed: 'p7' }, secret: wallSecret }, table('p0')),
   roster: () => punktewandScreen(wall, table('p1')),
   'roster-turn': () => wackelkandidatScreen(wobble, table('p1')),
-  'roster-library': () => shelf(2),
+  'roster-library': () => shelf(3),
   buzz: () => punktewandScreen({ ...wall, question: asked }, table('p1')),
   'question-director': () => punktewandScreen({ ...wall, question: { ...asked, buzzed: 'p2', lockedOut: ['p1'] }, secret: wallSecret }, table('p0')),
   solved: () => punktewandScreen({ ...wall, question: { ...asked, answer: wallSecret.answer, lockedOut: ['p1'] } }, table('p1')),

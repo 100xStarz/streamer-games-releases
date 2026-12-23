@@ -70,6 +70,7 @@ export class Host {
   }
 
   end() {
+    this.game?.stop?.()
     for (const { conn } of this.seats) {
       conn?.send({ t: 'ended' })
       conn?.close()
@@ -143,6 +144,7 @@ export class Host {
         return isHost && this.start()
       case 'stop':
         if (!this.game || !(isHost || seat.id === this.directorId)) return false
+        this.game.stop?.()
         this.game = null
         return true
       case 'reset':
@@ -166,18 +168,19 @@ export class Host {
   }
 
   private start() {
-    const game = games.find((g) => g.id === this.gameId)
+    const game = this.chosen()
     if (this.game || !game || this.isPaused()) return false
-    if (this.seats.filter((s) => s.conn).length < MIN_PLAYERS) return false
+    if (this.seats.filter((s) => s.conn).length < (game.min ?? MIN_PLAYERS)) return false
     if (this.topics().find((t) => t.id === this.topicId)?.left === 0) return false
-    this.game = game.start(this.asked, { ...this.table(), ids: this.table().online }, this.topicId)
+    this.game = game.start(this.asked, { ...this.table(), ids: this.table().online }, this.topicId, () => this.broadcast())
     return true
   }
 
-  private topics = () => games.find((g) => g.id === this.gameId)?.topics?.(this.asked) ?? []
-  private isPaused = () => !this.seats.some((s) => s.id === this.directorId && s.conn)
+  private chosen = () => games.find((g) => g.id === this.gameId)
+  private topics = () => this.chosen()?.topics?.(this.asked) ?? []
+  private isPaused = () => !this.chosen()?.undirected && !this.seats.some((s) => s.id === this.directorId && s.conn)
   private table = (): Seats => ({
-    directorId: this.directorId, ids: this.seats.map((s) => s.id), online: this.seats.filter((s) => s.conn).map((s) => s.id),
+    directorId: this.directorId, hostId: this.hostId, ids: this.seats.map((s) => s.id), online: this.seats.filter((s) => s.conn).map((s) => s.id),
   })
 
   private release(seat: Seat) {

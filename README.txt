@@ -1,10 +1,10 @@
 ﻿STREAMER GAMES
-Zwei Quizspiele für 3 bis 10 Leute. Reden tut ihr nebenbei in eurem
+Zwei Quizspiele und Werwölfe für 3 bis 10 Leute. Reden tut ihr nebenbei in eurem
 eigenen Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-1.5.1.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-1.6.0.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
@@ -30,7 +30,7 @@ MITSPIELEN
 5. Der Host sucht ein Spiel aus, bei Punktewand auch ein Thema, gibt einer
    Person die Leitung und startet.
    Die Leitung sieht die Antworten, öffnet die Fragen und entscheidet,
-   was richtig ist. Sie spielt nicht mit.
+   was richtig ist. Sie spielt nicht mit. Werwölfe braucht keine Leitung.
 6. F11 schaltet das Vollbild ein und aus.
 7. Der Host kann oben über "Personen" jemanden rauswerfen. Punkte und Herzen
    sind dann weg, mit dem Code kann die Person aber neu beitreten.
@@ -56,6 +56,21 @@ stimmt ihr geheim ab, wer ein Herz verliert. Wer keins mehr hat, ist raus.
 Bei zwei Leuten zählen nur noch die richtigen Antworten.
 Tipp für große Runden: Volle Partien dauern viele Stunden. Die Leitung kann über
 "Anpassen" vor der ersten Frage allen ein oder zwei Herzen nehmen.
+
+
+WERWÖLFE
+Für 5 bis 10 Leute, alle spielen mit. Eine Erzählstimme leitet euch durch Nacht,
+Tag und Abstimmung, jeder Satz steht auch als Untertitel da. Der Host sucht vorher
+die Rollen aus, dann bekommt ihr geheime Karten. Eure Karte seht ihr nur, solange
+ihr sie gedrückt haltet. So verrät sie auch ein Stream nicht.
+Nachts suchen die Wölfe ein Opfer, und die anderen Rollen sind reihum dran.
+Am Tag redet ihr und stimmt geheim ab, wen das Dorf verbrennt. Das Dorf gewinnt,
+wenn alle Wölfe tot sind, die Wölfe, wenn fast niemand mehr übrig ist.
+- Setzt Kopfhörer auf. Sonst hören alle die Stimme mehrfach.
+- Nachts redet niemand, auch die Wölfe nicht. Sie sehen sich und machen Zeichen.
+- Wer tot ist, sieht alle Rollen und schweigt bis zum Ende.
+- "Stimme an" schaltet die Erzählstimme nur auf eurem PC aus.
+- Der Host kann das Spiel anhalten, die Diskussion verlängern oder abkürzen.
 
 
 WENN ETWAS HAKT

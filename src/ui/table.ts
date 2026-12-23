@@ -16,6 +16,8 @@ export interface Table {
   isHost: boolean
   /** The correction buttons are open, or a player is choosing whom to hand the question to. */
   adjusting: boolean
+  /** The narrator's voice is on, on this PC. */
+  voice: boolean
   /** Milliseconds since this view arrived, for running clocks. */
   age: number
 }
@@ -51,6 +53,23 @@ export const roster = (players: PlayerView[], you: string, asked: string | null)
 }
 
 export const nameOf = (t: Table, id: string | null) => t.players.find((p) => p.id === id)?.name ?? ''
+
+export const names = (t: Table, ids: string[], word: string) => {
+  const list = ids.map((id) => nameOf(t, id))
+  return list.length > 1 ? `${list.slice(0, -1).join(', ')} ${word} ${list.at(-1)}` : list.join()
+}
+
+export function timerRing(timer: Timer, t: Table) {
+  const left = secondsLeft(timer, t.age)
+  return html`<div class="timer ${left <= 5 && 'is-low'} ${left > 99 && 'is-long'}" role="timer" aria-label="Noch ${left} Sekunden">
+    <svg viewBox="0 0 80 80" aria-hidden="true">
+      <circle cx="40" cy="40" r="34"/>
+      <circle cx="40" cy="40" r="34" pathLength="100" stroke-dasharray="${Math.round((left * 100_000) / timer.total)} 100"/>
+    </svg>
+    <strong>${left > 99 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left}</strong>
+    ${!timer.running && html`<small>Pause</small>`}
+  </div>`
+}
 
 export const gameHeader = (title: string, info: string, t: Table) => html`<header>
   <div class="wordmark">${logo}<span>${title}</span></div>

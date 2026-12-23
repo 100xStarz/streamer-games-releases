@@ -11,10 +11,11 @@ app.commandLine.appendSwitch('disable-gpu')
 app.on('window-all-closed', () => {})
 
 const scenes = ['library', 'library-12', 'topics', 'setup', 'setup-empty', 'setup-full-end', 'setup-player', 'setup-player-some-end', 'setup-player-full', 'board-mixed', 'ask-mixed', 'ask-mixed-director', 'adjust', 'ranking', 'board', 'board-director', 'board-mine', 'ask-mine', 'ask-other', 'ask-director', 'ask-offline', 'roster', 'roster-turn', 'roster-library', 'buzz', 'question-director', 'solved', 'turn', 'turn-mine', 'turn-director', 'joker', 'answered', 'hearts-adjust', 'vote', 'vote-director', 'vote-runoff', 'loss', 'reveal', 'reveal-decide', 'sudden', 'winner']
+const wolves = ['w-setup', 'w-setup-guest', 'w-deal', 'w-asleep', 'w-amor', 'w-paar', 'w-wolf', 'w-pack', 'w-hexe', 'w-hexe-empty', 'w-seherin', 'w-seherin-done', 'w-morning', 'w-shot', 'w-day', 'w-day-host', 'w-vote', 'w-result', 'w-tie', 'w-last', 'w-dead', 'w-watch', 'w-paused', 'w-over', 'w-over-wolf']
 // The panel with wrong answers, open for every seat.
 const panels = [...Array.from({ length: 9 }, (_, i) => `wrong-${i + 1},10`), 'wrong-all-1,10', 'wrong-all-5,10', 'wrong-all-9,10', 'wrong-1,3', 'wrong-2,3', 'wrong-all-2,3']
 const wanted = process.argv.slice(2).filter((a) => a.includes(','))
-const jobs = wanted.length ? wanted : scenes.flatMap((s) => [`${s},10`, `${s},3`]).filter((j) => !/^(vote|reveal).*,3$/.test(j)).concat(panels) // two candidates never vote
+const jobs = wanted.length ? wanted : scenes.flatMap((s) => [`${s},10`, `${s},3`]).filter((j) => !/^(vote|reveal).*,3$/.test(j)).concat(wolves.flatMap((s) => [`${s},10`, `${s},5`]), panels) // two candidates never vote
 const problems = []
 
 // Content outside the window, clipped text, and buttons or labels that overlap each other.
@@ -23,18 +24,18 @@ const CHECK = `(() => {
   if (location.hash.includes('wrong') && !document.querySelector('.wrongs:popover-open li')) bad.push('no open panel')
   if (location.hash.includes('roster') && !document.querySelector('.roster:popover-open li')) bad.push('no open list')
   const name = (e) => (e.getAttribute('class') || e.tagName) + ':' + e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 24)
-  for (const e of document.querySelectorAll('#app *:not(.avatar *)')) {
+  for (const e of document.querySelectorAll('#app *:not(.avatar *, .sky *)')) {
     const r = e.getBoundingClientRect()
     if (!r.width) continue
     // Inside the list of columns only the way it scrolls is free. Sideways and the list itself count like everything else.
-    const scrolled = e.parentElement.closest('.columns')
+    const scrolled = e.parentElement.closest('.columns, .chronicle')
     if (r.right > innerWidth + 1 || r.left < -1 || (!scrolled && (r.bottom > innerHeight + 1 || r.top < -1))) bad.push('outside ' + name(e))
     const box = e.parentElement.closest('button:not(.cover)')?.getBoundingClientRect()
     if (box && (r.left < box.left + 3 || r.right > box.right - 3)) bad.push('touches the button edge ' + name(e))
     if (e.matches('.markers i') && r.width < r.height - 1) bad.push('squashed marker ' + e.parentElement.children.length)
     const next = e.matches('.stepper button') && e.nextElementSibling?.getBoundingClientRect()
     if (next && next.left - r.right < 3) bad.push('no gap ' + name(e))
-    if (e.matches('.desk, .question, .board h2, .nameplate, .ranking li, .place > *, button:not(.cover), .answer, .wrongs, .roster') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
+    if (e.matches('.desk, .question, .board h2, .nameplate, .ranking li, .place > *, button:not(.cover), .answer, .wrongs, .roster, .rolecard, .mycard, .tale, .ending ul li') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
   }
   const list = document.querySelector('.columns')
   if (list) {

@@ -2,6 +2,7 @@ import '@fontsource-variable/anybody/standard.css'
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import './style.css'
 import './ui/game.css'
+import './games/werwoelfe/screen.css'
 import type { PunktewandView } from './games/punktewand/rules.ts'
 import { canBuzz } from './games/punktewand/screen.ts'
 import type { Timer } from './games/game.ts'
@@ -16,7 +17,7 @@ import { avatar, EXTRA_NAMES, FIGURE_NAMES, MOOD_NAMES } from './ui/avatar.ts'
 import { html, render } from './ui/dom.ts'
 import { icons, logo } from './ui/icons.ts'
 import { library, topicWall } from './ui/library.ts'
-import { play } from './ui/sounds.ts'
+import { hush, play, speak } from './ui/sounds.ts'
 import { face, nameTag, roster, seats, secondsLeft } from './ui/table.ts'
 import type { Table } from './ui/table.ts'
 import type { Update } from './update.ts'
@@ -51,6 +52,8 @@ let camBusy = false
 let copied: 'code' | 'report' | null = null
 let copiedTimer = 0
 let adjusting = false
+/** The narrator's last line, so none is played twice. */
+let heard = 0
 /** What the host is looking through. Everyone else is always in the lobby room. */
 let browsing: 'games' | 'topics' | null = null
 let leaveAsked = 0
@@ -135,7 +138,7 @@ function homeScreen() {
   </main>`
 }
 
-const table = (v: LobbyView): Table => ({ you, players: v.players, live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, age: performance.now() - arrived })
+const table = (v: LobbyView): Table => ({ you, players: v.players, live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, voice: store.voice !== 'off', age: performance.now() - arrived })
 
 const tools = (v: LobbyView) => html`<div class="tools">
   <button class="quiet" data-do="cam" aria-pressed="${!!cams.own}" ${camBusy && html`disabled`}>${cams.own ? icons.cam : icons.camOff}<span>${cams.own ? 'Kamera an' : 'Kamera aus'}</span></button>
@@ -144,7 +147,8 @@ const tools = (v: LobbyView) => html`<div class="tools">
 </div>`
 
 function tile(p: PlayerView, v: LobbyView) {
-  const isDirector = p.id === v.directorId
+  const undirected = gameOf(v)?.undirected
+  const isDirector = p.id === v.directorId && !undirected
   const role = [p.id === you && 'Du', p.id === v.hostId && 'Host'].filter(Boolean).join(', ')
   return html`<li class="tile c${p.color} ${isDirector && 'is-director'} ${!p.connected && 'is-away'}" data-key="${p.id}">
     ${face(p, table(v))}
@@ -154,20 +158,20 @@ function tile(p: PlayerView, v: LobbyView) {
     </div>
     ${isDirector
       ? html`<span class="badge">${icons.director}Spielleitung</span>`
-      : v.hostId === you && p.connected && html`<button class="pick" data-do="director" data-id="${p.id}" aria-label="${p.name} zur Spielleitung machen">${icons.director}<span>Leitung geben</span></button>`}
+      : v.hostId === you && p.connected && !undirected && html`<button class="pick" data-do="director" data-id="${p.id}" aria-label="${p.name} zur Spielleitung machen">${icons.director}<span>Leitung geben</span></button>`}
   </li>`
 }
 
 function startPanel(v: LobbyView) {
   const game = gameOf(v)
   const topic = v.topics.find((t) => t.id === v.topicId)
-  const missing = MIN_PLAYERS - v.players.filter((p) => p.connected).length
+  const missing = (game?.min ?? MIN_PLAYERS) - v.players.filter((p) => p.connected).length
   const hint =
     missing > 0
       ? `Es ${missing === 1 ? 'fehlt noch 1 Person' : `fehlen noch ${missing} Personen`}.`
       : !game
         ? null
-        : !v.players.some((p) => p.id === v.directorId && p.connected)
+        : !game.undirected && !v.players.some((p) => p.id === v.directorId && p.connected)
           ? v.hostId === you ? 'Wähle über die Lampe, wer das Spiel leitet.' : 'Der Host vergibt die Spielleitung.'
           : v.hostId !== you ? 'Der Host startet gleich.' : topic?.left === 0 ? 'Alle Fragen sind gespielt. Wähle ein anderes Thema.' : null
   return html`<div class="start">
@@ -228,7 +232,7 @@ function gameScreen(v: LobbyView) {
   const others = v.players.filter((p) => p.connected)
   return html`${gameOf(v)?.screen(v.game, table(v))}
     ${reconnecting
-      ? html`<div class="moment" role="alert" data-key="notice"><div class="card notice"><h2>Verbindung zum Host verloren</h2><p>Neuer Versuch läuft. Deine Punkte bleiben erhalten.</p></div></div>`
+      ? html`<div class="moment" role="alert" data-key="notice"><div class="card notice"><h2>Verbindung zum Host verloren</h2><p>Neuer Versuch läuft. Dein Platz bleibt frei.</p></div></div>`
       : v.paused && html`<div class="moment" role="alert" data-key="notice"><div class="card notice">
           <h2>Pause: Die Spielleitung ist weg</h2>
           ${v.hostId === you
@@ -250,7 +254,8 @@ let lastSeconds: number | null = null
 setInterval(() => {
   const seconds = clock()
   if (seconds !== null && seconds !== lastSeconds) draw()
-  if (seconds === 0 && lastSeconds) play('time')
+  // Without a director the narrator goes on at zero, and a beep at night would give away who is awake.
+  if (seconds === 0 && lastSeconds && !gameOf(view)?.undirected) play('time')
   lastSeconds = seconds
 }, 200)
 
@@ -273,6 +278,13 @@ const events: Events = {
     reconnecting = false
     const sound = view?.game && next.game ? gameOf(next)?.sound?.(view.game, next.game) : null
     if (sound) play(sound)
+    const line = next.game ? gameOf(next)?.line?.(next.game) : null
+    if (!line) hush()
+    else if (line.n !== heard) {
+      heard = line.n
+      // After a rejoin the line is old, or half over.
+      if (line.age < 1_500 && store.voice !== 'off') void speak(line.url)
+    }
     // The director keeps the correction buttons open, a player's choice ends with the question.
     const asked = (v: LobbyView | null) => (v?.game as { question?: { text: string } | null } | null)?.question?.text
     if (!next.game || next.directorId !== view?.directorId || (next.directorId !== id && asked(next) !== asked(view))) adjusting = false
@@ -292,6 +304,8 @@ const events: Events = {
   onEnd(message) {
     const wasIn = screen === 'lobby'
     cams.reset()
+    hush()
+    heard = 0
     session = null
     view = null
     reconnecting = false
@@ -416,6 +430,10 @@ root.addEventListener('click', (event) => {
     case 'reset': return session?.send({ t: 'reset' })
     case 'adjust':
       adjusting = !adjusting
+      return draw()
+    case 'voice':
+      store.voice = store.voice === 'off' ? 'on' : 'off'
+      if (store.voice === 'off') hush()
       return draw()
     case 'cancel': return session?.leave()
     case 'leave':

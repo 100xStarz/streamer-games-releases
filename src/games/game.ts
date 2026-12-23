@@ -5,6 +5,7 @@ import type { Table } from '../ui/table.ts'
 export interface Seats {
   /** Null after the host removed the director, until someone else is appointed. */
   directorId: string | null
+  hostId: string
   /** Everyone at the table in seat order, the director included. */
   ids: string[]
   /** Those of them who are connected. */
@@ -43,6 +44,8 @@ export interface Running {
   act(id: string, action: unknown, seats: Seats): boolean
   /** The director is gone, so clocks have to stop. */
   pause?(): void
+  /** The game was closed, so nothing may go on by itself. */
+  stop?(): void
 }
 
 export interface Game {
@@ -51,11 +54,18 @@ export interface Game {
   tagline: string
   /** Address of the 2:3 cover picture. */
   cover: string
+  /** Runs itself: nobody is the director, everyone plays. */
+  undirected?: true
+  /** If it needs more people than the lobby does. */
+  min?: number
   /** The first one is preselected. */
   topics?(used: UsedQuestions): Topic[]
-  start(used: UsedQuestions, seats: Seats, topicId: string | null): Running
+  /** `changed` sends the new state to everyone, for games that go on when a clock runs out. */
+  start(used: UsedQuestions, seats: Seats, topicId: string | null, changed: () => void): Running
   screen(view: unknown, table: Table): Html
   /** Sounds follow the state, so everyone hears them, whoever pressed the button. */
+  /** The line the narrator is saying. A new `n` is a new line, `age` is how long ago it began. */
+  line?(view: unknown): { n: number; url: string; age: number } | null
   sound?(before: unknown, after: unknown): SoundName | null
 }
 
