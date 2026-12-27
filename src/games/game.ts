@@ -27,21 +27,12 @@ export interface UsedQuestions {
   order(): string[]
 }
 
-/** Something the host can choose before the start. */
-export interface Topic {
-  id: string
-  name: string
-  /** Heading it stands under. Empty for the preselected one, which stands alone. */
-  group: string
-  /** Questions not asked yet, and how many there are. */
-  left: number
-  total: number
-}
-
 /** A running game. Exists only in the host's app. */
 export interface Running {
   /** What this one player may see. Must never contain an unrevealed answer unless `id` is the director. */
   view(id: string, seats: Seats): unknown
+  /** The picture on the table when it is from the host's private folder. Everyone gets it before the next view. */
+  picture?(): { name: string; data: string } | null
   /** Applies an action if this player may do it now. Returns whether anything changed. */
   act(id: string, action: unknown, seats: Seats): boolean
   /** The director is gone, so clocks have to stop. */
@@ -60,10 +51,8 @@ export interface Game {
   undirected?: true
   /** If it needs more people than the lobby does. */
   min?: number
-  /** The first one is preselected. */
-  topics?(used: UsedQuestions): Topic[]
   /** `changed` sends the new state to everyone, for games that go on when a clock runs out. */
-  start(used: UsedQuestions, seats: Seats, topicId: string | null, changed: () => void): Running
+  start(used: UsedQuestions, seats: Seats, changed: () => void): Running
   screen(view: unknown, table: Table): Html
   /** Sounds follow the state, so everyone hears them, whoever pressed the button. */
   /** The line the narrator is saying. A new `n` is a new line, `age` is how long ago it began. */

@@ -10,6 +10,13 @@ const scenario = process.argv.find((a) => ['ten', 'game', 'hearts', 'wolves', 'h
 const OUT = path.join(import.meta.dirname, '../test-output')
 mkdirSync(OUT, { recursive: true })
 app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
+// The host's private pictures: one that takes the place of the bundled 100, one that is broken.
+const documents = mkdtempSync(path.join(tmpdir(), 'couchrunde-docs-'))
+app.setPath('documents', documents)
+const own = path.join(documents, 'Streamer Games Bilder/Wohnzimmer')
+mkdirSync(own, { recursive: true })
+writeFileSync(path.join(own, '100 Testserie.webp'), readFileSync(path.join(import.meta.dirname, '../src/games/punktewand/images/bild-003.webp')))
+writeFileSync(path.join(own, '400 Kaputt.jpg'), 'kein Bild')
 app.commandLine.appendSwitch('use-fake-device-for-media-stream')
 // Chromium's fake camera crashes the capture service when the GPU is on.
 if (scenario !== 'frames') app.commandLine.appendSwitch('disable-gpu')
@@ -150,13 +157,8 @@ async function open(count, game = 'punktewand') {
   return { host, wins, room, add }
 }
 
-async function choose(host, wins, game, topic = 'mix') {
+async function choose(host, wins, game) {
   await click(host, `button.cover[data-id=${game}]`)
-  if (game === 'punktewand') {
-    await until('topics are offered', () => js(host, `!!document.querySelector('.topicpick[data-id=t-minecraft]')`))
-    await shots(host, `topics-${wins.length}`)
-    await click(host, `[data-do=topic][data-id=${topic}]`)
-  }
   const chosen = (w) => js(w, `(() => { const i = document.querySelector('.chosen img'); return i?.complete && i.naturalWidth && i.dataset.key })()`)
   await until(`everyone sees the cover of ${game}`, async () => (await Promise.all(wins.map(chosen))).every((id) => id === game))
 }
@@ -199,14 +201,14 @@ async function lobby() {
 
   await click(host, '[data-do=browse]')
   await until('back in the library', () => has(host, '.library .cover'))
-  // Back through everything the host came through. The game and its topic stay chosen.
+  // Back through everything the host came through. The game stays chosen.
   const chosen = await inner(wins[1], '.chosen')
-  for (const [what, sel] of [['the lobby room after "Spiel wechseln"', '.lobby .chosen'], ['the topic wall', '.topicpick'], ['the library', '.library .cover']]) {
+  for (const [what, sel] of [['the lobby room after "Spiel wechseln"', '.lobby .chosen'], ['the library', '.library .cover']]) {
     assert.equal(await backText(host), 'Zurück')
     await goBack(host)
     await until(`Back leads to ${what}`, () => has(host, sel))
   }
-  assert.equal(await inner(wins[1], '.chosen'), chosen, 'guests still see the same game and topic')
+  assert.equal(await inner(wins[1], '.chosen'), chosen, 'guests still see the same game')
   await goBack(host)
   await goBack(wins[1])
   await until('leaving asks first', async () => (await backText(host)) === 'Lobby beenden?' && (await backText(wins[1])) === 'Verlassen?')
@@ -288,7 +290,7 @@ async function game() {
   await click(host, '[data-do=start]')
 
   // What everyone must agree on: board or question, names, scores and locks.
-  const shared = (w) => js(w, `JSON.stringify([document.querySelector('.stage')?.innerText, document.querySelectorAll('.stage .field').length, [...document.querySelectorAll('.strip .tile')].map((t) => [t.dataset.key, t.querySelector('.score').textContent, /is-locked/.test(t.className), /is-active/.test(t.className), /is-away/.test(t.className)])])`)
+  const shared = (w) => js(w, `JSON.stringify([document.querySelector('.stage')?.innerText, document.querySelectorAll('.board:not([inert]) .field').length, [...document.querySelectorAll('.strip .tile')].map((t) => [t.dataset.key, t.querySelector('.score').textContent, /is-locked/.test(t.className), /is-active/.test(t.className), /is-away/.test(t.className)])])`)
   const leaks = (w) => js(w, `!!document.querySelector('.answer')`)
   const step = async (what, check = async () => true) => {
     const start = Date.now()
@@ -310,12 +312,15 @@ async function game() {
     await shots(director, `${name}-director`)
   }
 
-  await step('setup', (v) => v[0]?.includes('Minecraft'))
-  // A guest scrolls down with the wheel and picks a topic column with the mouse. Everyone sees whose it is.
+  await step('setup', (v) => v[0]?.includes('Wohnzimmer'))
+  assert.equal(await js(host, `document.querySelectorAll('.group').length`), 7)
+  // A guest opens a group, scrolls down with the wheel and picks a column with the mouse. Everyone sees whose it is.
   const guest = wins[5]
+  await click(guest, `.group[data-id='Film & Serien']`)
+  await until('the group is open for the guest alone', async () => (await has(guest, `[data-key='columns-Film & Serien']`)) && (await has(host, '[data-key=columns-Bilderrätsel]')))
   const at = () => js(guest, `document.querySelector('.columns').scrollTop`)
-  const [figuren, mobs] = ['t-harrypotter-figuren', 't-minecraft-mobs'].map((id) => `.topicpick[data-id=${id}]`)
-  const chosen = (w) => js(w, `[...document.querySelectorAll('.place')].map((p) => p.innerText.replace(/\\s+/g, ' ').trim()).join('|')`)
+  const [figuren, mobs] = ['t-breakingbad-figuren', 't-minecraft-mobs'].map((id) => `.topicpick[data-id=${id}]`)
+  const chosen = (w) => js(w, `[...document.querySelectorAll('.place:not(.is-color)')].map((p) => p.innerText.replace(/\\s+/g, ' ').trim()).join('|')`)
   const everywhere = async (check) => (await Promise.all(wins.map(chosen))).every(check)
   const [x, y] = await js(guest, `(() => { const r = document.querySelector('.columns').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map(Math.round) })()`)
   // A hidden window can lose the first turn of the wheel right after the screen changed.
@@ -328,17 +333,26 @@ async function game() {
   await js(guest, `document.querySelector('${figuren}').scrollIntoView({ block: 'center' })`)
   await sleep(500)
   const before = await at()
-  assert.ok(before > 400)
+  assert.ok(before > 0)
   await mouse(guest, figuren, 'mouseDown', 'mouseUp')
-  await until("the guest's column with their name in all windows", () => everywhere((c) => c === `Harry Potter Figuren ${names[5]}`))
+  await until("the guest's column with their name in all windows", () => everywhere((c) => c === `Breaking Bad Figuren ${names[5]}`))
+  // The director finds theirs by typing, the host picks a picture category with a single click.
+  await js(director, `document.querySelector('[name=search]').focus()`)
+  await director.webContents.insertText('MINECRAFT mob')
+  await until('the search finds the one column', async () => (await js(director, `document.querySelectorAll('.topicpick').length`)) === 1)
+  await click(host, '.topicpick[data-id=requisite]')
+  await until('the search survives the pick of someone else', async () => (await everywhere((c) => c.includes('Requisite'))) && (await js(director, `document.activeElement.name + document.activeElement.value`)) === 'searchMINECRAFT mob')
+  await goBack(host)
+  await until('Back removes it', () => everywhere((c) => !c.includes('Requisite')))
+  await shots(director, 'game-setup-search')
   await click(director, mobs)
-  await until('and the one of the director', () => everywhere((c) => c === `Harry Potter Figuren ${names[5]}|Minecraft Mobs ${names[2]}`))
+  await until('and the one of the director', () => everywhere((c) => c === `Breaking Bad Figuren ${names[5]}|Minecraft Mobs ${names[2]}`))
   assert.equal(await at(), before, 'the list stays where the guest scrolled to')
   await goBack(guest)
   await until('Back takes only the own pick away', () => everywhere((c) => c === `Minecraft Mobs ${names[2]}`))
   assert.equal(await backText(guest), 'off', 'nothing of their own is left')
   await click(guest, figuren)
-  await until('and it can be picked again', () => everywhere((c) => c === `Harry Potter Figuren ${names[5]}|Minecraft Mobs ${names[2]}`))
+  await until('and it can be picked again', () => everywhere((c) => c === `Breaking Bad Figuren ${names[5]}|Minecraft Mobs ${names[2]}`))
   assert.equal(await js(guest, `document.querySelector('.place[data-id=t-minecraft-mobs]').disabled`), true, 'a guest cannot remove the pick of the director')
   await js(guest, `document.querySelector('.columns').focus()`)
   await until('the keyboard scrolls the list', async () => {
@@ -346,25 +360,74 @@ async function game() {
     return (await at()) > before
   })
   await shots(guest, 'game-setup-guest')
+  await click(host, '.topicpick[data-id=wohnzimmer]')
+  await until('the picture category', () => everywhere((c) => c.endsWith(`|Wohnzimmer ${names[0]}`)))
   await press('shuffle')
-  await until('6 categories picked', () => js(host, `document.querySelectorAll('.topicpick[aria-pressed=true]').length === 6`))
-  assert.ok(await everywhere((c) => c.startsWith(`Harry Potter Figuren ${names[5]}|Minecraft Mobs ${names[2]}|`) && c.split('|').length === 6), 'shuffling keeps what people picked')
+  await until('all 5 places are full', () => everywhere((c) => c.split('|').length === 5))
+  assert.ok(await everywhere((c) => c.startsWith(`Breaking Bad Figuren ${names[5]}|Minecraft Mobs ${names[2]}|Wohnzimmer ${names[0]}|`)), 'shuffling keeps what people picked')
   await shotAll('game-setup')
   await press('begin')
-  await step('board', (v) => v[1] === 30)
-  console.log('ok   board with 30 tiles in all 10 windows')
+  const total = 30
+  await step('board', (v) => v[1] === total && v[0].includes('Farbtreffer'))
+  console.log(`ok   board with ${total} tiles in all 10 windows`)
+
+  let rounds = 0
+  /** Everyone mixes a colour, by mouse and by keyboard. The five rounds end in five different ways. */
+  async function mixColors(value) {
+    const how = ['all lock', 'reveal', 'skip', 'undo', 'time up'][rounds++]
+    const players = wins.filter((w) => !w.isDestroyed() && w !== director)
+    await until('the picker in every other window', async () => (await Promise.all(players.map((w) => has(w, '.panel .shade')))).every(Boolean) && (await has(director, '.answer.is-swatch')) && !(await has(director, '.shade')))
+    assert.ok((await Promise.all(players.map((w) => js(w, `document.querySelector('[data-act=lock]').disabled`)))).every(Boolean), 'nothing to lock before the first touch')
+    const started = Date.now()
+    await Promise.all(players.map(async (w, i) => {
+      // The panel grows out of its tile. A click in the middle of that lands beside the middle.
+      await js(w, `Promise.all(document.querySelector('.panel').getAnimations().map((a) => a.finished)).then(() => 0)`)
+      await mouse(w, '.shade', 'mouseDown', 'mouseUp')
+      await until('the click is there', () => js(w, `document.querySelector('.shade').getAttribute('aria-valuenow') === '50' && !document.querySelector('[data-act=lock]').disabled`))
+      await js(w, `document.querySelector('.hue').focus()`)
+      for (let k = 0; k <= i; k++) for (const type of ['keyDown', 'keyUp']) w.webContents.sendInputEvent({ type, keyCode: 'Right' })
+      await until('the keys too', () => js(w, `Number(document.querySelector('.hue').getAttribute('aria-valuenow')) > ${i}`))
+    }))
+    if (rounds === 1) await shots(players[1], 'game-color-player')
+    const lockers = how === 'all lock' ? players : players.slice(0, 3)
+    for (const w of lockers.slice(0, 3)) await click(w, '[data-act=lock]')
+    await until('everyone sees who has locked', async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.strip .is-set').length`)))).every((n) => n === 3))
+    for (const w of players) {
+      const page = await js(w, `document.querySelector('#app').innerHTML`)
+      assert.equal(/class="[^"]*(target|picks|answer)/.test(page) || /#[0-9A-F]{6}/i.test(await text(w)), false, 'no colour code and no result before the reveal')
+    }
+    if (rounds === 1) await shotAll('game-color')
+    for (const w of lockers.slice(3)) await click(w, '[data-act=lock]')
+    if (how === 'skip') return press('skip')
+    if (how === 'reveal' || how === 'undo') await press('reveal')
+    await until(`the result in every window: ${how}`, async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.picks li').length`)))).every((n) => n === players.length), 30_000)
+    if (how === 'time up') assert.ok(Date.now() - started > 20_000)
+    const won = await js(host, `[...document.querySelectorAll('.picks .is-won')].map((l) => l.dataset.key)`)
+    assert.ok(won.length)
+    const before = { ...expected }
+    for (const id of won) expected[id] = (expected[id] ?? 0) + value
+    const right = (v) => v[2].every((t) => Number(t[1].replace('−', '-')) === (expected[t[0]] ?? 0))
+    await step('points for the closest', right)
+    if (rounds === 1) await shotAll('game-color-result')
+    if (how === 'undo') {
+      await press('undo')
+      for (const id of won) expected[id] = before[id] ?? 0
+      await step('points taken back', right)
+    }
+    await press('close')
+  }
 
   const expected = {}
   const firsts = new Set()
   const turns = []
-  for (let n = 0; n < 30; n++) {
+  for (let n = 0; n < total; n++) {
     if (n === 6) {
       const seat = (await js(host, `[...document.querySelectorAll('.strip .tile')].find((t) => t.innerText.includes('Emil')).dataset.key`))
       const before = (await scores())[seat]
       wins[4].destroy()
       await until('lost player is marked in the game', async () => (await js(host, `document.querySelector('.strip [data-key="${seat}"]').className`)).includes('is-away'))
       await add(4)
-      await step('player is back', (v) => v[2].every((t) => !t[4]) && v[1] === 30 - n)
+      await step('player is back', (v) => v[2].every((t) => !t[4]) && v[1] === total - n)
       assert.equal((await scores())[seat], before)
       console.log(`ok   lost player is back with ${before} points`)
     }
@@ -386,7 +449,7 @@ async function game() {
       await kick(host, seat, 'game-kick')
       await until('the kicked player is told why', async () => (await text(wins[8])).includes('Der Host hat dich aus der Lobby entfernt.'))
       wins[8].destroy()
-      await step('one player less, everywhere the same', (v) => v[2].length === 8 && v[2].every((t) => t[0] !== seat) && v[1] === 10)
+      await step('one player less, everywhere the same', (v) => v[2].length === 8 && v[2].every((t) => t[0] !== seat) && v[1] === total - n)
       delete expected[seat]
       await add(8)
       await step('back as a new seat with 0 points', (v) => v[2].length === 9 && v[2].at(-1)[0] !== seat && v[2].at(-1)[1] === '0')
@@ -396,8 +459,24 @@ async function game() {
     const turn = active(await step('someone is up', active))
     if (turns.length) assert.notEqual(turn, turns.at(-1))
     turns.push(turn)
-    const value = await js(director, `(() => { const f = document.querySelector('.field'); f.click(); return Number(f.dataset.value) })()`)
-    await step('question', (v) => v[1] === 0 && v[0]?.includes(`für ${value}`))
+    const [value, category] = await js(director, `(() => { const f = document.querySelector('.field'); f.click(); return [Number(f.dataset.value), Number(f.dataset.category)] })()`)
+    if (category === 5) {
+      await mixColors(value)
+      if (n < total - 1) await step('board again after the colour', (v) => v[1] === total - 1 - n)
+      continue
+    }
+    await step('question', (v) => v[1] === 0)
+    assert.equal(await inner(host, '.panel .worth'), String(value))
+    if (category === 2) {
+      const picture = (w) => js(w, `(() => { const i = document.querySelector('.panel img'); return !!i?.complete && i.naturalWidth > 300 && i.alt })()`)
+      await until('the picture in every window, and its text gives nothing away', async () => (await Promise.all(wins.map(picture))).every((alt) => alt === 'Bild zur Frage'))
+      if (value === 100) {
+        const sent = await Promise.all(wins.map((w) => js(w, `document.querySelector('.panel img').src`)))
+        assert.ok(sent[0].startsWith('data:image/webp;base64,') && new Set(sent).size === 1, 'the own picture reached every window')
+        console.log(`ok   own picture in all 10 windows, ${Math.round(sent[0].length / 1024)} KB`)
+        await shotAll('game-picture')
+      }
+    }
     if (n === 0) await shotAll('game-question')
     assert.equal(active(await step('the turn player answers', active)), turn)
     const players = wins.filter((w) => !w.isDestroyed() && w !== director)
@@ -409,7 +488,7 @@ async function game() {
       expected[turn] = (expected[turn] ?? 0) + value
       await step('points at once', (v) => Number(v[2].find((t) => t[0] === turn)[1].replace('−', '-')) === expected[turn])
       await press('close')
-      await step('board again', (v) => v[1] === 29 - n)
+      await step('board again', (v) => v[1] === total - 1 - n)
       continue
     }
     await press('wrong')
@@ -428,7 +507,7 @@ async function game() {
       await until('the answer in every window, without a ring', async () => (await ring()).every((r) => r === 'false,true'), 7_000)
       const shown = Date.now()
       if (n === 9) await shot(host, 'game-time-up', 1280, 720)
-      await step('it goes on alone', (v) => (n < 29 ? v[1] === 29 - n : /gewinnt|Gleichstand/.test(v[0])))
+      await step('it goes on alone', (v) => v[1] === total - 1 - n)
       const waits = [shown - opened, Date.now() - shown]
       console.log(`ok   nobody buzzed: answer after ${waits[0]} ms, on after ${waits[1]} ms`)
       assert.ok(waits[0] > 3_500 && waits[0] < 6_500 && waits[1] > 2_800 && waits[1] < 5_500)
@@ -470,30 +549,22 @@ async function game() {
     }
     await until('close button', () => js(director, `!!document.querySelector('[data-act=close]:not(:disabled)')`))
     await press('close')
-    if (n < 29) await step('board again', (v) => v[1] === 29 - n)
-    if (n === 16) await shotAll('game-board')
+    await step('board again', (v) => v[1] === total - 1 - n)
+    if (n === 15) await shotAll('game-board')
   }
   await step('ranking', (v) => /gewinnt|Gleichstand/.test(v[0]))
   const final = await scores()
   for (const [id, points] of Object.entries(final)) assert.equal(points, expected[id] ?? 0)
   assert.ok(new Set(turns).size >= 8)
-  console.log(`ok   30 tiles, same state after every step, ${firsts.size} different people buzzed first, final scores add up:`, Object.values(final).join(' '))
+  console.log(`ok   ${total} tiles with 5 colour rounds and 5 pictures, same state after every step, ${firsts.size} different people buzzed first, final scores add up:`, Object.values(final).join(' '))
   await shotAll('game-ranking')
   await click(host, '[data-do=stop]')
   await until('back in the lobby everywhere', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('In der Lobby')) && (await same(wins)))
   await click(host, '[data-do=start]')
   await until('a second game can start', async () => (await text(wins[7])).includes('Mischen'))
   await click(director, '[data-do=stop]')
-  await until('lobby again', () => js(host, `!!document.querySelector('[data-do=topics]')`))
-  await click(host, '[data-do=topics]')
-  await until('topics again', () => js(host, `!!document.querySelector('.topicpick')`))
-  await click(host, '[data-do=topic][data-id=t-minecraft]')
-  await until('everyone sees the topic', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('Thema: Minecraft')))
-  await shots(host, 'lobby-topic')
-  await click(host, '[data-do=start]')
-  await step('Minecraft wall', (v) => v[1] === 30 && ['Mobs', 'Nether & End', 'Rund ums Spiel'].every((c) => v[0].includes(c)))
-  await shots(host, 'game-topic')
-  console.log('ok   a whole wall about one topic in all 10 windows')
+  await until('lobby again', async () => (await has(host, '.lobby .chosen')) && !/Gemischt|Thema/.test(await text(host)))
+  console.log('ok   a second game, and no topic to choose in the lobby')
 }
 
 /** 10 people play one whole Wackelkandidat game down to the winner. */

@@ -1,4 +1,4 @@
-// Renders the real game screens with sample data. Open with #<scene>,<people>[,<number of a topic>].
+// Renders the real game screens with sample data. Open with #<scene>,<people>.
 import '@fontsource-variable/anybody/standard.css'
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import '../../src/style.css'
@@ -17,7 +17,7 @@ import { categories as fields } from '../../src/games/stadtlandfluss/rules.ts'
 import type { Answer, StadtLandFlussView } from '../../src/games/stadtlandfluss/rules.ts'
 import { stadtLandFlussScreen } from '../../src/games/stadtlandfluss/screen.ts'
 import { punktewandScreen } from '../../src/games/punktewand/screen.ts'
-import walls from '../../src/games/punktewand/topics.json' with { type: 'json' }
+import paints from '../../src/games/punktewand/colors.json' with { type: 'json' }
 import wackel from '../../src/games/wackelkandidat/questions.json' with { type: 'json' }
 import { columns } from '../../src/games/punktewand/rules.ts'
 import type { PunktewandView } from '../../src/games/punktewand/rules.ts'
@@ -30,11 +30,11 @@ import { LOOK } from '../../src/net/protocol.ts'
 import type { PlayerView } from '../../src/net/protocol.ts'
 import { html, render } from '../../src/ui/dom.ts'
 import { icons, logo } from '../../src/ui/icons.ts'
-import { library, topicWall } from '../../src/ui/library.ts'
+import { library } from '../../src/ui/library.ts'
 import { backButton, roster } from '../../src/ui/table.ts'
 import type { Table } from '../../src/ui/table.ts'
 
-const [scene = 'board', people = '10', topicNo] = location.hash.slice(1).split(',')
+const [scene = 'board', people = '10'] = location.hash.slice(1).split(',')
 const names = ['Dörte', 'Annegret', 'Björn', 'Maximilian-Pauls', 'Cemal', 'Emil', 'Frauke', 'Heidi', 'Ingo', 'Jörg']
 const players: PlayerView[] = names.slice(0, Number(people)).map((name, i) => ({
   id: `p${i}`, name, color: i, figure: i % LOOK.figure, mood: [0, 1, 2, 0, 5, 3, 4, 1, 0, 2][i]!, extra: [4, 1, 0, 6, 3, 8, 0, 5, 2, 7][i]!, peerId: '', cam: i % 3 !== 2, connected: i !== 7,
@@ -50,7 +50,9 @@ const table = (you: string): Table => ({
   you,
   players,
   isHost: you === 'p1',
-  search: scene === 's-search' ? 'st' : scene === 's-search-none' ? 'xyz' : '',
+  search: scene === 's-search' ? 'st' : ['s-search-none', 'setup-search-none'].includes(scene) ? 'xyz' : scene === 'setup-search' ? 'POKÉMON' : '',
+  group: /^setup(-full-end|-player-some-end)?$/.test(scene) ? 'Gaming' : scene === 'setup-player-full' ? 'Musik & Netz' : '',
+  color: scene === 'color-start' ? { h: 0, s: 0, v: 0.5, touched: false } : { h: 0.09, s: 0.82, v: 0.93, touched: true },
   adjusting: ['adjust', 'hearts-adjust', 'joker'].includes(scene),
   age: 0,
   voice: scene !== 'w-day-host',
@@ -59,10 +61,11 @@ const table = (you: string): Table => ({
 })
 
 const wall: PunktewandView = {
-  timer: null, phase: 'board', directorId: 'p0', turnId: rivals.length > 2 ? 'p3' : 'p2', topic: null, setup: null, canUndo: true,
-  categories: (topicNo ? walls.topics[+topicNo]!.categories.map((c) => c.name) : ['Minecraft', 'Retro-Spiele', 'Internetkultur', 'Counter-Strike', 'Erdkunde', 'Essen & Trinken']).map((name, i) => ({
+  timer: null, phase: 'board', directorId: 'p0', turnId: rivals.length > 2 ? 'p3' : 'p2', setup: null, color: null, canUndo: true,
+  categories: ['Minecraft', 'Retro-Spiele', 'Internetkultur', 'Wohnzimmer', 'Erdkunde', 'Farbtreffer'].map((name, i) => ({
     name,
     topic: null,
+    kind: i === 3 ? 'picture' as const : i === 5 ? 'color' as const : null,
     open: [i % 2 === 0, i !== 3, i < 4, true, i !== 1],
   })),
   scores: rivals.map((p, i) => ({ id: p.id, score: [700, -200, 1100, 0, 400, 300, -500, 900, 100][i]! })),
@@ -70,13 +73,12 @@ const wall: PunktewandView = {
   secret: null,
 }
 const asked: PunktewandView['question'] = {
-  category: 4, value: 300, text: 'Welcher Fluss fließt durch Wien, Budapest und Belgrad?',
+  category: 4, value: 300, text: 'Welcher Fluss fließt durch Wien, Budapest und Belgrad?', image: null,
   answer: null, buzzers: 'open', buzzed: null, lockedOut: [], solvedBy: null, timeUp: false,
 }
 const longest = (all: { answer: string; accepted: string[] }[]) => all.reduce((a, b) => (b.answer.length + b.accepted.join().length > a.answer.length + a.accepted.join().length ? b : a))
 const wallSecret = longest(columns.flatMap((c) => c.questions))
 const wobbleSecret = longest(wackel.questions)
-const longTopic = walls.topics.reduce((a, b) => (b.name.length > a.name.length ? b : a)).name
 const ring = { total: 5000, left: 4000, running: true }
 const longText = columns.flatMap((c) => c.questions).reduce((a, b) => (b.question.length > a.question.length ? b : a)).question
 
@@ -107,20 +109,30 @@ const revealed: WackelkandidatView = {
 
 const picking: PunktewandView = {
   ...wall, phase: 'setup', turnId: null, canUndo: false, categories: [], scores: wall.scores.map((s) => ({ ...s, score: 0 })),
-  setup: { places: Array(6).fill(null), played: columns.filter((_, i) => i % 23 === 7).map((c) => c.id) },
+  setup: { places: Array(5).fill(null), played: columns.filter((_, i) => i % 23 === 7).map((c) => c.id) },
 }
 // The longest names, a mixed category, a drawn one and the longest player name.
 const [strafen, snacks] = ['t-sagen-unterwelt-strafen', 't-2000er-suesses-snacks']
-const places = [{ id: strafen, by: 'p1' }, { id: 'essen', by: 'p2' }, { id: snacks, by: rivals.length > 2 ? 'p3' : 'p2' }, { id: 't-weihnachten-lieder', by: null }, { id: 't-zelda-figuren', by: 'p0' }, { id: 't-disney-prinzessinnen', by: null }]
+const places = [{ id: strafen, by: 'p1' }, { id: 'essen', by: 'p2' }, { id: snacks, by: rivals.length > 2 ? 'p3' : 'p2' }, { id: 't-weihnachten-lieder', by: null }, { id: 't-zelda-figuren', by: 'p0' }]
 const some: PunktewandView = { ...picking, setup: { ...picking.setup!, places: places.map((p, i) => (i === 1 || i === 4 ? null : p)) } }
 const all: PunktewandView = { ...picking, setup: { ...picking.setup!, places } }
 const mixedWall: PunktewandView = {
   ...wall,
-  categories: places.map(({ id }, i) => { const c = columns.find((x) => x.id === id)!; return { name: c.name, topic: c.topic ?? null, open: wall.categories[i]!.open } }),
+  categories: [...places.map(({ id }, i) => { const c = columns.find((x) => x.id === id)!; return { name: c.name, topic: c.topic ?? null, kind: null, open: wall.categories[i]!.open } }), wall.categories[5]!],
 }
-
-// Some of them partly played.
-const topics = [{ id: 'mix', name: 'Gemischt', group: '', left: 4300, total: 5610 }, ...walls.topics.map((t, i) => ({ id: t.id, name: t.name, group: t.group, left: i % 9 === 4 ? 0 : i % 9 === 7 ? 12 : 90, total: 90 }))]
+// A picture that is as wide as it may be, the narrowest one with the longest question, and the longest answer.
+const pictured: PunktewandView['question'] = { ...asked, category: 3, value: 100, text: 'In welcher Serie steht dieses Sofa?', image: 'bild-001.webp' }
+const wideAnswer = longest(columns.flatMap((c) => c.questions).filter((q) => q.image))
+const longestPicture = columns.flatMap((c) => c.questions).filter((q) => q.image).reduce((a, b) => (b.question.length > a.question.length ? b : a)).question
+const task = paints.tasks.reduce((a, b) => (b.question.length > a.question.length ? b : a))
+const mixing: NonNullable<PunktewandView['color']> = {
+  category: 5, value: task.value, text: task.question, shape: task.shape, locked: rivals.filter((_, i) => i % 3 === 1).map((p) => p.id),
+  mine: { value: 0xed8b2b, locked: false }, target: null, measured: null, picks: null,
+}
+const colored = (part: Partial<typeof mixing>, you = 'p1') => punktewandScreen({ ...wall, phase: 'color', color: { ...mixing, ...part }, timer: part.picks ? null : { total: 25_000, left: 17_000, running: true } }, table(you))
+const seen = { target: task.target, measured: paints.tasks.reduce((a, b) => (b.measured.length > a.measured.length ? b : a)).measured }
+const shades = [0xefd52a, 0xf5c33b, 0xe8e04a, 0xd9b01f, 0xc9d63c, 0xf0a030, 0x9bbf3a, 0x808080, 0x3355cc]
+const compared = (won: number) => rivals.map((p, i) => ({ id: p.id, value: shades[i]!, match: [98, 93, 91, 85, 80, 74, 61, 40, 0][i]!, won: i < won }))
 
 // Sample entries only: they show that the wall of covers holds more games.
 const page = (content: unknown) => html`<main class="library" data-key="library"><header><div class="lead">${BACK[back]}<div class="wordmark">${logo}<span>Streamer Games</span></div></div>
@@ -277,20 +289,33 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   's-over': () => words1({ phase: 'over', timer: null, letter: null, mine: null }),
   library: () => shelf(6),
   'library-12': () => shelf(12),
-  topics: () => page(topicWall(topics, 't-minecraft', players)),
   setup: () => punktewandScreen(some, table('p0')),
   'setup-empty': () => punktewandScreen(picking, table('p0')),
   'setup-full-end': () => punktewandScreen(all, table('p0')),
   'setup-player': () => punktewandScreen(picking, table('p1')),
   'setup-player-some-end': () => punktewandScreen(some, table('p1')),
   'setup-player-full': () => punktewandScreen(all, table('p1')),
+  'setup-search': () => punktewandScreen(some, table('p1')),
+  'setup-search-none': () => punktewandScreen(some, table('p1')),
+  color: () => colored({}),
+  'color-start': () => colored({ mine: { value: null, locked: false }, locked: [] }),
+  'color-locked': () => colored({ mine: { value: 0xed8b2b, locked: true } }),
+  'color-knows': () => colored({ mine: null }),
+  'color-director': () => colored({ mine: null, ...seen }, 'p0'),
+  'color-result': () => colored({ ...seen, picks: compared(1) }),
+  'color-result-tie': () => colored({ ...seen, picks: compared(2) }, 'p0'),
+  'color-result-none': () => colored({ ...seen, picks: [] }),
+  picture: () => punktewandScreen({ ...wall, question: { ...pictured, buzzers: 'closed', buzzed: wall.turnId } }, table('p1')),
+  'picture-buzz': () => punktewandScreen({ ...wall, question: { ...pictured, text: longestPicture, image: 'bild-101.webp' }, timer: ring }, table('p1')),
+  'picture-solved': () => punktewandScreen({ ...wall, question: { ...pictured, text: 'Was stimmt an diesem Logo nicht?', image: 'bild-016.webp', buzzers: 'closed', answer: wideAnswer.answer, solvedBy: 'p2' } }, table('p1')),
+  'picture-director': () => punktewandScreen({ ...wall, question: { ...pictured, buzzers: 'closed', buzzed: wall.turnId }, secret: wideAnswer }, table('p0')),
   'board-mixed': () => punktewandScreen(mixedWall, table('p1')),
   'ask-mixed': () => punktewandScreen({ ...mixedWall, question: { ...asked, category: 0 } }, table('p1')),
   'ask-mixed-director': () => punktewandScreen({ ...mixedWall, question: { ...asked, category: 2, buzzed: 'p2' }, secret: wallSecret }, table('p0')),
-  adjust: () => punktewandScreen({ ...wall, topic: longTopic }, table('p0')),
-  'back-asks': () => punktewandScreen({ ...wall, topic: longTopic }, table('p1')),
-  'back-off': () => punktewandScreen({ ...wall, topic: longTopic }, table('p1')),
-  'back-buzz': () => punktewandScreen({ ...wall, topic: longTopic, question: { ...asked, text: longText, lockedOut: ['p3'] }, timer: ring }, table('p1')),
+  adjust: () => punktewandScreen(wall, table('p0')),
+  'back-asks': () => punktewandScreen(wall, table('p1')),
+  'back-off': () => punktewandScreen(wall, table('p1')),
+  'back-buzz': () => punktewandScreen({ ...wall, question: { ...asked, text: longText, lockedOut: ['p3'] }, timer: ring }, table('p1')),
   'back-shelf-asks': () => shelf(6),
   'back-shelf-off': () => shelf(6),
   ranking: () => punktewandScreen({ ...wall, phase: 'ranking' }, table('p1')),

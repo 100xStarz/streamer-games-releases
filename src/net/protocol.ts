@@ -1,7 +1,5 @@
-import type { Topic } from '../games/game.ts'
-
 // Bump when host and client builds stop understanding each other.
-export const PROTOCOL = 10
+export const PROTOCOL = 11
 export const MIN_PLAYERS = 3
 export const MAX_PLAYERS = 10
 /** How many choices each part of an avatar has. */
@@ -42,7 +40,6 @@ export type Intent =
   | { t: 'director'; id: string }
   | { t: 'kick'; id: string }
   | { t: 'game'; id: string }
-  | { t: 'topic'; id: string }
   | { t: 'start' }
   | { t: 'stop' }
   | { t: 'reset' }
@@ -66,9 +63,6 @@ export interface LobbyView {
   hostId: string
   directorId: string | null
   gameId: string | null
-  /** What the chosen game offers before the start. Empty while a game runs. */
-  topics: Topic[]
-  topicId: string | null
   /** What this player may see of the running game, or null in the lobby. */
   game: unknown
   /** The director is gone: nothing moves until they return or the host appoints someone else. */
@@ -79,6 +73,8 @@ export interface LobbyView {
 
 export type ToClient =
   | { t: 'state'; you: string; view: LobbyView }
+  /** A part of a picture from the host's private folder, before the state that shows it. `at` is where it belongs. */
+  | { t: 'picture'; name: string; at: number; data: string }
   | { t: 'reject'; reason: string }
   | { t: 'ended' }
 
@@ -103,8 +99,6 @@ export function parseToHost(raw: unknown): ToHost | null {
       return typeof m.id === 'string' ? { t: 'kick', id: m.id } : null
     case 'game':
       return typeof m.id === 'string' ? { t: 'game', id: m.id } : null
-    case 'topic':
-      return typeof m.id === 'string' ? { t: 'topic', id: m.id } : null
     case 'act':
       return { t: 'act', action: m.action }
     case 'start':

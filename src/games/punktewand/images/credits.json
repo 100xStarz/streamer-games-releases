@@ -1,0 +1,675 @@
+{
+  "bild-001.webp": {
+    "author": "Benoît Prieur",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Central_Perk_(Burbank)_July_2022.jpg"
+  },
+  "bild-002.webp": {
+    "author": "dronepicr",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Big_Bang_Theory_Living_Room_(48605847622).jpg"
+  },
+  "bild-003.webp": {
+    "author": "Dwurban",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:DeLorean_Time_Machine_Replica_Kovacs.jpg"
+  },
+  "bild-004.webp": {
+    "author": "mark6mauno",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:1959_Cadillac_Ecto-1_(12227773836).jpg"
+  },
+  "bild-005.webp": {
+    "author": "Balon Greyjoy",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:20210816_Glenfinnan_Viaduct-8972.jpg"
+  },
+  "bild-006.webp": {
+    "author": "Stinglehammer",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:View_of_Little_Skellig_from_600_steps_going_up_Skellig_Michael_-_June_2018_11.jpg"
+  },
+  "bild-007.webp": {
+    "author": "Leonardo Veras",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cosplayer_of_Kakashi_Hatake_20131221.jpg"
+  },
+  "bild-008.webp": {
+    "author": "Rob DiCaterino",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Nintendo_World_Store_grand_opening,_NYC_51405.jpg"
+  },
+  "bild-009.webp": {
+    "author": "Johnathan Noechel‐Shunn",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Sonic_and_Mario.jpg"
+  },
+  "bild-010.webp": {
+    "author": "The Conmunity - Pop Culture Geek from Los Angeles, CA, USA",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Anime_Expo_2011_(5917934990).jpg"
+  },
+  "bild-011.webp": {
+    "author": "Mitsubishi",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Mitsubishi_logo.svg"
+  },
+  "bild-012.webp": {
+    "author": "Unknown (Vector graphics logo by Kalel2007)",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Under_armour_logo.svg"
+  },
+  "bild-013.webp": {
+    "author": "Google",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Google_Chrome_icon_(February_2022).svg"
+  },
+  "bild-014.webp": {
+    "author": "Burger King",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Burger_King_2020.svg"
+  },
+  "bild-015.webp": {
+    "author": "Strichpunkt / KMS Team",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Audi-Logo_2016.svg"
+  },
+  "bild-016.webp": {
+    "author": "Google LLC",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Google_%22G%22_logo.svg"
+  },
+  "bild-017.webp": {
+    "author": "WhatsApp",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:WhatsApp.svg"
+  },
+  "bild-018.webp": {
+    "author": "Instagram",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Instagram_logo_2022.svg"
+  },
+  "bild-019.webp": {
+    "author": "Deutsche Telekom",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Deutsche_Telekom_2022.svg"
+  },
+  "bild-020.webp": {
+    "author": "Unbekannt",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Opel-Logo_2017.svg"
+  },
+  "bild-021.webp": {
+    "author": "DesignStudio",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Airbnb_Logo_B%C3%A9lo.svg"
+  },
+  "bild-022.webp": {
+    "author": "Renault",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Renault_2021.svg"
+  },
+  "bild-023.webp": {
+    "author": "Diego HC; converted to svg by FireDragonValo",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Chevrolet-logo.svg"
+  },
+  "bild-024.webp": {
+    "author": "Deutsche Bank AG",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Deutsche_Bank_logo_without_wordmark.svg"
+  },
+  "bild-025.webp": {
+    "author": "Citroën",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Citroen_2022.svg"
+  },
+  "bild-026.webp": {
+    "author": "Atari Interactive, Inc.",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Atari_Official_2012_Logo.svg"
+  },
+  "bild-027.webp": {
+    "author": "Infiniti",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Infiniti_logo.svg"
+  },
+  "bild-028.webp": {
+    "author": "Microsoft",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Visual_Studio_Code_1.35_icon.svg"
+  },
+  "bild-029.webp": {
+    "author": "Slack Technologies",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Slack_icon_2019.svg"
+  },
+  "bild-030.webp": {
+    "author": "McDonald's",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:McDonald%27s_Golden_Arches.svg"
+  },
+  "bild-031.webp": {
+    "author": "Font Awesome, Spotify",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Spotify_icon.svg"
+  },
+  "bild-032.webp": {
+    "author": "Google Inc., employer for hire; designed by Irina Blok",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Android_robot.svg"
+  },
+  "bild-033.webp": {
+    "author": "PepsiCo",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Pepsi_logo_2014.svg"
+  },
+  "bild-034.webp": {
+    "author": "Original: YouTube Vector: Jarould",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:YouTube_full-color_icon_(2017).svg"
+  },
+  "bild-035.webp": {
+    "author": "Mastercard Inc. and Pentagram Design",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Mastercard-logo.svg"
+  },
+  "bild-036.webp": {
+    "author": "Original: Rob Janoff",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_logo_black.svg"
+  },
+  "bild-037.webp": {
+    "author": "Sony - Manabu Sakamoto",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Playstation_logo_colour.svg"
+  },
+  "bild-038.webp": {
+    "author": "National Aeronautics and Space Administration",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:NASA_logo.svg"
+  },
+  "bild-039.webp": {
+    "author": "ByteDance Ltd",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:TikTok_logo.svg"
+  },
+  "bild-040.webp": {
+    "author": "Microsoft",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Xbox_one_logo.svg"
+  },
+  "bild-041.webp": {
+    "author": "Volkswagen",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Volkswagen_logo_2019.svg"
+  },
+  "bild-042.webp": {
+    "author": "Dropbox",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Dropbox_Icon.svg"
+  },
+  "bild-043.webp": {
+    "author": "McDonald's",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:McDonald%27s_Golden_Arches.svg"
+  },
+  "bild-044.webp": {
+    "author": "Original: YouTube Vector: Jarould",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:YouTube_full-color_icon_(2017).svg"
+  },
+  "bild-045.webp": {
+    "author": "Carolyn Davidson, Nike",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Logo_NIKE.svg"
+  },
+  "bild-046.webp": {
+    "author": "Volkswagen",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Volkswagen_logo_2019.svg"
+  },
+  "bild-047.webp": {
+    "author": "Original: Rob Janoff",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_logo_black.svg"
+  },
+  "bild-048.webp": {
+    "author": "Original author: Pierre de Coubertin (1863-1937)",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Olympic_rings_without_rims.svg"
+  },
+  "bild-049.webp": {
+    "author": "Mastercard Inc. and Pentagram Design",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Mastercard-logo.svg"
+  },
+  "bild-050.webp": {
+    "author": "Font Awesome, Spotify",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Spotify_icon.svg"
+  },
+  "bild-051.webp": {
+    "author": "Adidas",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Adidas_Logo.svg"
+  },
+  "bild-052.webp": {
+    "author": "Domino's Pizza",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Domino%27s_pizza_logo.svg"
+  },
+  "bild-053.webp": {
+    "author": "Microsoft",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Microsoft_logo.svg"
+  },
+  "bild-054.webp": {
+    "author": "Google",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Google_Chrome_icon_(February_2022).svg"
+  },
+  "bild-055.webp": {
+    "author": "PepsiCo",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Pepsi_logo_2014.svg"
+  },
+  "bild-056.webp": {
+    "author": "U.S. Space Force photo by Tech. Sgt. Luke Kitterman",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:LAAFB_hosts_Marvel_premiere_event_for_The_Falcon_and_The_Winter_Soldier_(6596471).jpeg"
+  },
+  "bild-057.webp": {
+    "author": "brewbooks from near Seattle, USA",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Batmobile_(1418414139).jpg"
+  },
+  "bild-058.webp": {
+    "author": "Airwolfhound from Hertfordshire, UK",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:KITT_-_Shuttleworth_Classic_Car_Show_2017_(33432863890).jpg"
+  },
+  "bild-059.webp": {
+    "author": "Suzi Pratt from Seattle, USA",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:HBOs_%22Game_Of_Thrones%22_Season_3_Seattle_Premiere_After_Party_at_EMP_(8578715053).jpg"
+  },
+  "bild-060.webp": {
+    "author": "DanTD",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:1963_VW_Herbie_Replica_@_2019_Dade_City_Bug_Jam-04.jpg"
+  },
+  "bild-061.webp": {
+    "author": "kitmasterbloke",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Mystery_Machine_at_Yanks_Air_Museum.jpg"
+  },
+  "bild-062.webp": {
+    "author": "Kevin Ward from Eastpointe, USA",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:BumblebeeCamaro-02.jpg"
+  },
+  "bild-063.webp": {
+    "author": "The Conmunity - Pop Culture Geek from Los Angeles, CA, USA",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Long_Beach_Comic_Expo_2012_-_A-Team_van_(7186650356).jpg"
+  },
+  "bild-064.webp": {
+    "author": "Gage Skidmore from Peoria, AZ, United States of America",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Dr._Who_Police_Box_(7265769084).jpg"
+  },
+  "bild-065.webp": {
+    "author": "Thomas Bresson",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2024-06-23_11-20-20_FestivalBloodyWeekEnd-Valentigney.jpg"
+  },
+  "bild-066.webp": {
+    "author": "Chris Evans from same, United States",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Smithsonian_National_Museum_of_American_History_-_Dorothy_Ruby_Slippers_(6269207855).jpg"
+  },
+  "bild-067.webp": {
+    "author": "Calreyn88",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Aston_Martin_DB5_Goldfinger_Continuation.jpg"
+  },
+  "bild-068.webp": {
+    "author": "Calreyn88",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Lotus_Esprit_Wet_Nellie.jpg"
+  },
+  "bild-069.webp": {
+    "author": "Clay Gilliland",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Walter_White%27s_House.jpg"
+  },
+  "bild-070.webp": {
+    "author": "AviaWiki",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ghostbusters_HQ_(1).jpg"
+  },
+  "bild-071.webp": {
+    "author": "United States Army photograph",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:191213-a-yp717-1043_49215250038_o.jpg"
+  },
+  "bild-072.webp": {
+    "author": "Dennis G. Jarvis",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Croatia-01664_-_Fortress_Lovrijenac_(10088562716).jpg"
+  },
+  "bild-073.webp": {
+    "author": "Jorge Láscar from Australia",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Al_Khazneh_(The_Treasury)_(12302239423).jpg"
+  },
+  "bild-074.webp": {
+    "author": "Dcastillo4070",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Anderson_Avenue.jpg"
+  },
+  "bild-075.webp": {
+    "author": "hugo nanni from I live somewhere in Normandy by Rouen, France",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Star_Wars_in_Tunisia_2.jpg"
+  },
+  "bild-076.webp": {
+    "author": "Michal Klajban",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tongariro_Northern_Circuit,_New_Zealand_(32).JPG"
+  },
+  "bild-077.webp": {
+    "author": "Fernando Losada Rodríguez",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Caf%C3%A9_des_2_Moulins.001_-_Paris.jpg"
+  },
+  "bild-078.webp": {
+    "author": "Lewis Clarke",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Basingstoke_and_Deane_,_Highclere_Castle_-_geograph.org.uk_-_5410930.jpg"
+  },
+  "bild-079.webp": {
+    "author": "Roma Neus",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Koh_Phi-Phi,_Maya_Bay,_2013_march_-_panoramio_(1).jpg"
+  },
+  "bild-080.webp": {
+    "author": "w_lemay",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bear_Lodge_Butte_(Devil%E2%80%99s_Tower),_Devils_Tower_National_Monument,_Devils_Tower,_WY_-_53766447957.jpg"
+  },
+  "bild-081.webp": {
+    "author": "U.S. Forest Service- Pacific Northwest Region",
+    "license": "Public Domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Alpine_downhill_skiing_Mt_Hood_National_Forest_(37193408795).jpg"
+  },
+  "bild-082.webp": {
+    "author": "S Pakhrin from DC, USA",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2011_Sakura_Matsuri_Japanese_Festival_DC_-_0019_(5607606294).jpg"
+  },
+  "bild-083.webp": {
+    "author": "Super Festivals",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Animate!_Miami_2014_-_Goku_cosplay_01.jpg"
+  },
+  "bild-084.webp": {
+    "author": "Racillian Photos",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:1_010_-_Sailor_Moon_--_Sailor_Moon_(36836384645).jpg"
+  },
+  "bild-085.webp": {
+    "author": "Gage Skidmore from Peoria, AZ, United States of America",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ash_Ketchum_(5764005330).jpg"
+  },
+  "bild-086.webp": {
+    "author": "The Conmunity - Pop Culture Geek from Los Angeles, CA, USA",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Anime_Expo_2011_-_Vegeta_cosplay_(5893314804).jpg"
+  },
+  "bild-087.webp": {
+    "author": "William Tung",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Anime_Expo_2014_-_Totoro_cosplay.jpg"
+  },
+  "bild-088.webp": {
+    "author": "Xander Ashburn",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:AN18_Masquerade_-_Luffy_%26_Zoro_Cosplayers.jpg"
+  },
+  "bild-089.webp": {
+    "author": "ScribblingGeek",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Doraemon_at_National_Museum_of_Singapore..jpg"
+  },
+  "bild-090.webp": {
+    "author": "Michael Ocampo from United States",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cosplay_of_Ryuk_from_Death_Note_at_FanimeCon_2018_515_(40640193870).jpg"
+  },
+  "bild-091.webp": {
+    "author": "William Tung from USA",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:SDCC_2011_-_No-Face_(5973601352).jpg"
+  },
+  "bild-092.webp": {
+    "author": "GabboT",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:C2E2_2015_-_Fullmetal_Alchemist_(17306712265).jpg"
+  },
+  "bild-093.webp": {
+    "author": "Tobirama45",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cosplay_d%27Itachi.jpg"
+  },
+  "bild-094.webp": {
+    "author": "玄史生",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Cosplayer_of_Levi_Ackerman,_Attack_on_Titan_in_FF25_20150201a.jpg"
+  },
+  "bild-095.webp": {
+    "author": "The Pug Father from Louisville, United States",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Pacman_and_the_Lotus_Elise_-_Flickr_-_The_Pug_Father.jpg"
+  },
+  "bild-096.webp": {
+    "author": "The Conmunity - Pop Culture Geek from Los Angeles, CA, USA",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:AM2_Con_2012_-_Super_Mario_cosplay_(14004571434).jpg"
+  },
+  "bild-097.webp": {
+    "author": "The Conmunity - Pop Culture Geek from Los Angeles, CA, USA",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Anime_Expo_2011_-_Yoshi_(5917375915).jpg"
+  },
+  "bild-098.webp": {
+    "author": "Pikawil from Laval, Canada",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Otakuthon_2014-_Kirby_(14850645608).jpg"
+  },
+  "bild-099.webp": {
+    "author": "Mickaël Schauli",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Le_streameur_DFG_en_cosplay_Among_Us,_lors_du_ZEVENT_2025.jpg"
+  },
+  "bild-100.webp": {
+    "author": "Skekzilla",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chiavari_in_cosplay_2026_29.jpg"
+  },
+  "bild-101.webp": {
+    "author": "Roger Murmann from Eppertshausen, Deutschland",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:MCM_2013_cosplayers_(8979397408).jpg"
+  },
+  "bild-102.webp": {
+    "author": "Miguel Discart",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2019-07-06_10-06-27_ILCE-6500_DSC09822_DxO_(48473114527).jpg"
+  },
+  "bild-103.webp": {
+    "author": "John Manard",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Galaxy_Con_Des_Moines_Runway_Contest_-_54791506886.jpg"
+  },
+  "bild-104.webp": {
+    "author": "Mooshuu",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kratos_cosplayer.jpg"
+  },
+  "bild-105.webp": {
+    "author": "Pikawil from Laval, Canada",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Montreal_Comiccon_2016_-_Samus_(27644052974).jpg"
+  },
+  "bild-106.webp": {
+    "author": "Miyata Photography",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cosplayer_of_Pyramid,_Silent_Hill_at_Anime_Friends_20130719.jpg"
+  },
+  "bild-107.webp": {
+    "author": "ewen and donabel",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bioshock_Cosplay_at_PAX_Prime_2013.jpg"
+  },
+  "bild-108.webp": {
+    "author": "Tips For Travellers",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://www.flickr.com/photos/8327374@N02/6947211830"
+  },
+  "bild-109.webp": {
+    "author": "Albin Olsson",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Astrid_Lindgrens_V%C3%A4rld_-_Villa_Villekulla.jpg"
+  },
+  "bild-110.webp": {
+    "author": "apasciuto",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Simpsons,_Universal_Studios,_Orlando_-_53750477018.jpg"
+  },
+  "bild-111.webp": {
+    "author": "Carlos Pacheco from Toronto, Canada",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:-i---i-_(52379152951).jpg"
+  },
+  "bild-112.webp": {
+    "author": "S. Perquin",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Dumbledore%27s_office_(2025).jpg"
+  },
+  "bild-113.webp": {
+    "author": "Arturo Pardavila III from Hoboken, NJ, USA",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Seinfeld_The_Apartment_(19198424461).jpg"
+  },
+  "bild-114.webp": {
+    "author": "The Conmunity - Pop Culture Geek from Los Angeles, CA, USA",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Star_Wars_Celebration_V_-_creatures_hanging_out_at_the_Mos_Eisley_cantina_(or_is_it_Jabba%27s_palace%3F)_(4940421973).jpg"
+  },
+  "bild-115.webp": {
+    "author": "Karen Roe from Bury St Edmunds, Suffolk, UK",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Making_of_Harry_Potter_29-05-2012_(7388833078).jpg"
+  },
+  "bild-116.webp": {
+    "author": "Paul Hudson from United Kingdom",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tardis_(6502023691).jpg"
+  },
+  "bild-117.webp": {
+    "author": "Roland Tanglao from Vancouver, Canada",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Icons_of_Science_Fiction_-_Star_Trek_(15201498089).jpg"
+  },
+  "bild-118.webp": {
+    "author": "Kārlis Dambrāns from Latvia",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Warner_Bros._Studio_VIP_Tour_(15794196805).jpg"
+  },
+  "bild-119.webp": {
+    "author": "Mobilus In Mobili",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:USS_Enterprise_NCC-1701_Main_Engineering_Set.jpeg"
+  },
+  "bild-120.webp": {
+    "author": "Tony Peters",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gilmore_girl_house.JPG"
+  }
+}

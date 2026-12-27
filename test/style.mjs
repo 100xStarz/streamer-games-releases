@@ -10,7 +10,7 @@ app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
 app.commandLine.appendSwitch('disable-gpu')
 app.on('window-all-closed', () => {})
 
-const scenes = ['library', 'library-12', 'topics', 'setup', 'setup-empty', 'setup-full-end', 'setup-player', 'setup-player-some-end', 'setup-player-full', 'board-mixed', 'ask-mixed', 'ask-mixed-director', 'adjust', 'ranking', 'board', 'board-director', 'board-mine', 'ask-mine', 'ask-other', 'ask-director', 'ask-offline', 'roster', 'roster-turn', 'roster-library', 'buzz', 'buzz-director', 'time-up', 'back-asks', 'back-off', 'back-buzz', 'back-shelf-asks', 'back-shelf-off', 'question-director', 'solved', 'turn', 'turn-mine', 'turn-director', 'joker', 'answered', 'hearts-adjust', 'vote', 'vote-director', 'vote-runoff', 'loss', 'reveal', 'reveal-decide', 'sudden', 'winner']
+const scenes = ['library', 'library-12', 'setup', 'setup-empty', 'setup-full-end', 'setup-player', 'setup-player-some-end', 'setup-player-full', 'setup-search', 'setup-search-none', 'color', 'color-start', 'color-locked', 'color-knows', 'color-director', 'color-result', 'color-result-tie', 'color-result-none', 'picture', 'picture-buzz', 'picture-solved', 'picture-director', 'board-mixed', 'ask-mixed', 'ask-mixed-director', 'adjust', 'ranking', 'board', 'board-director', 'board-mine', 'ask-mine', 'ask-other', 'ask-director', 'ask-offline', 'roster', 'roster-turn', 'roster-library', 'buzz', 'buzz-director', 'time-up', 'back-asks', 'back-off', 'back-buzz', 'back-shelf-asks', 'back-shelf-off', 'question-director', 'solved', 'turn', 'turn-mine', 'turn-director', 'joker', 'answered', 'hearts-adjust', 'vote', 'vote-director', 'vote-runoff', 'loss', 'reveal', 'reveal-decide', 'sudden', 'winner']
 const wolves = ['w-setup', 'w-setup-guest', 'w-deal', 'w-asleep', 'w-amor', 'w-paar', 'w-wolf', 'w-pack', 'w-hexe', 'w-hexe-empty', 'w-seherin', 'w-seherin-done', 'w-morning', 'w-shot', 'w-day', 'w-day-host', 'w-vote', 'w-result', 'w-tie', 'w-last', 'w-dead', 'w-watch', 'w-paused', 'w-over', 'w-over-wolf']
 // Every phase of the newer games with the smallest and the largest group.
 const higher = ['h-setup', 'h-setup-guest', 'h-setup-teams', 'h-setup-teams-guest', 'h-pick', 'h-pick-guest', 'h-pick-watch', 'h-pick-teams', 'h-reveal', 'h-reveal-teams', 'h-over', 'h-over-teams'].flatMap((s) => [`${s},10`, `${s},4`]).concat(['h-setup-solo,2', 'h-pick-solo,2', 'h-reveal-solo,2', 'h-over-solo,2', 'h-pick,2', 'h-reveal,2', 'h-over,2'])
@@ -39,7 +39,11 @@ const CHECK = `(() => {
     if (e.matches('.markers i') && r.width < r.height - 1) bad.push('squashed marker ' + e.parentElement.children.length)
     const next = e.matches('.stepper button') && e.nextElementSibling?.getBoundingClientRect()
     if (next && next.left - r.right < 3) bad.push('no gap ' + name(e))
-    if (e.matches('.desk, .question, .board h2, .nameplate, .ranking li, .place > *, button:not(.cover), .answer, .wrongs, .roster, .rolecard, .mycard, .tale, .ending ul li, .setting, .member, .team, .item, .item h2, .value, .scores li, .crew, .crew .teamtag, .wave, .wave > header, .say, .say blockquote, .jokers .tool, .fields label, .fields span, .reply, .reply > p, .state, .acts') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
+    if (e.matches('.desk, .panel, .panel header, .panel footer, .category, .mixer, .target, .picks li, .turn, .block, .question, .board h2, .nameplate, .ranking li, .place > *, button:not(.cover), .answer, .wrongs, .roster, .rolecard, .mycard, .tale, .ending ul li, .setting, .member, .team, .item, .item h2, .value, .scores li, .crew, .crew .teamtag, .wave, .wave > header, .say, .say blockquote, .jokers .tool, .fields label, .fields span, .reply, .reply > p, .state, .acts') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
+  }
+  for (const img of document.querySelectorAll('.picture img')) {
+    const [r, box] = [img, img.parentElement].map((e) => e.getBoundingClientRect())
+    if (!img.naturalWidth || r.height < 200 * innerWidth / 1280 || r.height > box.height + 1 || r.width > box.width + 1) bad.push('picture ' + [r.width, r.height].map(Math.round) + ' in ' + [box.width, box.height].map(Math.round))
   }
   const header = document.querySelector('header')
   if (!header.querySelector('.lead > .back')) bad.push('no back button')
@@ -52,9 +56,11 @@ const CHECK = `(() => {
   const list = document.querySelector('.punktewand .columns')
   if (list) {
     const end = list.scrollHeight - list.clientHeight
-    if (end < 200 || list.scrollWidth > list.clientWidth) bad.push('the list does not scroll, or sideways')
+    const name = list.dataset.key
+    if ((end < 200 && !/Bilder|search/.test(name)) || list.scrollWidth > list.clientWidth) bad.push('the list does not scroll, or sideways')
     if (Math.abs(list.scrollTop - (location.hash.includes('-end') ? end : 0)) > 2) bad.push('the list is at ' + list.scrollTop + ' of ' + end)
-    if (list.querySelectorAll('button').length !== 354) bad.push('columns missing')
+    if (list.querySelectorAll('button').length !== { 'columns-Bilderrätsel': 8, 'columns-Gaming': 9 * 7 + 4, 'columns-Musik & Netz': 9 * 6 + 4, 'columns-search': location.hash.includes('none') ? 0 : 7 }[name]) bad.push('columns missing in ' + name)
+    if (document.querySelectorAll('.group').length !== 7) bad.push('groups missing')
   }
   return bad.slice(0, 4)
 })()`

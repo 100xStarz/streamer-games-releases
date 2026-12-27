@@ -59,8 +59,6 @@ try {
   await guest(`document.querySelector('[data-form=join] button').click()`)
   await until(() => host(`document.querySelectorAll('.crowd li').length === 2`))
   await host(`document.querySelector('button.cover').click()`)
-  await until(() => host(`!!document.querySelector('.topicpick')`))
-  await host(`document.querySelector('.topicpick').click()`)
   await until(() => host(`document.querySelectorAll('.tile').length === 2`))
   await until(() => guest(`document.querySelectorAll('.tile').length === 2`))
   const names = (page) => page(`[...document.querySelectorAll('.tile strong')].map((e) => e.textContent).join()`)

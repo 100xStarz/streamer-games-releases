@@ -6,9 +6,10 @@
 .hoehertiefer .pool > .is-dense { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 2.9rem; gap: 0.45rem; }
 .hoehertiefer .is-dense .topicpick small { display: none; }
 .hoehertiefer .is-dense .topicpick strong { font-size: 0.95rem; font-stretch: 76%; }
-.hoehertiefer .topicpick.is-on { box-shadow: inset 0 0 0 0.125rem var(--accent); }
+.hoehertiefer .topicpick.is-on { background: linear-gradient(#ffffff24, #fff0 55%), var(--category); color: #fff; }
+.hoehertiefer .topicpick.is-on small { color: #ffe1e5; }
 .hoehertiefer .topicpick.is-off { opacity: 0.6; }
-.hoehertiefer .topicpick[aria-pressed='true'] small { color: var(--on-bright); }
+.hoehertiefer .topicpick[aria-pressed='true'] small { color: #ffe1e5; }
 
 .duel { min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) / 1fr 1fr; gap: 0.9rem 1.25rem; }
 .duel header { grid-column: 1 / -1; text-align: center; }

@@ -37,6 +37,14 @@ export const icons = {
   scissors: icon(html`<circle cx="6.500" cy="6.500" r="2.500"/><circle cx="6.500" cy="17.500" r="2.500"/><path d="M8.500 8 20 18M8.500 16 20 6"/>`),
   bolt: icon(html`<path d="M13 3 5 14h6l-1 7 8-11h-6z" fill="currentColor"/>`),
   equal: icon(html`<path d="M6 9.500h12M6 14.500h12"/>`),
+  lock: icon(html`<rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>`),
+  picture: icon(html`<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.500" cy="10" r="1.500"/><path d="m4 17 5-4 3 2.500 4-4.500 5 5"/>`),
+  gamepad: icon(html`<path d="M7 7h10a5 5 0 0 1 5 5.500c0 6-4 6-6 2.500H8c-2 3.500-6 3.500-6-2.500A5 5 0 0 1 7 7z"/><path d="M8 9.500v3M6.500 11h3M16 11h.01"/>`),
+  film: icon(html`<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M7.500 5v14M16.500 5v14M3 9.700h4.500M3 14.300h4.500M16.500 9.700H21M16.500 14.300H21"/>`),
+  music: icon(html`<path d="M9 17V5l10-2v12"/><circle cx="6.500" cy="17" r="2.500"/><circle cx="16.500" cy="15" r="2.500"/>`),
+  bulb: icon(html`<path d="M9 17h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.500 10.900c.4.400.5 1.600.5 3.100h6c0-1.500.1-2.700.500-3.100A6 6 0 0 0 12 3z"/>`),
+  globe: icon(html`<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>`),
+  cup: icon(html`<path d="M5 8h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 10h2a2.500 2.500 0 0 1 0 5h-2M8 5V3M12.500 5V3"/>`),
   plus: icon(html`<path d="M12 5v14M5 12h14"/>`),
 }
 

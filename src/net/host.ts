@@ -1,5 +1,6 @@
 import type { Running, Seats, UsedQuestions } from '../games/game.ts'
 import { games } from '../games/registry.ts'
+import { partsOf } from './pictures.ts'
 import { MAX_PLAYERS, MIN_PLAYERS, PROTOCOL, parseToHost } from './protocol.ts'
 import type { Intent, LobbyView, Profile, ToClient } from './protocol.ts'
 
@@ -21,6 +22,8 @@ interface Seat extends Profile {
   cam: boolean
   peerId: string
   conn: Conn | null
+  /** The last private picture this connection got. */
+  picture?: string
 }
 
 /** The only authoritative state. The first player to say hello is the host. */
@@ -30,7 +33,6 @@ export class Host {
   private hostId = ''
   private directorId: string | null = null
   private gameId: string | null = null
-  private topicId: string | null = null
   private game: Running | null = null
   private storage: Storage
   private used: Set<string>
@@ -94,7 +96,7 @@ export class Host {
         return reject('Dieser Name ist in der Lobby schon vergeben.')
       }
       const old = same.conn
-      Object.assign(same, { name, color, figure, mood, extra, conn, peerId: conn.peerId, cam: false })
+      Object.assign(same, { name, color, figure, mood, extra, conn, peerId: conn.peerId, cam: false, picture: undefined })
       old?.send({ t: 'reject', reason: 'Du bist in einem anderen Fenster wieder beigetreten.' })
       old?.close()
       return this.broadcast()
@@ -134,14 +136,7 @@ export class Host {
       }
       case 'game':
         if (!isHost || this.game || !games.some((g) => g.id === intent.id)) return false
-        if (this.gameId !== intent.id) {
-          this.gameId = intent.id
-          this.topicId = this.topics()[0]?.id ?? null
-        }
-        return true
-      case 'topic':
-        if (!isHost || this.game || !this.topics().some((t) => t.id === intent.id)) return false
-        this.topicId = intent.id
+        this.gameId = intent.id
         return true
       case 'start':
         return isHost && this.start()
@@ -174,13 +169,11 @@ export class Host {
     const game = this.chosen()
     if (this.game || !game || this.isPaused()) return false
     if (this.seats.filter((s) => s.conn).length < (game.min ?? MIN_PLAYERS)) return false
-    if (this.topics().find((t) => t.id === this.topicId)?.left === 0) return false
-    this.game = game.start(this.asked, { ...this.table(), ids: this.table().online }, this.topicId, () => this.broadcast())
+    this.game = game.start(this.asked, { ...this.table(), ids: this.table().online }, () => this.broadcast())
     return true
   }
 
   private chosen = () => games.find((g) => g.id === this.gameId)
-  private topics = () => this.chosen()?.topics?.(this.asked) ?? []
   private isPaused = () => !this.chosen()?.undirected && !this.seats.some((s) => s.id === this.directorId && s.conn)
   private table = (): Seats => ({
     directorId: this.directorId, hostId: this.hostId, ids: this.seats.map((s) => s.id), online: this.seats.filter((s) => s.conn).map((s) => s.id),
@@ -207,12 +200,16 @@ export class Host {
       hostId: this.hostId,
       directorId: this.directorId,
       gameId: this.gameId,
-      topics: this.game ? [] : this.topics(),
-      topicId: this.topicId,
       paused: this.game !== null && this.isPaused(),
       resettable: this.used.size - this.usedHere.size,
     }
-    for (const { id, conn } of this.seats) {
+    const picture = this.game?.picture?.()
+    for (const seat of this.seats) {
+      const { id, conn } = seat
+      if (conn && picture && seat.picture !== picture.name) {
+        for (const part of partsOf(picture)) conn.send(part)
+        seat.picture = picture.name
+      }
       conn?.send({ t: 'state', you: id, view: { ...shared, game: this.game?.view(id, this.table()) ?? null } })
     }
   }

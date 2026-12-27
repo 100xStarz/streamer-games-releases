@@ -1,0 +1,180 @@
+{
+  "categories": [
+    {
+      "id": "wohnzimmer",
+      "name": "Wohnzimmer",
+      "own": "Aus welcher Serie ist dieser Raum?",
+      "questions": [
+        {"id": "wohnzimmer-100-1", "value": 100, "question": "In welcher Serie steht dieses Sofa?", "answer": "Friends", "accepted": ["Central Perk"], "image": "bild-001.webp"},
+        {"id": "wohnzimmer-100-2", "value": 100, "question": "Zu welcher Schule gehört dieser Speisesaal?", "answer": "Hogwarts", "accepted": ["Harry Potter"], "image": "bild-108.webp"},
+        {"id": "wohnzimmer-100-3", "value": 100, "question": "Wer wohnt in diesem Haus?", "answer": "Pippi Langstrumpf", "accepted": ["Pippi", "Villa Kunterbunt"], "image": "bild-109.webp"},
+        {"id": "wohnzimmer-200-1", "value": 200, "question": "Aus welcher Serie ist dieses Wohnzimmer?", "answer": "The Big Bang Theory", "accepted": ["Big Bang Theory", "TBBT"], "image": "bild-002.webp"},
+        {"id": "wohnzimmer-200-2", "value": 200, "question": "Aus welcher Zeichentrickserie ist diese Kneipe?", "answer": "Die Simpsons", "accepted": ["Simpsons", "Moe's Taverne"], "image": "bild-110.webp"},
+        {"id": "wohnzimmer-200-3", "value": 200, "question": "Welches Volk wohnt in solchen Höhlen?", "answer": "Die Hobbits", "accepted": ["Hobbits", "Auenland"], "image": "bild-111.webp"},
+        {"id": "wohnzimmer-300-1", "value": 300, "question": "Wessen Büro ist das?", "answer": "Albus Dumbledore", "accepted": ["Dumbledore"], "image": "bild-112.webp"},
+        {"id": "wohnzimmer-300-2", "value": 300, "question": "In welcher Serie steht dieses blaue Sofa?", "answer": "Seinfeld", "accepted": [], "image": "bild-113.webp"},
+        {"id": "wohnzimmer-300-3", "value": 300, "question": "In welcher Filmreihe sitzen diese Gäste in der Bar?", "answer": "Star Wars", "accepted": ["Krieg der Sterne"], "image": "bild-114.webp"},
+        {"id": "wohnzimmer-400-1", "value": 400, "question": "Welche Zaubererfamilie wohnt in diesem Haus?", "answer": "Die Weasleys", "accepted": ["Weasley", "Ron Weasley"], "image": "bild-115.webp"},
+        {"id": "wohnzimmer-400-2", "value": 400, "question": "In welcher Serie reist man mit diesem Raum durch die Zeit?", "answer": "Doctor Who", "accepted": ["TARDIS", "Dr. Who"], "image": "bild-116.webp"},
+        {"id": "wohnzimmer-400-3", "value": 400, "question": "Auf welchem Raumschiff steht dieser Sessel des Captains?", "answer": "Enterprise", "accepted": ["USS Enterprise"], "image": "bild-117.webp"},
+        {"id": "wohnzimmer-500-1", "value": 500, "question": "Welcher Superheld sitzt in diesem Cockpit?", "answer": "Batman", "accepted": ["Bruce Wayne"], "image": "bild-118.webp"},
+        {"id": "wohnzimmer-500-2", "value": 500, "question": "Welcher Ingenieur aus „Star Trek“ arbeitet in diesem Maschinenraum?", "answer": "Scotty", "accepted": ["Montgomery Scott"], "image": "bild-119.webp"},
+        {"id": "wohnzimmer-500-3", "value": 500, "question": "In welcher Serie wohnen Mutter und Tochter in diesem Haus?", "answer": "Gilmore Girls", "accepted": [], "image": "bild-120.webp"}
+      ]
+    },
+    {
+      "id": "requisite",
+      "name": "Requisite",
+      "own": "Woher kommt diese Requisite?",
+      "questions": [
+        {"id": "requisite-100-1", "value": 100, "question": "Aus welcher Filmreihe ist dieses Auto?", "answer": "Zurück in die Zukunft", "accepted": ["Back to the Future"], "image": "bild-003.webp"},
+        {"id": "requisite-100-2", "value": 100, "question": "Zu welcher Filmfigur gehört dieser Schild?", "answer": "Captain America", "accepted": ["Steve Rogers", "Cap"], "image": "bild-056.webp"},
+        {"id": "requisite-100-3", "value": 100, "question": "Zu welchem Superhelden gehört dieses Auto aus der Serie von 1966?", "answer": "Batman", "accepted": ["Batmobil"], "image": "bild-057.webp"},
+        {"id": "requisite-200-1", "value": 200, "question": "Aus welchem Film ist dieses Auto?", "answer": "Ghostbusters", "accepted": ["Die Geisterjäger"], "image": "bild-004.webp"},
+        {"id": "requisite-200-2", "value": 200, "question": "Aus welcher Serie ist dieses sprechende Auto?", "answer": "Knight Rider", "accepted": ["K.I.T.T.", "KITT"], "image": "bild-058.webp"},
+        {"id": "requisite-200-3", "value": 200, "question": "Aus welcher Serie ist dieser Thron?", "answer": "Game of Thrones", "accepted": ["GoT", "Eiserner Thron"], "image": "bild-059.webp"},
+        {"id": "requisite-300-1", "value": 300, "question": "Wie heißt der Film-Käfer mit der Nummer 53?", "answer": "Herbie", "accepted": ["Ein toller Käfer"], "image": "bild-060.webp"},
+        {"id": "requisite-300-2", "value": 300, "question": "Aus welcher Zeichentrickserie ist dieser Bus?", "answer": "Scooby-Doo", "accepted": ["Mystery Machine", "Mystery Inc."], "image": "bild-061.webp"},
+        {"id": "requisite-300-3", "value": 300, "question": "Wie heißt der Transformer, der sich in dieses Auto verwandelt?", "answer": "Bumblebee", "accepted": [], "image": "bild-062.webp"},
+        {"id": "requisite-400-1", "value": 400, "question": "Aus welcher Serie ist dieser Bus?", "answer": "Das A-Team", "accepted": ["A-Team", "The A-Team"], "image": "bild-063.webp"},
+        {"id": "requisite-400-2", "value": 400, "question": "Aus welcher Serie ist diese blaue Telefonzelle?", "answer": "Doctor Who", "accepted": ["TARDIS", "Dr. Who"], "image": "bild-064.webp"},
+        {"id": "requisite-400-3", "value": 400, "question": "Aus welchem Film ist dieses Skelett aus Metall?", "answer": "Terminator", "accepted": ["T-800", "The Terminator"], "image": "bild-065.webp"},
+        {"id": "requisite-500-1", "value": 500, "question": "Aus welchem Film sind diese Schuhe?", "answer": "Der Zauberer von Oz", "accepted": ["The Wizard of Oz", "Zauberer von Oz"], "image": "bild-066.webp"},
+        {"id": "requisite-500-2", "value": 500, "question": "Aus welchem James-Bond-Film kennt man diesen Aston Martin zuerst?", "answer": "Goldfinger", "accepted": [], "image": "bild-067.webp"},
+        {"id": "requisite-500-3", "value": 500, "question": "Was kann dieses Auto im Film „Der Spion, der mich liebte“?", "answer": "Tauchen", "accepted": ["Unter Wasser fahren", "U-Boot"], "image": "bild-068.webp"}
+      ]
+    },
+    {
+      "id": "drehort",
+      "name": "Drehort",
+      "own": "Aus welchem Film oder welcher Serie kennt man diesen Ort?",
+      "questions": [
+        {"id": "drehort-100-1", "value": 100, "question": "Aus welcher Serie kennt man dieses Wohnhaus in Albuquerque?", "answer": "Breaking Bad", "accepted": ["Haus von Walter White"], "image": "bild-069.webp"},
+        {"id": "drehort-100-2", "value": 100, "question": "Welche Filmgruppe hat in dieser Feuerwache ihr Hauptquartier?", "answer": "Ghostbusters", "accepted": ["Geisterjäger"], "image": "bild-070.webp"},
+        {"id": "drehort-100-3", "value": 100, "question": "Welcher Filmboxer läuft diese Treppe hinauf?", "answer": "Rocky", "accepted": ["Rocky Balboa"], "image": "bild-071.webp"},
+        {"id": "drehort-200-1", "value": 200, "question": "In welcher Filmreihe fährt ein berühmter Zug über diese Brücke?", "answer": "Harry Potter", "accepted": ["Hogwarts-Express"], "image": "bild-005.webp"},
+        {"id": "drehort-200-2", "value": 200, "question": "Welche Hauptstadt spielt Dubrovnik mit dieser Festung in „Game of Thrones“?", "answer": "Königsmund", "accepted": ["King's Landing"], "image": "bild-072.webp"},
+        {"id": "drehort-200-3", "value": 200, "question": "In welchem Film sucht der Held hier den Heiligen Gral?", "answer": "Indiana Jones und der letzte Kreuzzug", "accepted": ["Indiana Jones", "Indiana Jones 3"], "image": "bild-073.webp"},
+        {"id": "drehort-300-1", "value": 300, "question": "Welcher Filmbösewicht tanzt auf dieser Treppe in New York?", "answer": "Joker", "accepted": ["Arthur Fleck"], "image": "bild-074.webp"},
+        {"id": "drehort-300-2", "value": 300, "question": "Auf welchem Planeten aus „Star Wars“ steht dieses Haus?", "answer": "Tatooine", "accepted": [], "image": "bild-075.webp"},
+        {"id": "drehort-300-3", "value": 300, "question": "Welcher Berg aus „Der Herr der Ringe“ ist dieser Vulkan in Neuseeland?", "answer": "Der Schicksalsberg", "accepted": ["Schicksalsberg", "Mount Doom"], "image": "bild-076.webp"},
+        {"id": "drehort-400-1", "value": 400, "question": "Welche Star-Wars-Figur versteckt sich auf dieser Insel?", "answer": "Luke Skywalker", "accepted": ["Luke"], "image": "bild-006.webp"},
+        {"id": "drehort-400-2", "value": 400, "question": "Welche Pariser Filmfigur arbeitet in diesem Café als Kellnerin?", "answer": "Amélie", "accepted": ["Die fabelhafte Welt der Amélie", "Amélie Poulain"], "image": "bild-077.webp"},
+        {"id": "drehort-400-3", "value": 400, "question": "Welche Adelsserie spielt in diesem Schloss?", "answer": "Downton Abbey", "accepted": [], "image": "bild-078.webp"},
+        {"id": "drehort-500-1", "value": 500, "question": "In welchem Film mit Leonardo DiCaprio sieht man diese Bucht?", "answer": "The Beach", "accepted": [], "image": "bild-079.webp"},
+        {"id": "drehort-500-2", "value": 500, "question": "In welchem Film von Steven Spielberg landen an diesem Berg Außerirdische?", "answer": "Unheimliche Begegnung der dritten Art", "accepted": ["Close Encounters of the Third Kind"], "image": "bild-080.webp"},
+        {"id": "drehort-500-3", "value": 500, "question": "Zu welchem Film gehört dieses Hotel als Overlook Hotel?", "answer": "Shining", "accepted": ["The Shining"], "image": "bild-081.webp"}
+      ]
+    },
+    {
+      "id": "animefigur",
+      "name": "Anime-Figur",
+      "own": "Welche Anime-Figur ist das?",
+      "questions": [
+        {"id": "animefigur-100-1", "value": 100, "question": "Welche Anime-Figur ist hier das Vorbild für das Auto?", "answer": "Pikachu", "accepted": [], "image": "bild-008.webp"},
+        {"id": "animefigur-100-2", "value": 100, "question": "Welche Anime-Figur ist das?", "answer": "Naruto Uzumaki", "accepted": ["Naruto"], "image": "bild-082.webp"},
+        {"id": "animefigur-100-3", "value": 100, "question": "Welche Anime-Figur ist das?", "answer": "Son Goku", "accepted": ["Goku"], "image": "bild-083.webp"},
+        {"id": "animefigur-200-1", "value": 200, "question": "Welche Anime-Figur ist hier als Cosplay zu sehen?", "answer": "Kakashi Hatake", "accepted": ["Kakashi"], "image": "bild-007.webp"},
+        {"id": "animefigur-200-2", "value": 200, "question": "Welche Anime-Figur ist das?", "answer": "Sailor Moon", "accepted": ["Bunny Tsukino", "Usagi Tsukino"], "image": "bild-084.webp"},
+        {"id": "animefigur-200-3", "value": 200, "question": "Welche Anime-Figur ist hier als Cosplay mit Kappe zu sehen?", "answer": "Ash Ketchum", "accepted": ["Ash", "Satoshi"], "image": "bild-085.webp"},
+        {"id": "animefigur-300-1", "value": 300, "question": "Welche Anime-Figur ist das?", "answer": "Vegeta", "accepted": [], "image": "bild-086.webp"},
+        {"id": "animefigur-300-2", "value": 300, "question": "Welche Anime-Figur ist das?", "answer": "Totoro", "accepted": ["Mein Nachbar Totoro"], "image": "bild-087.webp"},
+        {"id": "animefigur-300-3", "value": 300, "question": "Wie heißt der Pirat mit dem Strohhut?", "answer": "Monkey D. Ruffy", "accepted": ["Ruffy", "Luffy", "Monkey D. Luffy"], "image": "bild-088.webp"},
+        {"id": "animefigur-400-1", "value": 400, "question": "Wie heißt diese Roboterkatze?", "answer": "Doraemon", "accepted": [], "image": "bild-089.webp"},
+        {"id": "animefigur-400-2", "value": 400, "question": "Wie heißt dieser Todesgott aus „Death Note“?", "answer": "Ryuk", "accepted": ["Ryuku"], "image": "bild-090.webp"},
+        {"id": "animefigur-400-3", "value": 400, "question": "Wie heißt dieser Geist aus „Chihiros Reise ins Zauberland“?", "answer": "Ohngesicht", "accepted": ["Kaonashi", "No-Face"], "image": "bild-091.webp"},
+        {"id": "animefigur-500-1", "value": 500, "question": "Wie heißt die Figur in der Rüstung?", "answer": "Alphonse Elric", "accepted": ["Alphonse", "Al"], "image": "bild-092.webp"},
+        {"id": "animefigur-500-2", "value": 500, "question": "Welcher Ninja aus „Naruto“ ist das?", "answer": "Itachi Uchiha", "accepted": ["Itachi"], "image": "bild-093.webp"},
+        {"id": "animefigur-500-3", "value": 500, "question": "Welcher Soldat aus „Attack on Titan“ ist das?", "answer": "Levi Ackerman", "accepted": ["Levi"], "image": "bild-094.webp"}
+      ]
+    },
+    {
+      "id": "spielfigur",
+      "name": "Spielfigur",
+      "own": "Welche Spielfigur ist das?",
+      "questions": [
+        {"id": "spielfigur-100-1", "value": 100, "question": "Welche Spielfigur ist das?", "answer": "Sonic", "accepted": ["Sonic the Hedgehog"], "image": "bild-009.webp"},
+        {"id": "spielfigur-100-2", "value": 100, "question": "Welche Spielfigur ist das?", "answer": "Pac-Man", "accepted": ["Pacman"], "image": "bild-095.webp"},
+        {"id": "spielfigur-100-3", "value": 100, "question": "Welche Spielfigur ist das?", "answer": "Mario", "accepted": ["Super Mario"], "image": "bild-096.webp"},
+        {"id": "spielfigur-200-1", "value": 200, "question": "Welche Spielfigur ist das?", "answer": "Yoshi", "accepted": [], "image": "bild-097.webp"},
+        {"id": "spielfigur-200-2", "value": 200, "question": "Welche Spielfigur ist das?", "answer": "Kirby", "accepted": [], "image": "bild-098.webp"},
+        {"id": "spielfigur-200-3", "value": 200, "question": "Aus welchem Spiel ist diese Figur?", "answer": "Among Us", "accepted": [], "image": "bild-099.webp"},
+        {"id": "spielfigur-300-1", "value": 300, "question": "Wie heißt die Figur mit dem blauen Oberteil?", "answer": "Steve", "accepted": ["Steve aus Minecraft"], "image": "bild-100.webp"},
+        {"id": "spielfigur-300-2", "value": 300, "question": "Wie heißt die Figur im Fuchskostüm?", "answer": "Tails", "accepted": ["Miles Prower", "Miles Tails Prower"], "image": "bild-101.webp"},
+        {"id": "spielfigur-300-3", "value": 300, "question": "Welche Spielfigur ist das?", "answer": "Link", "accepted": [], "image": "bild-102.webp"},
+        {"id": "spielfigur-400-1", "value": 400, "question": "Welche Spielfigur ist das?", "answer": "Master Chief", "accepted": ["John-117"], "image": "bild-103.webp"},
+        {"id": "spielfigur-400-2", "value": 400, "question": "Welche Spielfigur ist das?", "answer": "Kratos", "accepted": [], "image": "bild-104.webp"},
+        {"id": "spielfigur-400-3", "value": 400, "question": "Welche Spielfigur ist das?", "answer": "Samus Aran", "accepted": ["Samus"], "image": "bild-105.webp"},
+        {"id": "spielfigur-500-1", "value": 500, "question": "Welche Figur aus den Mario-Spielen ist das?", "answer": "Birdo", "accepted": [], "image": "bild-010.webp"},
+        {"id": "spielfigur-500-2", "value": 500, "question": "Wie heißt diese Figur aus „Silent Hill 2“?", "answer": "Pyramid Head", "accepted": ["Red Pyramid Thing"], "image": "bild-106.webp"},
+        {"id": "spielfigur-500-3", "value": 500, "question": "Wie heißt die Figur mit dem Taucherhelm aus „BioShock“?", "answer": "Big Daddy", "accepted": [], "image": "bild-107.webp"}
+      ]
+    },
+    {
+      "id": "logo",
+      "name": "Logo",
+      "own": "Zu welcher Marke gehört dieses Logo?",
+      "questions": [
+        {"id": "logo-100-1", "value": 100, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Mitsubishi", "accepted": ["Mitsubishi Motors"], "image": "bild-011.webp"},
+        {"id": "logo-100-2", "value": 100, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "WhatsApp", "accepted": [], "image": "bild-017.webp"},
+        {"id": "logo-100-3", "value": 100, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Instagram", "accepted": ["Insta"], "image": "bild-018.webp"},
+        {"id": "logo-200-1", "value": 200, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Under Armour", "accepted": [], "image": "bild-012.webp"},
+        {"id": "logo-200-2", "value": 200, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Telekom", "accepted": ["Deutsche Telekom", "T-Mobile"], "image": "bild-019.webp"},
+        {"id": "logo-200-3", "value": 200, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Opel", "accepted": [], "image": "bild-020.webp"},
+        {"id": "logo-300-1", "value": 300, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Airbnb", "accepted": [], "image": "bild-021.webp"},
+        {"id": "logo-300-2", "value": 300, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Renault", "accepted": [], "image": "bild-022.webp"},
+        {"id": "logo-300-3", "value": 300, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Chevrolet", "accepted": ["Chevy"], "image": "bild-023.webp"},
+        {"id": "logo-400-1", "value": 400, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Deutsche Bank", "accepted": [], "image": "bild-024.webp"},
+        {"id": "logo-400-2", "value": 400, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Citroën", "accepted": ["Citroen"], "image": "bild-025.webp"},
+        {"id": "logo-400-3", "value": 400, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Atari", "accepted": [], "image": "bild-026.webp"},
+        {"id": "logo-500-1", "value": 500, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Infiniti", "accepted": [], "image": "bild-027.webp"},
+        {"id": "logo-500-2", "value": 500, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Visual Studio Code", "accepted": ["VS Code", "VSCode"], "image": "bild-028.webp"},
+        {"id": "logo-500-3", "value": 500, "question": "Zu welcher Marke gehört dieses Logo?", "answer": "Slack", "accepted": [], "image": "bild-029.webp"}
+      ]
+    },
+    {
+      "id": "logonah",
+      "name": "Logo ganz nah",
+      "own": "Welches Logo ist das ganz aus der Nähe?",
+      "questions": [
+        {"id": "logonah-100-1", "value": 100, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "Google Chrome", "accepted": ["Chrome"], "image": "bild-013.webp"},
+        {"id": "logonah-100-2", "value": 100, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "McDonald's", "accepted": ["McDonalds"], "image": "bild-030.webp"},
+        {"id": "logonah-100-3", "value": 100, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "Spotify", "accepted": [], "image": "bild-031.webp"},
+        {"id": "logonah-200-1", "value": 200, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "Android", "accepted": [], "image": "bild-032.webp"},
+        {"id": "logonah-200-2", "value": 200, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "Pepsi", "accepted": [], "image": "bild-033.webp"},
+        {"id": "logonah-200-3", "value": 200, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "YouTube", "accepted": [], "image": "bild-034.webp"},
+        {"id": "logonah-300-1", "value": 300, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "Burger King", "accepted": [], "image": "bild-014.webp"},
+        {"id": "logonah-300-2", "value": 300, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "Mastercard", "accepted": [], "image": "bild-035.webp"},
+        {"id": "logonah-300-3", "value": 300, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "Apple", "accepted": [], "image": "bild-036.webp"},
+        {"id": "logonah-400-1", "value": 400, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "PlayStation", "accepted": ["PS"], "image": "bild-037.webp"},
+        {"id": "logonah-400-2", "value": 400, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "NASA", "accepted": [], "image": "bild-038.webp"},
+        {"id": "logonah-400-3", "value": 400, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "TikTok", "accepted": [], "image": "bild-039.webp"},
+        {"id": "logonah-500-1", "value": 500, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "Xbox", "accepted": [], "image": "bild-040.webp"},
+        {"id": "logonah-500-2", "value": 500, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "Volkswagen", "accepted": ["VW"], "image": "bild-041.webp"},
+        {"id": "logonah-500-3", "value": 500, "question": "Welches Logo ist das ganz aus der Nähe?", "answer": "Dropbox", "accepted": [], "image": "bild-042.webp"}
+      ]
+    },
+    {
+      "id": "falscheslogo",
+      "name": "Falsches Logo",
+      "own": "Was stimmt an diesem Logo nicht?",
+      "questions": [
+        {"id": "falscheslogo-100-1", "value": 100, "question": "Was stimmt an diesem Logo nicht?", "answer": "Audi hat nur vier Ringe", "accepted": ["Ein Ring zu viel", "Fünf Ringe"], "image": "bild-015.webp"},
+        {"id": "falscheslogo-100-2", "value": 100, "question": "Was stimmt an diesem Logo nicht?", "answer": "Das M steht auf dem Kopf", "accepted": ["Es ist ein W"], "image": "bild-043.webp"},
+        {"id": "falscheslogo-100-3", "value": 100, "question": "Was stimmt an diesem Logo nicht?", "answer": "Der Pfeil zeigt nach links", "accepted": ["Gespiegelt"], "image": "bild-044.webp"},
+        {"id": "falscheslogo-200-1", "value": 200, "question": "Was stimmt an diesem Logo nicht?", "answer": "Der Haken ist gespiegelt", "accepted": ["Falsche Richtung"], "image": "bild-045.webp"},
+        {"id": "falscheslogo-200-2", "value": 200, "question": "Was stimmt an diesem Logo nicht?", "answer": "Das Logo steht auf dem Kopf", "accepted": ["M statt W"], "image": "bild-046.webp"},
+        {"id": "falscheslogo-200-3", "value": 200, "question": "Was stimmt an diesem Logo nicht?", "answer": "Der Biss ist auf der falschen Seite", "accepted": ["Gespiegelt"], "image": "bild-047.webp"},
+        {"id": "falscheslogo-300-1", "value": 300, "question": "Was stimmt an diesem Logo nicht?", "answer": "Rot und Grün sind vertauscht", "accepted": ["Die Farben sind vertauscht"], "image": "bild-016.webp"},
+        {"id": "falscheslogo-300-2", "value": 300, "question": "Was stimmt an diesem Logo nicht?", "answer": "Blau und Rot sind vertauscht", "accepted": ["Falsche Farben"], "image": "bild-048.webp"},
+        {"id": "falscheslogo-300-3", "value": 300, "question": "Was stimmt an diesem Logo nicht?", "answer": "Rot und Gelb sind vertauscht", "accepted": ["Gespiegelt"], "image": "bild-049.webp"},
+        {"id": "falscheslogo-400-1", "value": 400, "question": "Was stimmt an diesem Logo nicht?", "answer": "Die Bögen stehen auf dem Kopf", "accepted": ["Falsch herum"], "image": "bild-050.webp"},
+        {"id": "falscheslogo-400-2", "value": 400, "question": "Was stimmt an diesem Logo nicht?", "answer": "Die Streifen sind gespiegelt", "accepted": ["Falsche Richtung"], "image": "bild-051.webp"},
+        {"id": "falscheslogo-400-3", "value": 400, "question": "Was stimmt an diesem Logo nicht?", "answer": "Rot und Blau sind vertauscht", "accepted": ["Falsche Farben"], "image": "bild-052.webp"},
+        {"id": "falscheslogo-500-1", "value": 500, "question": "Was stimmt an diesem Logo nicht?", "answer": "Orange und Gelb sind vertauscht", "accepted": ["Falsche Farben"], "image": "bild-053.webp"},
+        {"id": "falscheslogo-500-2", "value": 500, "question": "Was stimmt an diesem Logo nicht?", "answer": "Gelb und Grün sind vertauscht", "accepted": ["Gespiegelt"], "image": "bild-054.webp"},
+        {"id": "falscheslogo-500-3", "value": 500, "question": "Was stimmt an diesem Logo nicht?", "answer": "Rot gehört nach oben", "accepted": ["Auf dem Kopf"], "image": "bild-055.webp"}
+      ]
+    }
+  ]
+}

@@ -20,6 +20,10 @@ export interface Table {
   adjusting: boolean
   /** What this player typed into the search field of a long list. */
   search: string
+  /** The group this player looks at in a long list. */
+  group: string
+  /** The colour this player is mixing, from 0 to 1. Not `touched` until they do. */
+  color: { h: number; s: number; v: number; touched: boolean }
   /** The narrator's voice is on, on this PC. */
   voice: boolean
   /** Milliseconds since this view arrived, for running clocks. */
@@ -135,8 +139,8 @@ export function placeCard(i: number, c: Choice | null | undefined, owner: string
 /** One entry of the list the places are filled from. */
 export const choiceCard = (c: Choice, label: string, on: boolean, gone: boolean, full: boolean) =>
   // A picked one stays focusable, so the keyboard does not lose its place. Only the places remove.
-  html`<button class="card topicpick" data-id="${c.id}" aria-label="${label}${gone && ', schon gespielt'}" aria-pressed="${on}" ${on ? html`aria-disabled="true"` : html`data-act="pick"`} ${!on && (gone || full) && html`disabled`}>
-    <strong>${c.name}</strong>${gone && html`<small>Schon gespielt</small>`}
+  html`<button class="card topicpick ${gone && !on && 'is-gone'}" data-id="${c.id}" aria-label="${label}${gone && ', schon gespielt'}" aria-pressed="${on}" ${on ? html`aria-disabled="true"` : html`data-act="pick"`} ${!on && (gone || full) && html`disabled`}>
+    <strong>${on && icons.check}${c.name}</strong>${gone && !on && html`<small>Schon gespielt</small>`}
   </button>`
 
 export const toLobby = html`<button class="primary" data-do="stop">${icons.leave}<span>Zur Lobby</span></button>`

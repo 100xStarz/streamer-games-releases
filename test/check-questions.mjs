@@ -1,8 +1,8 @@
 // Checks the question files. Usage: node test/check-questions.mjs
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 
 const problems = []
-const FULL = { higher: [12, 40], waves: [10, 300], places: [15, 300] }
+const FULL = { pictures: [8, 15], colors: 75, higher: [12, 40], waves: [10, 300], places: [15, 300] }
 const must = (ok, text) => ok || problems.push(text)
 const plain = (s) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
@@ -24,11 +24,11 @@ for (const c of categories) {
 
 const ids = new Set()
 const texts = new Set()
-function check(q) {
+function check(q, repeats = false) {
   const where = `${q.id}:`
   must(q.id && !ids.has(q.id), `${where} missing or duplicate id`)
   must(q.question?.trim() && q.answer?.trim(), `${where} empty field`)
-  must(!texts.has(plain(q.question)), `${where} duplicate question`)
+  must(repeats === true || !texts.has(plain(q.question)), `${where} duplicate question`)
   must(q.question.endsWith('?'), `${where} no question mark`)
   must(q.question.length <= 120, `${where} ${q.question.length} characters`)
   must(Array.isArray(q.accepted) && q.accepted.every((a) => a.trim() && a !== q.answer), `${where} bad alternatives`)
@@ -37,7 +37,7 @@ function check(q) {
   ids.add(q.id)
   texts.add(plain(q.question))
 }
-all.forEach(check)
+for (const q of all) check(q)
 
 const { topics } = JSON.parse(readFileSync(new URL('../src/games/punktewand/topics.json', import.meta.url), 'utf8'))
 const topicIds = new Set(topics.map((t) => t.id))
@@ -50,12 +50,55 @@ for (const t of topics) {
   for (const c of t.categories) {
     must(c.name.split(/[\s-]/).every((w) => w.length <= 14), `${t.name}, ${c.name}: too long for a board column`)
     must(c.questions.map((q) => q.value).join() === '100,100,100,200,200,200,300,300,300,400,400,400,500,500,500', `${t.name}, ${c.name}: wrong values`)
-    c.questions.forEach(check)
+    for (const q of c.questions) check(q)
   }
 }
 
-const columnIds = [...categories, ...topics.flatMap((t) => t.categories)].map((c) => c.id)
-must(columnIds.length === 354 && new Set(columnIds).size === 354, '354 columns with ids of their own expected')
+const game = new URL('../src/games/punktewand/', import.meta.url)
+const { categories: pictured } = JSON.parse(readFileSync(new URL('pictures.json', game), 'utf8'))
+must(pictured.length === FULL.pictures[0], `${FULL.pictures[0]} picture categories expected, found ${pictured.length}`)
+for (const c of pictured) {
+  must(c.questions.length === FULL.pictures[1], `${c.name}: ${c.questions.length} questions`)
+  for (const v of [100, 200, 300, 400, 500]) must(c.questions.filter((q) => q.value === v).length === 3, `${c.name}: not 3 questions for ${v}`)
+  const answers = c.questions.map((q) => plain(q.answer))
+  answers.forEach((a, i) => must(answers.indexOf(a) === i, `${c.name}: answer used twice: ${a}`))
+  // Many ask the same about another picture.
+  for (const q of c.questions) check(q, true)
+}
+const images = pictured.flatMap((c) => c.questions.map((q) => q.image))
+const credits = JSON.parse(readFileSync(new URL('images/credits.json', game), 'utf8'))
+const files = readdirSync(new URL('images/', game)).filter((f) => f !== 'credits.json')
+must(new Set(images).size === images.length, 'a picture is used twice')
+must(files.length === images.length, `${files.length} picture files for ${images.length} questions`)
+for (const name of images) {
+  must(/^bild-\d{3}\.webp$/.test(name), `${name}: not a neutral name`)
+  if (!files.includes(name)) { problems.push(`${name} is missing`); continue }
+  const data = readFileSync(new URL(`images/${name}`, game))
+  must(data.length <= 120 * 1024, `${name}: ${Math.round(data.length / 1024)} KB`)
+  // A plain WebP: 14 bits each for width and height behind the start code.
+  must(data.toString('latin1', 0, 4) === 'RIFF' && data.toString('latin1', 8, 16) === 'WEBPVP8 ', `${name}: no plain WebP`)
+  const [w, h] = [data.readUInt16LE(26) & 0x3fff, data.readUInt16LE(28) & 0x3fff]
+  must(w <= 1280 && h <= 720 && (w >= 640 || h >= 640), `${name}: ${w}x${h}`)
+  const c = credits[name]
+  must(c?.author && /^(CC0|Public Domain|CC BY(-SA)? \d\.\d)$/.test(c.license) && URL.canParse(c.source) && (c.license === 'Public Domain' || URL.canParse(c.licenseUrl)), `${name}: credit missing or incomplete`)
+}
+must(Object.keys(credits).every((name) => files.includes(name)), 'a credit without a picture')
+const readme = readFileSync(new URL('../README.txt', import.meta.url), 'utf8')
+for (const [name, c] of Object.entries(credits)) must(readme.includes(`${name.slice(0, 8)}: ${c.author}, ${c.license}, ${c.source}`), `${name}: not credited in README.txt`)
+
+const { tasks } = JSON.parse(readFileSync(new URL('colors.json', game), 'utf8'))
+const shapes = readFileSync(new URL('shapes.ts', game), 'utf8')
+must(tasks.length === FULL.colors, `${FULL.colors} colour tasks expected, found ${tasks.length}`)
+for (const v of [100, 200, 300, 400, 500]) must(tasks.filter((t) => t.value === v).length === FULL.colors / 5, `not ${FULL.colors / 5} colour tasks for ${v}`)
+for (const t of tasks) {
+  check({ ...t, answer: t.target, accepted: [] })
+  must(/^#[0-9A-F]{6}$/.test(t.target), `${t.id}: target ${t.target}`)
+  must(shapes.includes(`\n  ${t.shape}: html`), `${t.id}: no shape ${t.shape}`)
+  must(t.source?.startsWith('https://') && URL.canParse(t.source) && t.measured?.trim(), `${t.id}: source or what was measured is missing`)
+}
+
+const columnIds = [...categories, ...pictured, ...topics.flatMap((t) => t.categories)].map((c) => c.id)
+must(columnIds.length === 362 && new Set(columnIds).size === 362, '362 columns with ids of their own expected')
 
 const wackel = JSON.parse(readFileSync(new URL('../src/games/wackelkandidat/questions.json', import.meta.url), 'utf8')).questions
 must(wackel.length === 1500, `1500 Wackelkandidat questions expected, found ${wackel.length}`)

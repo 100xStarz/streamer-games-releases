@@ -5,7 +5,8 @@ import { gleicheWelleScreen, gleicheWelleSound } from './gleichewelle/screen.ts'
 import { HoeherTiefer } from './hoehertiefer/rules.ts'
 import type { HoeherTieferView } from './hoehertiefer/rules.ts'
 import { hoeherTieferScreen, hoeherTieferSound } from './hoehertiefer/screen.ts'
-import { Punktewand, punktewandTopics } from './punktewand/rules.ts'
+import { ownQuestions } from './punktewand/own.ts'
+import { Punktewand } from './punktewand/rules.ts'
 import type { PunktewandView } from './punktewand/rules.ts'
 import { punktewandScreen, punktewandSound } from './punktewand/screen.ts'
 import { StadtLandFluss } from './stadtlandfluss/rules.ts'
@@ -22,10 +23,9 @@ export const games: Game[] = [
   {
     id: 'punktewand',
     title: 'Punktewand',
-    tagline: 'Sechs Kategorien, dreißig Felder. Wer dran ist, antwortet zuerst, dann wird gebuzzert.',
+    tagline: 'Fünf Kategorien nach Wahl und der Farbtreffer. Wer dran ist, antwortet zuerst, dann wird gebuzzert.',
     cover: new URL('./punktewand/cover.webp', import.meta.url).href,
-    topics: punktewandTopics,
-    start: (used, seats, topicId, changed) => new Punktewand(used, seats, topicId, changed),
+    start: (used, seats, changed) => new Punktewand(used, seats, changed, ownQuestions()),
     screen: (view, table) => punktewandScreen(view as PunktewandView, table),
     sound: (before, after) => punktewandSound(before as PunktewandView, after as PunktewandView),
   },
@@ -45,7 +45,7 @@ export const games: Game[] = [
     cover: new URL('./werwoelfe/cover.webp', import.meta.url).href,
     undirected: true,
     min: WOLVES_MIN,
-    start: (_used, seats, _topicId, changed) => new Werwoelfe(seats, changed),
+    start: (_used, seats, changed) => new Werwoelfe(seats, changed),
     screen: (view, table) => werwoelfeScreen(view as WerwoelfeView, table),
     line: (view) => {
       const { line } = view as WerwoelfeView
@@ -60,7 +60,7 @@ export const games: Game[] = [
     undirected: true,
     min: 1,
     // The tests have no storage.
-    start: (_used, seats, _topicId, changed) => new HoeherTiefer(seats, changed, (globalThis.localStorage as Storage | undefined) ?? {}),
+    start: (_used, seats, changed) => new HoeherTiefer(seats, changed, (globalThis.localStorage as Storage | undefined) ?? {}),
     screen: (view, table) => hoeherTieferScreen(view as HoeherTieferView, table),
     sound: (before, after, you) => hoeherTieferSound(before as HoeherTieferView, after as HoeherTieferView, you),
   },
@@ -71,7 +71,7 @@ export const games: Game[] = [
     cover: new URL('./gleichewelle/cover.webp', import.meta.url).href,
     undirected: true,
     min: WAVE_MIN,
-    start: (used, seats, _topicId, changed) => new GleicheWelle(used, seats, changed),
+    start: (used, seats, changed) => new GleicheWelle(used, seats, changed),
     screen: (view, table) => gleicheWelleScreen(view as GleicheWelleView, table),
     sound: (before, after) => gleicheWelleSound(before as GleicheWelleView, after as GleicheWelleView),
   },
@@ -82,7 +82,7 @@ export const games: Game[] = [
     cover: new URL('./stadtlandfluss/cover.webp', import.meta.url).href,
     undirected: true,
     min: 2,
-    start: (_used, seats, _topicId, changed) => new StadtLandFluss(seats, changed),
+    start: (_used, seats, changed) => new StadtLandFluss(seats, changed),
     screen: (view, table) => stadtLandFlussScreen(view as StadtLandFlussView, table),
     sound: (before, after) => stadtLandFlussSound(before as StadtLandFlussView, after as StadtLandFlussView),
   },

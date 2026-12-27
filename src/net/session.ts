@@ -3,6 +3,7 @@ import type { DataConnection } from 'peerjs'
 import { Host } from './host.ts'
 import type { Conn } from './host.ts'
 import { log, trace } from './log.ts'
+import { takePicture } from './pictures.ts'
 import { makeCode, PROTOCOL } from './protocol.ts'
 import type { Intent, LobbyView, Profile, ToClient } from './protocol.ts'
 
@@ -70,7 +71,10 @@ export function openLobby(me: Profile, events: Events): Session {
       events.onPeer(peer)
       local = {
         peerId: peer.id,
-        send: (m) => m.t === 'state' && !ended && events.onState(structuredClone(m.view), m.you),
+        send: (m) => {
+          if (m.t === 'picture') takePicture(m)
+          else if (m.t === 'state' && !ended) events.onState(structuredClone(m.view), m.you)
+        },
         close() {},
       }
       host.receive(local, { t: 'hello', v: PROTOCOL, ...me })
@@ -152,7 +156,8 @@ export function joinLobby(code: string, me: Profile, events: Events): Session {
     if (m.t === 'state') {
       joined = online = true
       events.onState(m.view, m.you)
-    } else if (m.t === 'reject') finish(m.reason)
+    } else if (m.t === 'picture') takePicture(m)
+    else if (m.t === 'reject') finish(m.reason)
     else finish('Lobby beendet')
   }
 

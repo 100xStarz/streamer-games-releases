@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, net, protocol, session } from 'electron'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { answerPictures } from './pictures.ts'
 import { answerUpdate } from './update.ts'
 
 const ORIGIN = 'app://couchrunde'
@@ -47,6 +48,7 @@ if (!app.requestSingleInstanceLock()) {
     protocol.handle('app', (request) => {
       const url = new URL(request.url)
       if (url.host === 'couchrunde' && url.pathname === '/update') return answerUpdate(request.method)
+      if (url.host === 'couchrunde' && url.pathname.startsWith('/pictures/')) return answerPictures(path.join(app.getPath('documents'), 'Streamer Games Bilder'), url.pathname)
       const file = path.join(DIST, decodeURIComponent(url.pathname))
       if (url.host !== 'couchrunde' || !file.startsWith(DIST + path.sep)) return new Response(null, { status: 404 })
       return net.fetch(pathToFileURL(file).href)

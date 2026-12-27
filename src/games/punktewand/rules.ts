@@ -1,15 +1,22 @@
 import { shuffled } from '../game.ts'
-import type { Running, Seats, Timer, Topic, UsedQuestions } from '../game.ts'
+import type { Running, Seats, Timer, UsedQuestions } from '../game.ts'
 import { Clock } from '../shared.ts'
+import { distance, fromHex, isColor, matchOf } from './color.ts'
+import colorBank from './colors.json' with { type: 'json' }
+import type { OwnQuestion } from './own.ts'
+import pictureBank from './pictures.json' with { type: 'json' }
 import bank from './questions.json' with { type: 'json' }
 import topicBank from './topics.json' with { type: 'json' }
 
 const { topics } = topicBank
 
 export const VALUES = [100, 200, 300, 400, 500]
-export const CATEGORY_COUNT = 6
+/** How many the table picks. The column after them is always the colour game. */
+export const CATEGORY_COUNT = 5
+export const COLOR_NAME = 'Farbtreffer'
 const BUZZ_MS = 5_000
 const ANSWER_MS = 4_000
+const COLOR_MS = 25_000
 
 export interface Question {
   id: string
@@ -17,7 +24,21 @@ export interface Question {
   question: string
   answer: string
   accepted: string[]
+  /** File in images/, or a random name for one of the host's own. It says nothing about the answer. */
+  image?: string
 }
+/** Everyone picks the colour of something, the closest one gets the points. */
+interface ColorTask {
+  id: string
+  value: number
+  question: string
+  target: string
+  /** What is drawn in the picked colour. */
+  shape: string
+  source: string
+  measured: string
+}
+type Kind = 'picture' | 'color' | null
 export interface Category {
   id: string
   name: string
@@ -26,33 +47,28 @@ export interface Category {
   questions: Question[]
 }
 
-/** Everything "Gemischt" offers: the mixed categories, then the columns of all topics. */
-export const columns: Category[] = [...bank.categories, ...topics.flatMap((t) => t.categories.map((c) => ({ ...c, topic: t.name })))]
+/** Everything the table can pick from: the mixed categories, the ones with pictures, then the columns of all topics. */
+export const columns: Category[] = [...bank.categories, ...pictureBank.categories, ...topics.flatMap((t) => t.categories.map((c) => ({ ...c, topic: t.name })))]
 
-/** In "Gemischt" the table picks six columns. Every other topic is one whole wall. */
-export const punktewandTopics = (used: UsedQuestions): Topic[] =>
-  [{ id: 'mix', name: 'Gemischt', group: '', categories: columns }, ...topics].map(({ id, name, group, categories }) => {
-    const all = categories.flatMap((c) => c.questions)
-    return { id, name, group, left: all.filter((q) => !used.has(q.id)).length, total: all.length }
-  })
+const isPicture = (id: string) => pictureBank.categories.some((c) => c.id === id)
+const tasks: ColorTask[] = colorBank.tasks
 
 /** What one player may see. `secret` is only ever filled for the director. */
 export interface PunktewandView {
-  phase: 'setup' | 'board' | 'question' | 'ranking'
+  phase: 'setup' | 'board' | 'question' | 'color' | 'ranking'
   directorId: string | null
   /** Whose turn it is: they choose a tile and answer first. Null when nobody can. */
   turnId: string | null
-  /** Name of the chosen topic, null for a mixed wall. */
-  topic: string | null
-  /** Only during setup: the six places, and the ids of columns where a value has no unasked question left. */
+  /** Only during setup: the places to fill, and the ids of columns where a value has no unasked question left. */
   setup: { places: (Place | null)[]; played: string[] } | null
-  /** `topic` is null for mixed categories, and in a game about a single topic. */
-  categories: { name: string; topic: string | null; open: boolean[] }[]
+  /** `topic` is null for mixed categories. */
+  categories: { name: string; topic: string | null; kind: Kind; open: boolean[] }[]
   scores: { id: string; score: number }[]
   question: {
     category: number
     value: number
     text: string
+    image: string | null
     /** Filled for everyone once the director reveals it. */
     answer: string | null
     /** Closed while the turn player answers, who is `buzzed` from the start. */
@@ -63,13 +79,28 @@ export interface PunktewandView {
     /** Nobody buzzed in time, so the answer shows and the wall comes back by itself. */
     timeUp: boolean
   } | null
-  /** Runs while the buzzers are open. */
+  color: {
+    category: number
+    value: number
+    text: string
+    shape: string
+    /** Who has decided. Nobody but the host's app knows on what. */
+    locked: string[]
+    /** This player's own pick. Null for whoever does not take part: the director, and who already saw the colour. */
+    mine: { value: number | null; locked: boolean } | null
+    /** Only for the director, and for everyone once the round is over. */
+    target: string | null
+    measured: string | null
+    /** After the round, the closest first. */
+    picks: { id: string; value: number; match: number; won: boolean }[] | null
+  } | null
+  /** Runs while the buzzers are open, or while everyone picks a colour. */
   timer: Timer | null
   canUndo: boolean
   secret: { answer: string; accepted: string[] } | null
 }
 
-/** A column in one of the six places. `by` is null when it was drawn, or when that person was removed. */
+/** A column in one of the places. `by` is null when it was drawn, or when that person was removed. */
 export interface Place {
   id: string
   by: string | null
@@ -86,61 +117,70 @@ interface Open {
   timeUp: boolean
 }
 
+interface Round {
+  task: ColorTask
+  category: number
+  picks: Map<string, { value: number; locked: boolean }>
+  /** Who directed while the round was open, and so knows the colour. */
+  knows: Set<string>
+  /** Who was closest, once the round is over. */
+  winners: string[] | null
+}
+
 interface Ruling {
-  playerId: string
+  playerIds: string[]
   points: number
-  question: Open
-  /** As they were before the ruling. */
-  buzzers: Open['buzzers']
+  /** What was ruled on, with the buzzers as they were before. */
+  of: { question: Open; buzzers: Open['buzzers'] } | { round: Round }
 }
 
 export class Punktewand implements Running {
   private phase: PunktewandView['phase'] = 'setup'
   private places: (Place | null)[] = Array(CATEGORY_COUNT).fill(null)
-  private wall: { name: string; topic: string | null; cells: (Question | null)[] }[] = []
+  private wall: { name: string; topic: string | null; kind: Kind; cells: (Question | ColorTask | null)[] }[] = []
   /** Players without an entry have 0 points, so latecomers can simply join in. */
   private scores = new Map<string, number>()
   private question: Open | null = null
+  private round: Round | null = null
   private rulings: Ruling[] = []
   private used: UsedQuestions
-  private topic: string | null = null
   private turnId: string | null = null
   /** Everyone in seat order while the turn player was last at the table, so a removed one still has a place in it. */
   private order: string[] = []
   private seats: Seats
   private clock: Clock
   /** What the clock is running for. */
-  private wait: 'buzz' | 'answer' | null = null
+  private wait: 'buzz' | 'answer' | 'color' | null = null
 
-  constructor(used: UsedQuestions, seats: Seats, topicId: string | null, changed: () => void) {
+  /** Like the shared list, with the host's own pictures in it. */
+  private columns: Category[]
+
+  constructor(used: UsedQuestions, seats: Seats, changed: () => void, own: OwnQuestion[] = []) {
+    this.columns = columns.map((c) => ({ ...c, questions: [...own.filter((q) => q.category === c.id), ...c.questions] }))
     this.used = used
     this.seats = seats
     this.clock = new Clock(changed)
-    const topic = topics.find((t) => t.id === topicId)
-    if (!topic) return
-    this.topic = topic.name
-    this.build(topic.categories)
   }
 
   view(id: string, seats: Seats): PunktewandView {
     this.settle(seats)
     const { directorId, ids } = seats
-    const q = this.question
+    const { question: q, round } = this
     return {
       phase: this.phase,
       directorId,
       turnId: this.turnId,
-      topic: this.topic,
       setup:
         this.phase === 'setup'
-          ? { places: this.places, played: columns.filter((c) => !this.isFresh(c)).map((c) => c.id) }
+          ? { places: this.places, played: this.columns.filter((c) => !this.isFresh(c)).map((c) => c.id) }
           : null,
-      categories: this.wall.map((c) => ({ name: c.name, topic: c.topic, open: c.cells.map((x) => x !== null) })),
+      categories: this.wall.map((c) => ({ name: c.name, topic: c.topic, kind: c.kind, open: c.cells.map((x) => x !== null) })),
       scores: ids.filter((x) => x !== directorId).map((x) => ({ id: x, score: this.scores.get(x) ?? 0 })),
       question: q && {
         category: q.category,
         value: q.source.value,
         text: q.source.question,
+        image: q.source.image ?? null,
         answer: q.revealed ? q.source.answer : null,
         buzzers: q.buzzers,
         buzzed: q.buzzed,
@@ -148,10 +188,37 @@ export class Punktewand implements Running {
         solvedBy: q.solvedBy,
         timeUp: q.timeUp,
       },
+      color: round && this.colorView(round, id, seats),
       timer: this.clock.timer,
       canUndo: this.rulings.length > 0,
       secret: q && id === directorId ? { answer: q.source.answer, accepted: q.source.accepted } : null,
     }
+  }
+
+  private colorView({ task, category, picks, knows, winners }: Round, id: string, { directorId, ids }: Seats): PunktewandView['color'] {
+    const own = picks.get(id)
+    const target = fromHex(task.target)
+    const shown = winners !== null || id === directorId
+    return {
+      category,
+      value: task.value,
+      text: task.question,
+      shape: task.shape,
+      locked: ids.filter((x) => picks.get(x)?.locked),
+      mine: knows.has(id) ? null : { value: own?.value ?? null, locked: own?.locked ?? false },
+      target: shown ? task.target : null,
+      measured: shown ? task.measured : null,
+      picks: winners && [...picks]
+        .filter(([x]) => ids.includes(x))
+        .map(([x, { value }]) => ({ id: x, value, far: distance(value, target), won: winners.includes(x) }))
+        .sort((a, b) => a.far - b.far)
+        .map(({ far, ...pick }) => ({ ...pick, match: matchOf(far) })),
+    }
+  }
+
+  picture() {
+    const source = this.question?.source
+    return source && 'data' in source ? { name: source.image!, data: (source as OwnQuestion).data } : null
   }
 
   act(id: string, raw: unknown, seats: Seats): boolean {
@@ -161,8 +228,9 @@ export class Punktewand implements Running {
     if (m.a === 'buzz') return id !== seats.directorId && seats.ids.includes(id) && this.buzz(id)
     if (m.a === 'pick') return this.phase === 'setup' && this.pick(id, m.id)
     if (m.a === 'unpick') return this.phase === 'setup' && this.unpick(id, m.id, id === seats.directorId)
+    if (m.a === 'color' || m.a === 'lock') return id !== seats.directorId && seats.ids.includes(id) && this.choose(id, m.value, m.a === 'lock')
     if (id !== seats.directorId) return false
-    const q = this.question
+    const { question: q, round } = this
     switch (m.a) {
       case 'shuffle':
         return this.phase === 'setup' && this.shuffle()
@@ -180,6 +248,7 @@ export class Punktewand implements Running {
       case 'wrong':
         return !!q?.buzzed && this.rule(q, q.buzzed, m.a === 'right')
       case 'reveal':
+        if (round && !round.winners) return this.finish(round)
         if (!q || q.revealed) return false
         q.revealed = true
         q.buzzed = null
@@ -187,9 +256,9 @@ export class Punktewand implements Running {
         return true
       // Skipping gives up on an unanswered question, closing leaves a finished one. Both use up the tile.
       case 'skip':
-        return !!q && !isDone(q) && this.close(seats)
+        return !!(q ? !isDone(q) : round && !round.winners) && this.close(seats)
       case 'close':
-        return !!q && isDone(q) && this.close(seats)
+        return !!(q ? isDone(q) : round?.winners) && this.close(seats)
       case 'score': {
         const { id: who, delta } = m
         if (this.phase === 'setup' || typeof who !== 'string' || who === seats.directorId || !seats.ids.includes(who)) return false
@@ -201,7 +270,7 @@ export class Punktewand implements Running {
         return this.undo()
       case 'end':
         if (this.phase === 'setup' || this.phase === 'ranking') return false
-        if (q) this.close(seats)
+        if (q || round) this.close(seats)
         this.phase = 'ranking'
         return true
       case 'resume':
@@ -233,6 +302,13 @@ export class Punktewand implements Running {
       q.buzzed = null
       q.buzzers = 'open'
     }
+    const { round } = this
+    if (round && !round.winners) {
+      if (seats.directorId) round.knows.add(seats.directorId)
+      for (const id of round.picks.keys()) if (!seats.ids.includes(id) || round.knows.has(id)) round.picks.delete(id)
+      const deciding = seats.online.filter((id) => !round.knows.has(id))
+      if (seats.online.includes(seats.directorId!) && deciding.length && deciding.every((id) => round.picks.get(id)?.locked)) this.finish(round)
+    }
     if (this.phase === 'board' && !(plays(this.turnId) && seats.online.includes(this.turnId!))) this.advance(seats)
     if (this.turnId && seats.ids.includes(this.turnId)) this.order = seats.ids
     this.runClock()
@@ -240,9 +316,11 @@ export class Punktewand implements Running {
 
   /** Every change is followed by a view, so the clock only has to follow the state. */
   private runClock() {
-    const { question: q, seats } = this
+    const { question: q, round, seats } = this
     const wait =
-      !q || !seats.online.includes(seats.directorId!) ? null
+      !seats.online.includes(seats.directorId!) ? null
+      : round && !round.winners ? 'color'
+      : !q ? null
       : q.timeUp ? 'answer'
       : !isDone(q) && q.buzzers === 'open' && !q.buzzed ? 'buzz'
       : null
@@ -250,6 +328,7 @@ export class Punktewand implements Running {
     this.pause()
     this.wait = wait
     if (wait === 'buzz') this.clock.start(BUZZ_MS, () => Object.assign(q!, { revealed: true, timeUp: true, buzzers: 'closed' }))
+    if (wait === 'color') this.clock.start(COLOR_MS, () => this.finish(round!))
     if (wait === 'answer') this.clock.start(ANSWER_MS, () => this.close(this.seats), false)
   }
 
@@ -266,7 +345,7 @@ export class Punktewand implements Running {
 
   /** Only adds, so two people who click the same column at once do not cancel each other out. */
   private pick(by: string, id: unknown) {
-    const column = columns.find((c) => c.id === id)
+    const column = this.columns.find((c) => c.id === id)
     const free = this.places.indexOf(null)
     if (!column || free < 0 || !this.isFresh(column) || this.places.some((p) => p?.id === id)) return false
     this.places[free] = { id: column.id, by }
@@ -283,7 +362,7 @@ export class Punktewand implements Running {
   /** Keeps what people picked and draws the other places again. */
   private shuffle() {
     const kept = this.places.map((p) => (p?.by ? p : null))
-    const pool = shuffled(columns.filter((c) => this.isFresh(c) && !kept.some((p) => p?.id === c.id)))
+    const pool = shuffled(this.columns.filter((c) => this.isFresh(c) && !kept.some((p) => p?.id === c.id)))
     this.places = kept.map((p) => {
       const drawn = p ? undefined : pool.pop()
       return drawn ? { id: drawn.id, by: null } : p
@@ -293,17 +372,24 @@ export class Punktewand implements Running {
 
   private begin() {
     if (this.places.includes(null)) return false
-    this.build(this.places.map((p) => columns.find((c) => c.id === p!.id)!))
+    this.build(this.places.map((p) => this.columns.find((c) => c.id === p!.id)!))
     return true
   }
 
-  /** Tiles without an unasked question start empty, so a topic goes on where it was left. */
   private build(picked: Category[]) {
+    const unused = <T extends Question | ColorTask>(list: T[], v: number) => {
+      const left = shuffled(list.filter((q) => q.value === v && !this.used.has(q.id)))
+      return left.find((q) => 'data' in q) ?? left[0]
+    }
     this.wall = picked.map((c) => ({
       name: c.name,
       topic: c.topic ?? null,
-      cells: VALUES.map((v) => shuffled(c.questions.filter((q) => q.value === v && !this.used.has(q.id)))[0] ?? null),
+      kind: isPicture(c.id) ? 'picture' : null,
+      cells: VALUES.map((v) => unused(c.questions, v) ?? null),
     }))
+    // This column can not be swapped for a fresh one, so it starts over with what was played longest ago.
+    const oldest = (v: number) => this.used.order().flatMap((id) => tasks.find((t) => t.id === id && t.value === v) ?? [])[0]
+    this.wall.push({ name: COLOR_NAME, topic: null, kind: 'color', cells: VALUES.map((v) => unused(tasks, v) ?? oldest(v) ?? null) })
     this.phase = 'board'
   }
 
@@ -316,6 +402,11 @@ export class Punktewand implements Running {
     if (!column || !source) return false
     column.cells[row] = null
     this.used.add(source.id)
+    if ('target' in source) {
+      this.round = { task: source, category: category as number, picks: new Map(), knows: new Set(), winners: null }
+      this.phase = 'color'
+      return true
+    }
     this.question = {
       source, category: category as number, revealed: false, buzzers: 'closed', buzzed: this.turnId, lockedOut: [], solvedBy: null, timeUp: false,
     }
@@ -330,10 +421,31 @@ export class Punktewand implements Running {
     return true
   }
 
+  /** A colour someone tries out. Only locking it is news for the others. */
+  private choose(id: string, value: unknown, locked: boolean) {
+    const { round } = this
+    if (!round || round.winners || round.knows.has(id) || round.picks.get(id)?.locked || !isColor(value)) return false
+    round.picks.set(id, { value, locked })
+    return locked
+  }
+
+  /** The last colours count, locked or not. */
+  private finish(round: Round) {
+    const target = fromHex(round.task.target)
+    const far = [...round.picks].map(([id, { value }]) => ({ id, d: distance(value, target) }))
+    const best = Math.min(...far.map((x) => x.d))
+    round.winners = far.filter((x) => x.d === best).map((x) => x.id)
+    if (round.winners.length) this.award(round.winners, round.task.value, { round })
+    return true
+  }
+
+  private award(playerIds: string[], points: number, of: Ruling['of']) {
+    this.rulings.push({ playerIds, points, of })
+    for (const id of playerIds) this.add(id, points)
+  }
+
   private rule(q: Open, playerId: string, right: boolean) {
-    const points = right ? q.source.value : -q.source.value
-    this.rulings.push({ playerId, points, question: q, buzzers: q.buzzers })
-    this.add(playerId, points)
+    this.award([playerId], right ? q.source.value : -q.source.value, { question: q, buzzers: q.buzzers })
     q.buzzed = null
     if (right) {
       q.solvedBy = playerId
@@ -348,22 +460,28 @@ export class Punktewand implements Running {
   private undo() {
     const last = this.rulings.pop()
     if (!last) return false
-    this.add(last.playerId, -last.points)
+    for (const id of last.playerIds) this.add(id, -last.points)
+    if ('round' in last.of) {
+      last.of.round.winners = []
+      return true
+    }
     const q = this.question
     // Buzzers that stay open get their full time again.
     if (this.wait === 'buzz') this.pause()
     // The question is still open: the same player is up for a new ruling. Otherwise only the points go back.
-    if (q === last.question && !q.revealed) {
+    if (q === last.of.question && !q.revealed) {
       q.solvedBy = null
-      q.lockedOut = q.lockedOut.filter((x) => x !== last.playerId)
-      q.buzzers = last.buzzers
-      q.buzzed = last.playerId
+      const [playerId] = last.playerIds
+      q.lockedOut = q.lockedOut.filter((x) => x !== playerId)
+      q.buzzers = last.of.buzzers
+      q.buzzed = playerId!
     }
     return true
   }
 
   private close(seats: Seats) {
     this.question = null
+    this.round = null
     this.advance(seats)
     this.phase = this.isPlayed() ? 'ranking' : 'board'
     return true

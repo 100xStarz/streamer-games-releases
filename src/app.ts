@@ -6,6 +6,8 @@ import './games/werwoelfe/screen.css'
 import './games/hoehertiefer/screen.css'
 import './games/gleichewelle/screen.css'
 import './games/stadtlandfluss/screen.css'
+import { fromHsv, toHsv } from './games/punktewand/color.ts'
+import { loadOwn } from './games/punktewand/own.ts'
 import type { PunktewandView } from './games/punktewand/rules.ts'
 import { canBuzz } from './games/punktewand/screen.ts'
 import type { Timer } from './games/game.ts'
@@ -22,7 +24,7 @@ import { choiceOf } from './ui/choices.ts'
 import type { Choice, Send, Setup } from './ui/choices.ts'
 import { html, render } from './ui/dom.ts'
 import { icons, logo } from './ui/icons.ts'
-import { library, topicWall } from './ui/library.ts'
+import { library } from './ui/library.ts'
 import { hush, play, speak } from './ui/sounds.ts'
 import { backButton, face, nameTag, roster, seats, secondsLeft } from './ui/table.ts'
 import type { Table } from './ui/table.ts'
@@ -61,7 +63,7 @@ let adjusting = false
 /** The narrator's last line, so none is played twice. */
 let heard = 0
 /** What the host is looking through. Everyone else is always in the lobby room. */
-type Shelf = 'games' | 'topics' | null
+type Shelf = 'games' | null
 let browsing: Shelf = null
 /** The screens the host came through, and this player's own choices in the setup. The newest is last. */
 let trail: Shelf[] = []
@@ -73,6 +75,12 @@ let backTimer = 0
 let leaveAsked = 0
 /** What this player typed to filter a long list. */
 let search = ''
+/** The group of the long list this player looks at. */
+let group = ''
+/** Everyone starts to mix at the same grey. */
+const GREY: Table['color'] = { h: 0, s: 0, v: 0.5, touched: false }
+let color = GREY
+let colorTimer = 0
 /** The form that got the focus when it appeared. */
 let form: HTMLFormElement | null = null
 let draftTimer = 0
@@ -160,15 +168,14 @@ function homeScreen() {
 const setupOf = (v: LobbyView) => v.game as Setup
 const stageOf = (v: LobbyView | null) => (!v?.game ? 'lobby' : setupOf(v).phase === 'setup' ? 'setup' : 'game')
 const listOpen = () => !!root.querySelector('.roster:popover-open')
-/** Another game may have no topics to go back to. */
-const lastScreen = (v: LobbyView) => trail.findLastIndex((s) => s !== browsing && (s !== 'topics' || v.topics.length > 0))
+const lastScreen = () => trail.findLastIndex((s) => s !== browsing)
 const lastChoice = (v: LobbyView) => picked.findLastIndex((c) => c.fits(setupOf(v), v.players.filter((p) => p.connected).length))
 
 /** What the back button would do now. */
 function nextBack(v: LobbyView) {
   if (listOpen()) return 'list'
   if (adjusting) return 'adjust'
-  if (!v.game) return lastScreen(v) < 0 ? 'leave' : 'screen'
+  if (!v.game) return lastScreen() < 0 ? 'leave' : 'screen'
   if (stageOf(v) === 'game') return null
   if (lastChoice(v) >= 0) return 'choice'
   return v.hostId === you || (v.directorId === you && !gameOf(v)?.undirected) ? 'stop' : null
@@ -193,7 +200,7 @@ function back(v: LobbyView) {
       adjusting = false
       break
     case 'screen': {
-      const at = lastScreen(v)
+      const at = lastScreen()
       browsing = trail[at]!
       trail.length = at
       break
@@ -231,7 +238,7 @@ const goBack = (v: LobbyView) => {
   return backButton(!!step, asking, step === 'list')
 }
 
-const table = (v: LobbyView): Table => ({ you, players: v.players, back: goBack(v), live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, search, voice: store.voice !== 'off', age: performance.now() - arrived })
+const table = (v: LobbyView): Table => ({ you, players: v.players, back: goBack(v), live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, search, group, color, voice: store.voice !== 'off', age: performance.now() - arrived })
 
 const tools = (v: LobbyView) => html`<div class="tools">
   <button class="quiet" data-do="cam" aria-pressed="${!!cams.own}" ${camBusy && html`disabled`}>${cams.own ? icons.cam : icons.camOff}<span>${cams.own ? 'Kamera an' : 'Kamera aus'}</span></button>
@@ -257,7 +264,6 @@ function tile(p: PlayerView, v: LobbyView) {
 
 function startPanel(v: LobbyView) {
   const game = gameOf(v)
-  const topic = v.topics.find((t) => t.id === v.topicId)
   const missing = (game?.min ?? MIN_PLAYERS) - v.players.filter((p) => p.connected).length
   const hint =
     missing > 0
@@ -266,7 +272,7 @@ function startPanel(v: LobbyView) {
         ? null
         : !game.undirected && !v.players.some((p) => p.id === v.directorId && p.connected)
           ? v.hostId === you ? 'Wähle über die Lampe, wer das Spiel leitet.' : 'Der Host vergibt die Spielleitung.'
-          : v.hostId !== you ? 'Der Host startet gleich.' : topic?.left === 0 ? 'Alle Fragen sind gespielt. Wähle ein anderes Thema.' : null
+          : v.hostId !== you ? 'Der Host startet gleich.' : null
   return html`<div class="start">
     ${hint ? html`<p class="hint" role="status">${hint}</p>` : game && html`<button class="primary" data-do="start">Spiel starten</button>`}
     ${v.hostId === you && v.resettable > 0 && html`<button class="quiet" data-do="reset">${icons.restart}<span>${v.resettable} gespielte Fragen zurücksetzen</span></button>`}
@@ -286,20 +292,18 @@ const roomHeader = (v: LobbyView) => html`<header>
 const libraryScreen = (v: LobbyView) => html`<main class="library" data-key="${browsing}">
   ${roomHeader(v)}
   ${errorText('cam')}
-  ${browsing === 'topics' ? topicWall(v.topics, v.topicId, v.players) : library(games, v.players)}
+  ${library(games, v.players)}
 </main>`
 
 function lobbyScreen(v: LobbyView) {
   const game = gameOf(v)
-  const topic = v.topics.find((t) => t.id === v.topicId)
   return html`<main class="lobby" data-key="lobby">
     ${roomHeader(v)}
     ${reconnecting && html`<div class="banner" role="alert">Verbindung zum Host verloren. Neuer Versuch läuft …</div>`}
     <aside class="chosen" aria-label="Spiel">
       ${game
-        ? html`<img class="cover" data-key="${game.id}" src="${game.cover}" alt="${game.title}" /><p class="about">${topic ? html`Thema: <strong>${topic.name}</strong>` : game.tagline}</p>`
+        ? html`<img class="cover" data-key="${game.id}" src="${game.cover}" alt="${game.title}" /><p class="about">${game.tagline}</p>`
         : html`<div class="card cover nocover" data-key="none">${logo}<p>Der Host sucht ein Spiel aus.</p></div>`}
-      ${v.hostId === you && topic && html`<button class="secondary" data-do="topics">${icons.swap}<span>Thema wechseln</span></button>`}
       ${v.hostId === you && html`<button class="secondary" data-do="browse">${icons.swap}<span>Spiel wechseln</span></button>`}
       ${startPanel(v)}
     </aside>
@@ -385,7 +389,13 @@ const events: Events = {
     // The director keeps the correction buttons open, a player's choice ends with the question.
     const asked = (v: LobbyView | null) => (v?.game as { question?: { text: string } | null } | null)?.question?.text
     if (!next.game || next.directorId !== view?.directorId || (next.directorId !== id && asked(next) !== asked(view))) adjusting = false
-    if (!next.game) search = ''
+    if (!next.game) search = group = ''
+    const mixing = (v: LobbyView | null) => (v?.game as PunktewandView | null)?.color
+    const mix = mixing(next)
+    if (mix?.text !== mixing(view)?.text) color = GREY
+    // After a restart the last colour comes back from the host.
+    if (!color.touched && mix?.mine?.value != null) color = { ...toHsv(mix.mine.value), touched: true }
+    const missed = back || view?.paused
     if (stageOf(next) !== stageOf(view)) forget()
     view = next
     arrived = performance.now()
@@ -397,6 +407,7 @@ const events: Events = {
     draw()
     // What was typed while the connection was gone.
     if (back) queueDraft()
+    if (missed) queueColor()
   },
   onLost() {
     reconnecting = true
@@ -501,6 +512,51 @@ function queueDraft() {
   }, 300)
 }
 
+/** The mixed colour goes to the host at most every 100 ms, so it counts even if the time runs out. */
+function queueColor() {
+  if (colorTimer || !color.touched) return
+  colorTimer = window.setTimeout(() => {
+    colorTimer = 0
+    if (color.touched) act({ act: 'color', value: String(fromHsv(color.h, color.s, color.v)) })
+  }, 100)
+}
+
+function mix(change: Partial<typeof color>) {
+  const inside = (n: number) => Math.max(0, Math.min(1, n))
+  const next = { ...color, ...change }
+  color = { h: inside(next.h), s: inside(next.s), v: inside(next.v), touched: true }
+  queueColor()
+  draw()
+}
+
+const mixAt = (e: PointerEvent, knob: HTMLElement) => {
+  const box = knob.getBoundingClientRect()
+  const x = (e.clientX - box.left) / box.width
+  mix(knob.dataset.mix === 'hue' ? { h: x } : { s: x, v: 1 - (e.clientY - box.top) / box.height })
+}
+
+root.addEventListener('pointerdown', (event) => {
+  const e = event as PointerEvent
+  const knob = (e.target as Element).closest<HTMLElement>('[data-mix]')
+  if (!knob || e.button !== 0) return
+  knob.setPointerCapture(e.pointerId)
+  mixAt(e, knob)
+})
+root.addEventListener('pointermove', (event) => {
+  const e = event as PointerEvent
+  const knob = (e.target as Element).closest<HTMLElement>('[data-mix]')
+  if (knob?.hasPointerCapture(e.pointerId)) mixAt(e, knob)
+})
+root.addEventListener('keydown', (event) => {
+  const e = event as KeyboardEvent
+  const kind = (e.target as HTMLElement).dataset.mix
+  const [x, y] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key] ?? [0, 0]
+  if (!kind || (!x && !y)) return
+  e.preventDefault()
+  const step = (e.shiftKey ? 0.1 : 0.01) * (kind === 'hue' ? 0.5 : 1)
+  mix(kind === 'hue' ? { h: color.h + (x! + y!) * step } : { s: color.s + x! * step, v: color.v + y! * step })
+})
+
 // Buzzing counts from the press, not from the release.
 root.addEventListener('pointerdown', (event) => {
   const e = event as PointerEvent
@@ -523,8 +579,8 @@ root.addEventListener('keydown', (event) => {
 
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'Space' || view?.gameId !== 'punktewand' || !view.game) return
-  // Before the start the space bar presses buttons as usual, so columns can be picked with it.
-  if (view.directorId === you || (view.game as PunktewandView).phase === 'setup') return
+  // Without a buzzer the space bar presses buttons as usual.
+  if (view.directorId === you || ['setup', 'color'].includes((view.game as PunktewandView).phase)) return
   // Keeps the space bar from pressing whatever button has the focus.
   e.preventDefault()
   if (!e.repeat && canBuzz(view.game as PunktewandView, you)) act({ act: 'buzz' })
@@ -551,15 +607,13 @@ root.addEventListener('click', (event) => {
     case 'browse':
       browse('games')
       return draw()
-    case 'topics':
-      browse('topics')
-      return draw()
     case 'game':
-      browse(games.find((g) => g.id === id)?.topics ? 'topics' : null)
-      return session?.send({ t: 'game', id })
-    case 'topic':
       browse(null)
-      return session?.send({ t: 'topic', id })
+      return session?.send({ t: 'game', id })
+    case 'group':
+      group = id
+      search = ''
+      return draw()
     case 'start': return session?.send({ t: 'start' })
     case 'stop': return session?.send({ t: 'stop' })
     case 'reset': return session?.send({ t: 'reset' })
@@ -630,6 +684,7 @@ root.addEventListener('submit', (e) => {
   error = null
   screen = 'connecting'
   browsing = joining ? null : 'games'
+  if (!joining) void loadOwn()
   session = joining ? joinLobby(code, { ...profile }, events) : openLobby({ ...profile }, events)
   draw()
 })
