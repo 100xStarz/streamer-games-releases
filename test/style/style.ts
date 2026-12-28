@@ -16,6 +16,7 @@ import waves from '../../src/games/gleichewelle/topics.json' with { type: 'json'
 import { categories as fields } from '../../src/games/stadtlandfluss/rules.ts'
 import type { Answer, StadtLandFlussView } from '../../src/games/stadtlandfluss/rules.ts'
 import { stadtLandFlussScreen } from '../../src/games/stadtlandfluss/screen.ts'
+import { paint } from '../../src/games/punktewand/paint.ts'
 import { punktewandScreen } from '../../src/games/punktewand/screen.ts'
 import paints from '../../src/games/punktewand/colors.json' with { type: 'json' }
 import wackel from '../../src/games/wackelkandidat/questions.json' with { type: 'json' }
@@ -26,6 +27,7 @@ import type { Candidate, WackelkandidatView } from '../../src/games/wackelkandid
 import { werwoelfeScreen } from '../../src/games/werwoelfe/screen.ts'
 import type { Entry, Role, WerwoelfeView } from '../../src/games/werwoelfe/rules.ts'
 import { games } from '../../src/games/registry.ts'
+import { takePicture } from '../../src/net/pictures.ts'
 import { LOOK } from '../../src/net/protocol.ts'
 import type { PlayerView } from '../../src/net/protocol.ts'
 import { html, render } from '../../src/ui/dom.ts'
@@ -124,13 +126,17 @@ const mixedWall: PunktewandView = {
 const pictured: PunktewandView['question'] = { ...asked, category: 3, value: 100, text: 'In welcher Serie steht dieses Sofa?', image: 'bild-001.webp' }
 const wideAnswer = longest(columns.flatMap((c) => c.questions).filter((q) => q.image))
 const longestPicture = columns.flatMap((c) => c.questions).filter((q) => q.image).reduce((a, b) => (b.question.length > a.question.length ? b : a)).question
-const task = paints.tasks.reduce((a, b) => (b.question.length > a.question.length ? b : a))
+// A wide picture, and for "-tall" the tallest one with the longest name.
+const task = paints.tasks.find((t) => t.id === (scene.endsWith('-tall') ? 'farbe-slack' : 'farbe-brasilien'))!
+const files = import.meta.glob<string>('../../src/games/punktewand/colors/*.webp', { eager: true, query: '?inline', import: 'default' })
+for (const [name, kind] of [['grey', 'grau'], ['mask', 'maske'], ['full', 'voll']]) takePicture({ t: 'picture', name: name!, at: 0, data: files[`../../src/games/punktewand/colors/${task.file}-${kind}.webp`]!.split(',')[1]! })
 const mixing: NonNullable<PunktewandView['color']> = {
-  category: 5, value: task.value, text: task.question, shape: task.shape, locked: rivals.filter((_, i) => i % 3 === 1).map((p) => p.id),
-  mine: { value: 0xed8b2b, locked: false }, target: null, measured: null, picks: null,
+  category: 5, value: task.value, pictures: { grey: 'grey', mask: 'mask', full: null }, size: scene.endsWith('-tall') ? [640, 640] : [640, 448], locked: rivals.filter((_, i) => i % 3 === 1).map((p) => p.id),
+  mine: { value: 0xed8b2b, locked: false }, live: null, name: null, target: null, measured: null, picks: null,
 }
-const colored = (part: Partial<typeof mixing>, you = 'p1') => punktewandScreen({ ...wall, phase: 'color', color: { ...mixing, ...part }, timer: part.picks ? null : { total: 25_000, left: 17_000, running: true } }, table(you))
-const seen = { target: task.target, measured: paints.tasks.reduce((a, b) => (b.measured.length > a.measured.length ? b : a)).measured }
+const colored = (part: Partial<typeof mixing>, you = 'p1') => punktewandScreen({ ...wall, phase: 'color', color: { ...mixing, ...part }, timer: part.picks ? null : { total: 30_000, left: 17_000, running: true } }, table(you))
+const seen = { name: task.name, target: task.target, measured: paints.tasks.reduce((a, b) => (b.measured.length > a.measured.length ? b : a)).measured }
+const over = { pictures: { grey: 'grey', mask: 'mask', full: 'full' } }
 const shades = [0xefd52a, 0xf5c33b, 0xe8e04a, 0xd9b01f, 0xc9d63c, 0xf0a030, 0x9bbf3a, 0x808080, 0x3355cc]
 const compared = (won: number) => rivals.map((p, i) => ({ id: p.id, value: shades[i]!, match: [98, 93, 91, 85, 80, 74, 61, 40, 0][i]!, won: i < won }))
 
@@ -298,13 +304,16 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   'setup-search': () => punktewandScreen(some, table('p1')),
   'setup-search-none': () => punktewandScreen(some, table('p1')),
   color: () => colored({}),
+  'color-tall': () => colored({}),
+  'color-result-tall': () => colored({ ...seen, ...over, picks: compared(1) }),
   'color-start': () => colored({ mine: { value: null, locked: false }, locked: [] }),
   'color-locked': () => colored({ mine: { value: 0xed8b2b, locked: true } }),
   'color-knows': () => colored({ mine: null }),
-  'color-director': () => colored({ mine: null, ...seen }, 'p0'),
-  'color-result': () => colored({ ...seen, picks: compared(1) }),
-  'color-result-tie': () => colored({ ...seen, picks: compared(2) }, 'p0'),
-  'color-result-none': () => colored({ ...seen, picks: [] }),
+  'color-director': () => colored({ mine: null, ...seen, live: rivals.slice(1).map((p, i) => ({ id: p.id, value: shades[i]! })) }, 'p0'),
+  'color-director-tall': () => colored({ mine: null, ...seen, live: rivals.slice(1).map((p, i) => ({ id: p.id, value: shades[i]! })) }, 'p0'),
+  'color-result': () => colored({ ...seen, ...over, picks: compared(1) }),
+  'color-result-tie': () => colored({ ...seen, ...over, picks: compared(2) }, 'p0'),
+  'color-result-none': () => colored({ ...seen, ...over, picks: [] }),
   picture: () => punktewandScreen({ ...wall, question: { ...pictured, buzzers: 'closed', buzzed: wall.turnId } }, table('p1')),
   'picture-buzz': () => punktewandScreen({ ...wall, question: { ...pictured, text: longestPicture, image: 'bild-101.webp' }, timer: ring }, table('p1')),
   'picture-solved': () => punktewandScreen({ ...wall, question: { ...pictured, text: 'Was stimmt an diesem Logo nicht?', image: 'bild-016.webp', buzzers: 'closed', answer: wideAnswer.answer, solvedBy: 'p2' } }, table('p1')),
@@ -354,8 +363,10 @@ const [, many, seat] = /^wrong-(all-)?(\d)$/.exec(scene) ?? []
 const view = () => seat
   ? wackelkandidatScreen({ ...(rivals.length > 2 ? voting : wobble), candidates: voting.candidates.map((c, i) => (i === +seat - 1 ? { ...c, results: many ? wrong : wrong.slice(1, 4) } : c)) }, table('p1'))
   : scenes[scene]!()
+const repaint = () => paint(document.querySelector('#app')!, repaint)
 render(document.querySelector('#app')!, view())
-Object.assign(window, { showBack: (state: keyof typeof BACK) => { back = state; render(document.querySelector('#app')!, view()) } })
+repaint()
+Object.assign(window, { repaint, showBack: (state: keyof typeof BACK) => { back = state; render(document.querySelector('#app')!, view()); repaint() } })
 if (seat) {
   const source = document.querySelectorAll<HTMLElement>('.markers')[+seat - 1]!
   document.querySelectorAll<HTMLElement>('.wrongs')[+seat - 1]!.showPopover({ source })

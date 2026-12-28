@@ -2,8 +2,7 @@ import { shuffled } from '../game.ts'
 import type { Running, Seats, Timer, UsedQuestions } from '../game.ts'
 import { Clock } from '../shared.ts'
 import { distance, fromHex, isColor, matchOf } from './color.ts'
-import colorBank from './colors.json' with { type: 'json' }
-import type { OwnQuestion } from './own.ts'
+import type { OwnQuestion, ReadyTask } from './own.ts'
 import pictureBank from './pictures.json' with { type: 'json' }
 import bank from './questions.json' with { type: 'json' }
 import topicBank from './topics.json' with { type: 'json' }
@@ -16,7 +15,7 @@ export const CATEGORY_COUNT = 5
 export const COLOR_NAME = 'Farbtreffer'
 const BUZZ_MS = 5_000
 const ANSWER_MS = 4_000
-const COLOR_MS = 25_000
+const COLOR_MS = 30_000
 
 export interface Question {
   id: string
@@ -27,16 +26,18 @@ export interface Question {
   /** File in images/, or a random name for one of the host's own. It says nothing about the answer. */
   image?: string
 }
-/** Everyone picks the colour of something, the closest one gets the points. */
-interface ColorTask {
+/** A picture with one colour missing. Everyone colours it, the closest one gets the points. */
+export interface ColorTask {
   id: string
   value: number
-  question: string
+  name: string
   target: string
-  /** What is drawn in the picked colour. */
-  shape: string
+  /** The name its three pictures share. */
+  file: string
   source: string
   measured: string
+  /** In the installer. The others are only in the private folder of some hosts. */
+  free: boolean
 }
 type Kind = 'picture' | 'color' | null
 export interface Category {
@@ -51,7 +52,6 @@ export interface Category {
 export const columns: Category[] = [...bank.categories, ...pictureBank.categories, ...topics.flatMap((t) => t.categories.map((c) => ({ ...c, topic: t.name })))]
 
 const isPicture = (id: string) => pictureBank.categories.some((c) => c.id === id)
-const tasks: ColorTask[] = colorBank.tasks
 
 /** What one player may see. `secret` is only ever filled for the director. */
 export interface PunktewandView {
@@ -82,13 +82,17 @@ export interface PunktewandView {
   color: {
     category: number
     value: number
-    text: string
-    shape: string
-    /** Who has decided. Nobody but the host's app knows on what. */
+    /** Random names of what the host sent. The full picture only comes once the round is over. */
+    pictures: { grey: string; mask: string; full: string | null }
+    size: [number, number]
+    /** Who has decided. Only the director knows on what. */
     locked: string[]
     /** This player's own pick. Null for whoever does not take part: the director, and who already saw the colour. */
     mine: { value: number | null; locked: boolean } | null
+    /** What everyone has mixed so far, only for the director. */
+    live: { id: string; value: number }[] | null
     /** Only for the director, and for everyone once the round is over. */
+    name: string | null
     target: string | null
     measured: string | null
     /** After the round, the closest first. */
@@ -118,7 +122,9 @@ interface Open {
 }
 
 interface Round {
-  task: ColorTask
+  task: ReadyTask
+  /** New in every round, so nobody recognises a picture they had before. */
+  names: { grey: string; mask: string; full: string }
   category: number
   picks: Map<string, { value: number; locked: boolean }>
   /** Who directed while the round was open, and so knows the colour. */
@@ -137,7 +143,7 @@ interface Ruling {
 export class Punktewand implements Running {
   private phase: PunktewandView['phase'] = 'setup'
   private places: (Place | null)[] = Array(CATEGORY_COUNT).fill(null)
-  private wall: { name: string; topic: string | null; kind: Kind; cells: (Question | ColorTask | null)[] }[] = []
+  private wall: { name: string; topic: string | null; kind: Kind; cells: (Question | ReadyTask | null)[] }[] = []
   /** Players without an entry have 0 points, so latecomers can simply join in. */
   private scores = new Map<string, number>()
   private question: Open | null = null
@@ -154,8 +160,11 @@ export class Punktewand implements Running {
 
   /** Like the shared list, with the host's own pictures in it. */
   private columns: Category[]
+  /** The colour tasks whose pictures this host has. */
+  private tasks: ReadyTask[]
 
-  constructor(used: UsedQuestions, seats: Seats, changed: () => void, own: OwnQuestion[] = []) {
+  constructor(used: UsedQuestions, seats: Seats, changed: () => void, own: OwnQuestion[] = [], tasks: ReadyTask[] = []) {
+    this.tasks = tasks
     this.columns = columns.map((c) => ({ ...c, questions: [...own.filter((q) => q.category === c.id), ...c.questions] }))
     this.used = used
     this.seats = seats
@@ -195,17 +204,19 @@ export class Punktewand implements Running {
     }
   }
 
-  private colorView({ task, category, picks, knows, winners }: Round, id: string, { directorId, ids }: Seats): PunktewandView['color'] {
+  private colorView({ task, names, category, picks, knows, winners }: Round, id: string, { directorId, ids }: Seats): PunktewandView['color'] {
     const own = picks.get(id)
     const target = fromHex(task.target)
     const shown = winners !== null || id === directorId
     return {
       category,
       value: task.value,
-      text: task.question,
-      shape: task.shape,
+      pictures: { ...names, full: winners && names.full },
+      size: task.size,
       locked: ids.filter((x) => picks.get(x)?.locked),
       mine: knows.has(id) ? null : { value: own?.value ?? null, locked: own?.locked ?? false },
+      live: id === directorId && !winners ? [...picks].map(([x, { value }]) => ({ id: x, value })) : null,
+      name: shown ? task.name : null,
       target: shown ? task.target : null,
       measured: shown ? task.measured : null,
       picks: winners && [...picks]
@@ -216,12 +227,16 @@ export class Punktewand implements Running {
     }
   }
 
-  picture() {
+  pictures() {
+    if (this.round) {
+      const { task, names, winners } = this.round
+      return (['grey', 'mask', ...(winners ? ['full' as const] : [])] as const).map((x) => ({ name: names[x], data: task[x] }))
+    }
     const source = this.question?.source
-    return source && 'data' in source ? { name: source.image!, data: (source as OwnQuestion).data } : null
+    return source && 'data' in source ? [{ name: source.image!, data: (source as OwnQuestion).data }] : []
   }
 
-  act(id: string, raw: unknown, seats: Seats): boolean {
+  act(id: string, raw: unknown, seats: Seats): boolean | 'director' {
     if (typeof raw !== 'object' || raw === null) return false
     const m = raw as Record<string, unknown>
     this.settle(seats)
@@ -377,9 +392,9 @@ export class Punktewand implements Running {
   }
 
   private build(picked: Category[]) {
-    const unused = <T extends Question | ColorTask>(list: T[], v: number) => {
+    const unused = <T extends Question | ReadyTask>(list: T[], v: number) => {
       const left = shuffled(list.filter((q) => q.value === v && !this.used.has(q.id)))
-      return left.find((q) => 'data' in q) ?? left[0]
+      return left.find((q) => ('free' in q ? !q.free : 'data' in q)) ?? left[0]
     }
     this.wall = picked.map((c) => ({
       name: c.name,
@@ -388,8 +403,8 @@ export class Punktewand implements Running {
       cells: VALUES.map((v) => unused(c.questions, v) ?? null),
     }))
     // This column can not be swapped for a fresh one, so it starts over with what was played longest ago.
-    const oldest = (v: number) => this.used.order().flatMap((id) => tasks.find((t) => t.id === id && t.value === v) ?? [])[0]
-    this.wall.push({ name: COLOR_NAME, topic: null, kind: 'color', cells: VALUES.map((v) => unused(tasks, v) ?? oldest(v) ?? null) })
+    const oldest = (v: number) => this.used.order().flatMap((id) => this.tasks.find((t) => t.id === id && t.value === v) ?? [])[0]
+    this.wall.push({ name: COLOR_NAME, topic: null, kind: 'color', cells: VALUES.map((v) => unused(this.tasks, v) ?? oldest(v) ?? null) })
     this.phase = 'board'
   }
 
@@ -403,7 +418,8 @@ export class Punktewand implements Running {
     column.cells[row] = null
     this.used.add(source.id)
     if ('target' in source) {
-      this.round = { task: source, category: category as number, picks: new Map(), knows: new Set(), winners: null }
+      const names = { grey: crypto.randomUUID(), mask: crypto.randomUUID(), full: crypto.randomUUID() }
+      this.round = { task: source, names, category: category as number, picks: new Map(), knows: new Set(), winners: null }
       this.phase = 'color'
       return true
     }
@@ -421,12 +437,12 @@ export class Punktewand implements Running {
     return true
   }
 
-  /** A colour someone tries out. Only locking it is news for the others. */
+  /** A colour someone tries out. Only the director sees it, the others learn who has locked. */
   private choose(id: string, value: unknown, locked: boolean) {
     const { round } = this
     if (!round || round.winners || round.knows.has(id) || round.picks.get(id)?.locked || !isColor(value)) return false
     round.picks.set(id, { value, locked })
-    return locked
+    return locked || 'director'
   }
 
   /** The last colours count, locked or not. */

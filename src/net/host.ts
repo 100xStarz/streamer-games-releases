@@ -22,8 +22,8 @@ interface Seat extends Profile {
   cam: boolean
   peerId: string
   conn: Conn | null
-  /** The last private picture this connection got. */
-  picture?: string
+  /** The names of the pictures this connection got. */
+  sent: Set<string>
 }
 
 /** The only authoritative state. The first player to say hello is the host. */
@@ -62,8 +62,9 @@ export class Host {
     const seat = this.seats.find((s) => s.conn === conn)
     if (message.t === 'hello') {
       if (!seat) this.join(conn, message.v, message)
-    } else if (seat && this.apply(seat, message)) {
-      this.broadcast()
+    } else if (seat) {
+      const changed = this.apply(seat, message)
+      if (changed) this.broadcast(changed === 'director')
     }
   }
 
@@ -96,7 +97,7 @@ export class Host {
         return reject('Dieser Name ist in der Lobby schon vergeben.')
       }
       const old = same.conn
-      Object.assign(same, { name, color, figure, mood, extra, conn, peerId: conn.peerId, cam: false, picture: undefined })
+      Object.assign(same, { name, color, figure, mood, extra, conn, peerId: conn.peerId, cam: false, sent: new Set() })
       old?.send({ t: 'reject', reason: 'Du bist in einem anderen Fenster wieder beigetreten.' })
       old?.close()
       return this.broadcast()
@@ -109,12 +110,12 @@ export class Host {
     }
     const id = crypto.randomUUID().slice(0, 8)
     this.hostId ||= id
-    this.seats.push({ id, name, color, figure, mood, extra, token, conn, peerId: conn.peerId, cam: false })
+    this.seats.push({ id, name, color, figure, mood, extra, token, conn, peerId: conn.peerId, cam: false, sent: new Set() })
     this.broadcast()
   }
 
   /** Returns whether the state changed. */
-  private apply(seat: Seat, intent: Intent): boolean {
+  private apply(seat: Seat, intent: Intent): boolean | 'director' {
     const isHost = seat.id === this.hostId
     switch (intent.t) {
       case 'cam':
@@ -191,7 +192,7 @@ export class Host {
     if (this.isPaused()) this.game?.pause?.()
   }
 
-  private broadcast() {
+  private broadcast(onlyDirector = false) {
     const shared: Omit<LobbyView, 'game'> = {
       code: this.code,
       players: this.seats.map(({ id, name, color, figure, mood, extra, peerId, cam, conn }) => ({
@@ -203,14 +204,16 @@ export class Host {
       paused: this.game !== null && this.isPaused(),
       resettable: this.used.size - this.usedHere.size,
     }
-    const picture = this.game?.picture?.()
-    for (const seat of this.seats) {
-      const { id, conn } = seat
-      if (conn && picture && seat.picture !== picture.name) {
+    for (const { id, conn, sent } of this.seats) {
+      if (!conn || (onlyDirector && id !== this.directorId)) continue
+      // First the view: it can end a round, and that brings another picture.
+      const game = this.game?.view(id, this.table()) ?? null
+      for (const picture of this.game?.pictures?.() ?? []) {
+        if (sent.has(picture.name)) continue
         for (const part of partsOf(picture)) conn.send(part)
-        seat.picture = picture.name
+        sent.add(picture.name)
       }
-      conn?.send({ t: 'state', you: id, view: { ...shared, game: this.game?.view(id, this.table()) ?? null } })
+      conn.send({ t: 'state', you: id, view: { ...shared, game } })
     }
   }
 }

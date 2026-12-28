@@ -1,8 +1,11 @@
 // Checks the question files. Usage: node test/check-questions.mjs
 import { readdirSync, readFileSync } from 'node:fs'
+import { webpSize } from './webp.ts'
 
 const problems = []
-const FULL = { pictures: [8, 15], colors: 75, higher: [12, 40], waves: [10, 300], places: [15, 300] }
+const FULL = {
+  pictures: [8, 15], // 54 colour tasks are private: only their names and colours are in the project.
+  colors: { all: 84, free: 30 }, higher: [12, 40], waves: [10, 300], places: [15, 300] }
 const must = (ok, text) => ok || problems.push(text)
 const plain = (s) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
@@ -87,14 +90,36 @@ const readme = readFileSync(new URL('../README.txt', import.meta.url), 'utf8')
 for (const [name, c] of Object.entries(credits)) must(readme.includes(`${name.slice(0, 8)}: ${c.author}, ${c.license}, ${c.source}`), `${name}: not credited in README.txt`)
 
 const { tasks } = JSON.parse(readFileSync(new URL('colors.json', game), 'utf8'))
-const shapes = readFileSync(new URL('shapes.ts', game), 'utf8')
-must(tasks.length === FULL.colors, `${FULL.colors} colour tasks expected, found ${tasks.length}`)
-for (const v of [100, 200, 300, 400, 500]) must(tasks.filter((t) => t.value === v).length === FULL.colors / 5, `not ${FULL.colors / 5} colour tasks for ${v}`)
+must(tasks.length === FULL.colors.all, `${FULL.colors.all} colour tasks expected, found ${tasks.length}`)
+for (const v of [100, 200, 300, 400, 500]) {
+  must(tasks.filter((t) => t.free && t.value === v).length === FULL.colors.free / 5, `not ${FULL.colors.free / 5} bundled colour tasks for ${v}`)
+}
+const colorCredits = JSON.parse(readFileSync(new URL('colors/credits.json', game), 'utf8'))
+const colorFiles = readdirSync(new URL('colors/', game)).filter((f) => f !== 'credits.json')
+must(new Set(tasks.map((t) => t.file)).size === tasks.length && new Set(tasks.map((t) => t.name)).size === tasks.length, 'a colour picture or name is used twice')
+must(colorFiles.length === tasks.filter((t) => t.free).length * 3, `${colorFiles.length} colour files in the project`)
+must(Object.keys(colorCredits).every((file) => tasks.some((t) => t.free && t.file === file)), 'a colour credit without a bundled task')
 for (const t of tasks) {
-  check({ ...t, answer: t.target, accepted: [] })
+  must(t.id && !ids.has(t.id), `${t.id}: missing or duplicate id`)
+  ids.add(t.id)
+  must(t.name?.trim() && t.name.length <= 40 && !/[\uFFFD]|Ã/.test(t.name + t.measured), `${t.id}: name`)
+  must(/^farbe-\d{3}$/.test(t.file), `${t.id}: ${t.file} is not a neutral name`)
   must(/^#[0-9A-F]{6}$/.test(t.target), `${t.id}: target ${t.target}`)
-  must(shapes.includes(`\n  ${t.shape}: html`), `${t.id}: no shape ${t.shape}`)
-  must(t.source?.startsWith('https://') && URL.canParse(t.source) && t.measured?.trim(), `${t.id}: source or what was measured is missing`)
+  must((t.free ? t.source?.startsWith('https://') && URL.canParse(t.source) : t.source === 'Vom Host') && t.measured?.trim(), `${t.id}: source or what was measured is missing`)
+  const mine = colorFiles.filter((f) => f.startsWith(t.file))
+  if (!t.free) { must(!mine.length, `${t.id} is private, but ${mine} is in the project`); continue }
+  must(mine.join() === ['grau', 'maske', 'voll'].map((kind) => `${t.file}-${kind}.webp`).join(), `${t.id}: files ${mine}`)
+  const sizes = mine.map((f) => {
+    const data = readFileSync(new URL(`colors/${f}`, game))
+    must(data.length <= 120 * 1024, `${f}: ${Math.round(data.length / 1024)} KB`)
+    const size = webpSize(data)
+    must(size && Math.max(...size) <= 640 && Math.max(...size) >= 320, `${f}: no plain WebP or ${size}`)
+    return String(size)
+  })
+  must(new Set(sizes).size === 1, `${t.id}: different sizes`)
+  const c = colorCredits[t.file]
+  must(c?.author && /^(CC0|Public Domain|CC BY(-SA)? \d\.\d)$/.test(c.license) && c.source === t.source && (c.license === 'Public Domain' || URL.canParse(c.licenseUrl)), `${t.id}: credit missing or incomplete`)
+  must(c && readme.includes(`${t.file}: ${c.author}, ${c.license}, ${c.source}`), `${t.id}: not credited in README.txt`)
 }
 
 const columnIds = [...categories, ...pictured, ...topics.flatMap((t) => t.categories)].map((c) => c.id)

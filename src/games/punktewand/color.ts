@@ -21,7 +21,7 @@ export function toHsv(color: number) {
 }
 
 /** Björn Ottosson's Oklab: equal distances in it look about equally far apart. */
-function toOklab(color: number) {
+export function toOklab(color: number) {
   const [r, g, b] = [color >> 16, (color >> 8) & 255, color & 255].map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number]
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
@@ -41,3 +41,38 @@ export function distance(a: number, b: number) {
 
 /** In percent. Half of the way from black to white is already nothing alike. */
 export const matchOf = (d: number) => Math.max(0, Math.round(100 - d * 200))
+
+function fromOklab(L: number, a: number, b: number) {
+  const [l, m, s] = [L + 0.3963377774 * a + 0.2158037573 * b, L - 0.1055613458 * a - 0.0638541728 * b, L - 0.0894841775 * a - 1.291485548 * b].map((x) => x ** 3) as [number, number, number]
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
+    .map((c) => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055))
+}
+
+/** The missing colour is shown as this grey in every picture, and everyone starts to mix at it. */
+export const GREY = 0x808080
+const LIGHTNESS = Array.from({ length: 256 }, (_, g) => toOklab(g * 0x10101)[0]!)
+
+/**
+ * Colours the missing area, RGBA in and out. The mask says in red how much of a pixel belongs to it, and in
+ * green how light it is there. Light spots stay light and dark ones dark. art/color_pictures.py has the same formula.
+ */
+export function colorize(grey: Uint8ClampedArray, mask: Uint8ClampedArray, value: number, out: Uint8ClampedArray) {
+  const [L, a, b] = toOklab(value) as [number, number, number]
+  // How far the red, green and blue of the area are from its grey, for each of the 256 greys.
+  const change = new Float32Array(256 * 3)
+  for (let g = 0; g < 256; g++) {
+    const by = LIGHTNESS[g]! - LIGHTNESS[GREY & 255]!
+    const light = Math.max(0, Math.min(1, L + by))
+    const colorful = Math.min(1, by < 0 ? light / (L || 1) : (1 - light) / (1 - L || 1))
+    fromOklab(light, a * colorful, b * colorful).forEach((c, i) => (change[g * 3 + i] = (Math.max(0, Math.min(255, c)) - g) / 255))
+  }
+  out.set(grey)
+  for (let i = 0; i < out.length; i += 4) {
+    const part = mask[i]!
+    if (!part) continue
+    const g = mask[i + 1]! * 3
+    out[i] = grey[i]! + part * change[g]!
+    out[i + 1] = grey[i + 1]! + part * change[g + 1]!
+    out[i + 2] = grey[i + 2]! + part * change[g + 2]!
+  }
+}

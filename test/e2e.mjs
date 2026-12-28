@@ -2,7 +2,7 @@
 // Usage: electron test/e2e.mjs lobby|ten|game|hearts|wolves|higher|waves|words|relay|frames
 import { app, BrowserWindow, screen } from 'electron'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -17,6 +17,8 @@ const own = path.join(documents, 'Streamer Games Bilder/Wohnzimmer')
 mkdirSync(own, { recursive: true })
 writeFileSync(path.join(own, '100 Testserie.webp'), readFileSync(path.join(import.meta.dirname, '../src/games/punktewand/images/bild-003.webp')))
 writeFileSync(path.join(own, '400 Kaputt.jpg'), 'kein Bild')
+// With FARBTREFFER=<the real private folder> the colour rounds use a copy of its pictures. Without it they are the bundled ones.
+if (process.env.FARBTREFFER) cpSync(process.env.FARBTREFFER, path.join(documents, 'Streamer Games Bilder/Farbtreffer'), { recursive: true, filter: (f) => !f.includes('Originale') })
 app.commandLine.appendSwitch('use-fake-device-for-media-stream')
 // Chromium's fake camera crashes the capture service when the GPU is on.
 if (scenario !== 'frames') app.commandLine.appendSwitch('disable-gpu')
@@ -376,33 +378,43 @@ async function game() {
   async function mixColors(value) {
     const how = ['all lock', 'reveal', 'skip', 'undo', 'time up'][rounds++]
     const players = wins.filter((w) => !w.isDestroyed() && w !== director)
-    await until('the picker in every other window', async () => (await Promise.all(players.map((w) => has(w, '.panel .shade')))).every(Boolean) && (await has(director, '.answer.is-swatch')) && !(await has(director, '.shade')))
+    await until('the picker in every other window', async () => (await Promise.all(players.map((w) => has(w, '.round .shade')))).every(Boolean) && (await has(director, '.answer.is-swatch')) && !(await has(director, '.shade')))
     assert.ok((await Promise.all(players.map((w) => js(w, `document.querySelector('[data-act=lock]').disabled`)))).every(Boolean), 'nothing to lock before the first touch')
     const started = Date.now()
     await Promise.all(players.map(async (w, i) => {
-      // The panel grows out of its tile. A click in the middle of that lands beside the middle.
-      await js(w, `Promise.all(document.querySelector('.panel').getAnimations().map((a) => a.finished)).then(() => 0)`)
       await mouse(w, '.shade', 'mouseDown', 'mouseUp')
       await until('the click is there', () => js(w, `document.querySelector('.shade').getAttribute('aria-valuenow') === '50' && !document.querySelector('[data-act=lock]').disabled`))
       await js(w, `document.querySelector('.hue').focus()`)
       for (let k = 0; k <= i; k++) for (const type of ['keyDown', 'keyUp']) w.webContents.sendInputEvent({ type, keyCode: 'Right' })
       await until('the keys too', () => js(w, `Number(document.querySelector('.hue').getAttribute('aria-valuenow')) > ${i}`))
     }))
+    // The big picture has the own colour, the copies of the others stay grey. The director sees all of them.
+    const seen = await Promise.all(players.map((w) => js(w, `[document.querySelector('.canvas canvas').dataset.paint, [...document.querySelectorAll('.copies canvas')].map((c) => c.dataset.paint)]`)))
+    for (const [own, copies] of seen) {
+      assert.notEqual(own, String(0x808080))
+      assert.deepEqual(copies.filter((c) => c !== String(0x808080)), [own], 'only the own copy has a colour')
+    }
+    await until('the director sees every colour live', () => js(director, `[...document.querySelectorAll('.copies canvas')].map((c) => c.dataset.paint).sort().join() === ${JSON.stringify(seen.map(([own]) => own).sort().join())}`))
+    const filled = `[...document.querySelectorAll('.round canvas')].every((c) => c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] === 255)`
+    await until('every picture is painted', async () => (await Promise.all([...players, director].map((w) => js(w, filled)))).every(Boolean))
     if (rounds === 1) await shots(players[1], 'game-color-player')
     const lockers = how === 'all lock' ? players : players.slice(0, 3)
     for (const w of lockers.slice(0, 3)) await click(w, '[data-act=lock]')
-    await until('everyone sees who has locked', async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.strip .is-set').length`)))).every((n) => n === 3))
+    await until('everyone sees who has locked', async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.strip .mark.is-set').length`)))).every((n) => n === 3))
     for (const w of players) {
       const page = await js(w, `document.querySelector('#app').innerHTML`)
-      assert.equal(/class="[^"]*(target|picks|answer)/.test(page) || /#[0-9A-F]{6}/i.test(await text(w)), false, 'no colour code and no result before the reveal')
+      assert.equal(/class="[^"]*(is-result|named|answer)|<img[^>]*data-key="full"/.test(page) || /#[0-9A-F]{6}/i.test(await text(w)), false, 'no colour code and no result before the reveal')
     }
     if (rounds === 1) await shotAll('game-color')
     for (const w of lockers.slice(3)) await click(w, '[data-act=lock]')
     if (how === 'skip') return press('skip')
     if (how === 'reveal' || how === 'undo') await press('reveal')
-    await until(`the result in every window: ${how}`, async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.picks li').length`)))).every((n) => n === players.length), 30_000)
+    await until(`the result in every window: ${how}`, async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.round.is-result .copies p').length`)))).every((n) => n === players.length) && (await Promise.all(wins.map((w) => js(w, `(() => { const i = document.querySelector('.canvas img'); return !!i?.complete && Math.max(i.naturalWidth, i.naturalHeight) > 300 })()`)))).every(Boolean), 30_000)
     if (how === 'time up') assert.ok(Date.now() - started > 20_000)
-    const won = await js(host, `[...document.querySelectorAll('.picks .is-won')].map((l) => l.dataset.key)`)
+    const shown = await text(host)
+    const names = JSON.parse(readFileSync(path.join(import.meta.dirname, '../src/games/punktewand/colors.json'), 'utf8')).tasks.filter((t) => shown.includes(t.name))
+    assert.ok(names.some((t) => t.free === !process.env.FARBTREFFER), `private pictures come first, without them the bundled ones: ${names.map((t) => t.name)}`)
+    const won = await js(host, `[...document.querySelectorAll('.copies .is-won')].map((l) => l.dataset.key)`)
     assert.ok(won.length)
     const before = { ...expected }
     for (const id of won) expected[id] = (expected[id] ?? 0) + value

@@ -31,10 +31,10 @@ export interface UsedQuestions {
 export interface Running {
   /** What this one player may see. Must never contain an unrevealed answer unless `id` is the director. */
   view(id: string, seats: Seats): unknown
-  /** The picture on the table when it is from the host's private folder. Everyone gets it before the next view. */
-  picture?(): { name: string; data: string } | null
-  /** Applies an action if this player may do it now. Returns whether anything changed. */
-  act(id: string, action: unknown, seats: Seats): boolean
+  /** The pictures on the table that the host has to send. Everyone gets them before the next view. */
+  pictures?(): { name: string; data: string }[]
+  /** Applies an action if this player may do it now. Returns whether anything changed, or 'director' if only their view did. */
+  act(id: string, action: unknown, seats: Seats): boolean | 'director'
   /** The director is gone, so clocks have to stop. */
   pause?(): void
   /** The game was closed, so nothing may go on by itself. */

@@ -5,7 +5,7 @@ import { gleicheWelleScreen, gleicheWelleSound } from './gleichewelle/screen.ts'
 import { HoeherTiefer } from './hoehertiefer/rules.ts'
 import type { HoeherTieferView } from './hoehertiefer/rules.ts'
 import { hoeherTieferScreen, hoeherTieferSound } from './hoehertiefer/screen.ts'
-import { ownQuestions } from './punktewand/own.ts'
+import { ownQuestions, readyTasks } from './punktewand/own.ts'
 import { Punktewand } from './punktewand/rules.ts'
 import type { PunktewandView } from './punktewand/rules.ts'
 import { punktewandScreen, punktewandSound } from './punktewand/screen.ts'
@@ -25,7 +25,7 @@ export const games: Game[] = [
     title: 'Punktewand',
     tagline: 'Fünf Kategorien nach Wahl und der Farbtreffer. Wer dran ist, antwortet zuerst, dann wird gebuzzert.',
     cover: new URL('./punktewand/cover.webp', import.meta.url).href,
-    start: (used, seats, changed) => new Punktewand(used, seats, changed, ownQuestions()),
+    start: (used, seats, changed) => new Punktewand(used, seats, changed, ownQuestions(), readyTasks()),
     screen: (view, table) => punktewandScreen(view as PunktewandView, table),
     sound: (before, after) => punktewandSound(before as PunktewandView, after as PunktewandView),
   },

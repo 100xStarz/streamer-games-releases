@@ -12,10 +12,15 @@ export interface Picture {
 export const partsOf = ({ name, data }: Picture) =>
   Array.from({ length: Math.ceil(data.length / PART) }, (_, i): ToClient => ({ t: 'picture', name, at: i * PART, data: data.slice(i * PART, (i + 1) * PART) }))
 
-/** The last picture the host sent. */
-let got: Picture = { name: '', data: '' }
+/** The last pictures the host sent. A colour round has three, and no older one is ever shown again. */
+const got = new Map<string, string>()
+const KEPT = 3
 
 export function takePicture({ name, at, data }: Extract<ToClient, { t: 'picture' }>) {
-  got = { name, data: at ? got.data + data : data }
+  const before = at ? (got.get(name) ?? '') : ''
+  if (!at) got.delete(name)
+  got.set(name, before + data)
+  if (got.size > KEPT) got.delete(got.keys().next().value!)
 }
-export const sentPicture = (name: string) => (got.name === name ? `data:image/webp;base64,${got.data}` : '')
+export const pictureData = (name: string) => got.get(name) ?? ''
+export const sentPicture = (name: string) => (got.has(name) ? `data:image/webp;base64,${got.get(name)}` : '')

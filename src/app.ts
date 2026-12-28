@@ -7,7 +7,8 @@ import './games/hoehertiefer/screen.css'
 import './games/gleichewelle/screen.css'
 import './games/stadtlandfluss/screen.css'
 import { fromHsv, toHsv } from './games/punktewand/color.ts'
-import { loadOwn } from './games/punktewand/own.ts'
+import { loadOwn, loadTasks } from './games/punktewand/own.ts'
+import { paint } from './games/punktewand/paint.ts'
 import type { PunktewandView } from './games/punktewand/rules.ts'
 import { canBuzz } from './games/punktewand/screen.ts'
 import type { Timer } from './games/game.ts'
@@ -366,6 +367,7 @@ function draw() {
     if (stream && video.paused) void video.play().catch(() => {})
   }
   for (const value of root.querySelectorAll<HTMLElement>('[data-count]')) countUp(value)
+  paint(root, draw)
   const now = root.querySelector<HTMLFormElement>('form[data-say]')
   if (now !== form) now?.querySelector<HTMLInputElement>('input:enabled')?.focus()
   form = now
@@ -392,7 +394,8 @@ const events: Events = {
     if (!next.game) search = group = ''
     const mixing = (v: LobbyView | null) => (v?.game as PunktewandView | null)?.color
     const mix = mixing(next)
-    if (mix?.text !== mixing(view)?.text) color = GREY
+    // The host names the pictures anew in every round.
+    if (mix?.pictures.grey !== mixing(view)?.pictures.grey) color = GREY
     // After a restart the last colour comes back from the host.
     if (!color.touched && mix?.mine?.value != null) color = { ...toHsv(mix.mine.value), touched: true }
     const missed = back || view?.paused
@@ -684,7 +687,10 @@ root.addEventListener('submit', (e) => {
   error = null
   screen = 'connecting'
   browsing = joining ? null : 'games'
-  if (!joining) void loadOwn()
+  if (!joining) {
+    void loadOwn()
+    void loadTasks()
+  }
   session = joining ? joinLobby(code, { ...profile }, events) : openLobby({ ...profile }, events)
   draw()
 })

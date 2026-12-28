@@ -1,15 +1,15 @@
 import { html } from '../../ui/dom.ts'
-import { act, adjustButton, answerCard, choiceCard, desk, face, fullName, gameHeader, nameOf, names, nameTag, placeCard, points, portrait, ranking, timerRing, toLobby } from '../../ui/table.ts'
+import { act, adjustButton, answerCard, choiceCard, desk, face, fullName, gameHeader, nameOf, names, nameTag, placeCard, points, portrait, ranking, secondsLeft, timerRing, toLobby } from '../../ui/table.ts'
 import { sentPicture } from '../../net/pictures.ts'
 import { icons } from '../../ui/icons.ts'
 import type { Icon } from '../../ui/table.ts'
 import type { SoundName } from '../../ui/sounds.ts'
 import type { Table } from '../../ui/table.ts'
 import { fold } from '../shared.ts'
-import { fromHsv, toHex } from './color.ts'
+import { fromHsv, GREY, toHex } from './color.ts'
+import { sizeAt } from './paint.ts'
 import pictureBank from './pictures.json' with { type: 'json' }
 import { CATEGORY_COUNT, COLOR_NAME, columns, VALUES } from './rules.ts'
-import { shape } from './shapes.ts'
 import topicBank from './topics.json' with { type: 'json' }
 import type { Category, PunktewandView } from './rules.ts'
 
@@ -22,7 +22,12 @@ function statusOf(v: PunktewandView, t: Table) {
   const q = v.question
   if (v.phase === 'ranking') return 'Endstand'
   if (v.phase === 'setup') return pickedIn(v).length < CATEGORY_COUNT ? `Wählt zusammen ${CATEGORY_COUNT} Kategorien.` : mine ? 'Alle Plätze sind voll. Du kannst starten.' : `${nameOf(t, v.directorId)} startet gleich.`
-  if (v.color) return v.color.picks ? 'Die Farbe ist aufgedeckt.' : mine ? 'Alle mischen gerade ihre Farbe.' : !v.color.mine ? 'Die anderen mischen ihre Farbe.' : v.color.mine.locked ? 'Festgelegt. Warte auf die anderen.' : 'Mische die Farbe, so gut du kannst.'
+  if (v.color?.picks) {
+    const won = v.color.picks.filter((p) => p.won).map((p) => p.id)
+    if (won.length > 2) return `${won.length} Leute holen je ${v.color.value} Punkte.`
+    return won.length ? `${names(t, won, 'und')} ${won.length > 1 ? 'holen je' : 'holt'} ${v.color.value} Punkte.` : 'Dafür gibt es keine Punkte.'
+  }
+  if (v.color) return mine ? 'Alle mischen gerade ihre Farbe.' : !v.color.mine ? 'Die anderen mischen ihre Farbe.' : v.color.mine.locked ? 'Festgelegt. Warte auf die anderen.' : 'Mische die Farbe, so gut du kannst.'
   if (!q) return v.turnId === t.you ? 'Du bist dran. Sag, welches Feld du willst.' : v.turnId ? `${nameOf(t, v.turnId)} ist dran und sucht ein Feld aus.` : 'Gerade ist niemand dran.'
   if (q.solvedBy) return `${nameOf(t, q.solvedBy) || 'Jemand'} holt ${q.value} Punkte.`
   if (q.answer) return 'Die Antwort ist aufgedeckt.'
@@ -137,44 +142,49 @@ function questionPanel(v: PunktewandView, t: Table) {
     </footer>`)
 }
 
-const GREY = '#808080'
+/** The picture in one colour. paint.ts fills it, because the pixels are too many for markup. */
+const canvas = (c: NonNullable<PunktewandView['color']>, value: number, label: string, half = false) => {
+  const [w, h] = sizeAt(c.size, half ? 2 : 1)
+  return html`<canvas data-paint="${value}" data-grey="${c.pictures.grey}" data-mask="${c.pictures.mask}" ${half && html`data-half="1"`} width="${w}" height="${h}" role="img" aria-label="${label}"></canvas>`
+}
 
-function colorPanel(v: PunktewandView, t: Table) {
+function colorRound(v: PunktewandView, t: Table) {
   const c = v.color!
-  if (c.picks) {
-    const won = c.picks.filter((p) => p.won).map((p) => p.id)
-    return panel(v, c, 'is-color is-result', html`
-      <h2>${c.text}</h2>
-      <div class="mixer">
-        <div class="target"><i style="background:${c.target}"></i><p><strong>${c.target}</strong><span>${c.measured}</span></p></div>
-        ${c.picks.length > 0
-          ? html`<ol class="picks" style="--rows:${Math.ceil(c.picks.length / 3)}">${c.picks.map((p) => html`<li class="${p.won && 'is-won'}" data-key="${p.id}">
-              <i style="background:${toHex(p.value)}"></i><span>${p.won && icons.crown}${nameTag(nameOf(t, p.id))}</span><b>${p.match} %</b>
-            </li>`)}</ol>`
-          : html`<p class="nothing">Niemand hat eine Farbe gemischt.</p>`}
-      </div>
-      <footer><p>${won.length ? `${names(t, won, 'und')} ${won.length > 1 ? 'holen je' : 'holt'} ${c.value} Punkte` : 'Dafür gibt es keine Punkte'}</p></footer>`)
-  }
   const { h, s, v: bright, touched } = t.color
-  const value = fromHsv(h, s, bright)
+  const own = fromHsv(h, s, bright)
   const off = !c.mine || c.mine.locked
   const percent = (n: number) => Math.round(n * 100)
-  return panel(v, c, 'is-color', html`
-    <h2>${c.text}</h2>
-    <div class="mixer">
-      ${shape(c.shape, c.mine ? toHex(value) : GREY)}
-      ${c.mine
+  // Before the reveal a player only sees the own colour, the director sees everyone's.
+  const colorOf = (id: string) => c.picks?.find((p) => p.id === id)?.value ?? c.live?.find((p) => p.id === id)?.value ?? (id === t.you && c.mine && !c.picks ? own : GREY)
+  return html`<section class="round ${c.picks && 'is-result'}" data-key="round-${c.pictures.grey}" style="--ratio:${c.size[0] / c.size[1]};--row:${v.scores.length > 6 ? 6 : 8.5}rem">
+    <header>
+      <p class="category">${fullName(v.categories[c.category]!)}</p>
+      ${c.picks
+        ? html`<p class="countdown is-right">${icons.check}Richtige Antwort</p>`
+        : v.timer && html`<p class="countdown ${secondsLeft(v.timer, t.age) <= 5 && 'is-low'}" role="timer" aria-label="Noch ${secondsLeft(v.timer, t.age)} Sekunden">${secondsLeft(v.timer, t.age)}</p>`}
+      <p class="worth">${c.value}</p>
+    </header>
+    <div class="canvas ${c.mine && !c.picks && 'has-knobs'}">
+      <div class="big">${c.picks
+        ? html`<img data-key="full" src="${sentPicture(c.pictures.full!)}" alt="${c.name}" />`
+        : canvas(c, c.mine ? own : GREY, 'Bild, in dem eine Farbe fehlt')}</div>
+      ${!c.picks && (c.mine
         ? html`<div class="knobs" ${off && html`inert`}>
-            <div class="shade" data-mix="shade" role="slider" tabindex="0" aria-label="Sättigung und Helligkeit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent(s)}" aria-valuetext="${percent(s)} Prozent satt, ${percent(bright)} Prozent hell" style="--h:${Math.round(h * 360)};--left:${percent(s)}%;--top:${100 - percent(bright)}%"><i style="background:${toHex(value)}"></i></div>
+            <div class="shade" data-mix="shade" role="slider" tabindex="0" aria-label="Sättigung und Helligkeit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent(s)}" aria-valuetext="${percent(s)} Prozent satt, ${percent(bright)} Prozent hell" style="--h:${Math.round(h * 360)};--left:${percent(s)}%;--top:${100 - percent(bright)}%"><i style="background:${toHex(own)}"></i></div>
             <div class="hue" data-mix="hue" role="slider" tabindex="0" aria-label="Farbton" aria-valuemin="0" aria-valuemax="360" aria-valuenow="${Math.round(h * 360)}" style="--left:${percent(h)}%"><i style="background:${toHex(fromHsv(h, 1, 1))}"></i></div>
+            <button class="primary" data-act="lock" data-value="${own}" ${(off || !touched) && html`disabled`}>${icons[off ? 'check' : 'lock']}<span>${off ? 'Festgelegt' : 'Festlegen'}</span></button>
           </div>`
-        : html`<p class="note">${v.directorId === t.you ? 'Die Farbe steht nur bei dir rechts.' : 'Du kennst die Farbe schon und setzt diese Runde aus.'}</p>`}
+        : v.directorId !== t.you && html`<p class="note">Du kennst die Farbe schon und setzt diese Runde aus.</p>`)}
     </div>
-    <footer>
-      <p>${c.locked.length} von ${v.scores.length} festgelegt</p>
-      ${c.mine && html`<button class="primary" data-act="lock" data-value="${value}" ${(off || !touched) && html`disabled`}>${icons[off ? 'check' : 'lock']}<span>${off ? 'Festgelegt' : 'Festlegen'}</span></button>`}
-      ${v.timer && timerRing(v.timer, t)}
-    </footer>`)
+    ${c.picks && html`<p class="named"><i style="background:${c.target}"></i><strong>${c.name}</strong></p>`}
+    <ul class="copies" aria-label="Die Farben von allen">${v.scores.map(({ id }) => {
+      const pick = c.picks?.find((p) => p.id === id)
+      return html`<li data-key="${id}" class="${pick?.won && 'is-won'}">
+        <div class="big">${canvas(c, colorOf(id), `Bild von ${nameOf(t, id)}`, true)}</div>
+        ${c.picks && html`<p>${pick ? `${pick.match} %` : '–'}<b>${pick?.won && html`${icons.crown}+${c.value}`}</b></p>`}
+      </li>`
+    })}</ul>
+  </section>`
 }
 
 function player(v: PunktewandView, t: Table, { id, score }: PunktewandView['scores'][number]) {
@@ -188,6 +198,7 @@ function player(v: PunktewandView, t: Table, { id, score }: PunktewandView['scor
     ${locked && html`<span class="mark">${icons.cross}Gesperrt</span>`}
     ${active && html`<span class="mark ${q?.solvedBy ? 'is-set' : 'is-turn'}">${q?.solvedBy && icons.check}${!q ? 'Dran' : q.solvedBy ? 'Richtig' : 'Antwortet'}</span>`}
     ${v.color && !v.color.picks && v.color.locked.includes(id) && html`<span class="mark is-set">${icons.check}Fertig</span>`}
+    ${v.color && !v.color.picks && html`<i class="dot ${v.color.locked.includes(id) && 'is-set'}"></i>`}
     ${t.adjusting && html`<div class="stepper">
       <button data-act="score" data-id="${id}" data-delta="-100" aria-label="${p.name} 100 Punkte abziehen">−</button>
       <button data-act="score" data-id="${id}" data-delta="100" aria-label="${p.name} 100 Punkte geben">+</button>
@@ -215,7 +226,7 @@ function controls(v: PunktewandView, t: Table) {
   // The turn player lost the connection: the director lets the others answer.
   const waiting = q?.buzzers === 'closed' && !!q.buzzed && !t.players.find((p) => p.id === q.buzzed)?.connected
   return html`${c
-    ? html`<div class="answer is-swatch"><small>Zielfarbe, nur für dich</small><i style="background:${c.target}"></i><p>${c.measured}</p></div>`
+    ? html`<div class="answer is-swatch"><small>Zielfarbe, nur für dich</small><strong>${c.name}</strong><i style="background:${c.target}"></i><p>${c.measured}</p></div>`
     : html`${answerCard(v.secret?.answer ?? null, v.secret?.accepted ?? [])}
     <div class="pair">
       ${act('right', 'check', 'Richtig', 'rule yes', !!q?.buzzed)}
@@ -259,14 +270,14 @@ const turn = (v: PunktewandView, t: Table) => html`<p class="turn ${!v.color && 
 export function punktewandScreen(v: PunktewandView, t: Table) {
   const mine = v.directorId === t.you
   const playing = v.phase !== 'setup' && v.phase !== 'ranking'
-  return html`<main class="play punktewand" data-key="punktewand">
+  return html`<main class="play punktewand ${v.color && 'is-coloring'}" data-key="punktewand">
     ${gameHeader('Punktewand', statusOf(v, t), t)}
     <section class="stage">
       ${v.phase === 'setup'
         ? picker(v.setup!, t, mine)
         : v.phase === 'ranking'
           ? ranking(v.scores.map(({ id, score }) => ({ id, score, name: nameOf(t, id), picture: portrait(t, id) })))
-          : html`${board(v, mine)}${v.question && questionPanel(v, t)}${v.color && colorPanel(v, t)}`}
+          : html`${board(v, mine)}${v.question && questionPanel(v, t)}${v.color && colorRound(v, t)}`}
     </section>
     ${playing && turn(v, t)}
     ${desk(v.directorId, t, mine ? controls(v, t) : corner(v, t))}

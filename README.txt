@@ -11,13 +11,20 @@ Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-1.10.1.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-1.11.0.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
 4. Ab 1.4.0 geht es ohne neue Datei: Gibt es eine neuere Version, steht auf
    der Startseite "Update auf ...". Ein Klick lädt sie, installiert sie und
    startet das Spiel neu.
+
+
+NEU IN 1.11.0
+- Punktewand: Farbtreffer zeigt jetzt echte Bilder, in denen eine Farbe fehlt.
+  Ihr färbt sie alle gleichzeitig ein und habt dafür 30 Sekunden.
+  30 Flaggen und Logos sind dabei, 54 weitere Bilder hat der Host in einem Ordner.
+- Alle müssen auf 1.11.0 updaten. Mit 1.10.x kommt niemand mehr in die Lobby.
 
 
 NEU IN 1.10.1
@@ -106,9 +113,13 @@ Vorher sucht ihr zusammen fünf von 362 Kategorien aus, nach Gruppen oder über
 die Suche. Alle dürfen freie Plätze füllen, die Leitung mischt den Rest und
 startet. Jede Kategorie reicht für mindestens drei Runden ohne Wiederholung.
 Danach ist sie gesperrt, bis der Host die Fragen zurücksetzt.
-Farbtreffer: In der letzten Spalte ist eine Farbe gesucht, zum Beispiel die von
-einem Logo. Alle außer der Leitung mischen sie in 25 Sekunden mit den Reglern.
-Die nächste Farbe bekommt die Punkte, falsch raten kostet nichts.
+Farbtreffer: In der letzten Spalte seht ihr ein Bild, zum Beispiel eine Flagge
+oder ein Logo, in dem eine Farbe fehlt und grau ist. Alle außer der Leitung
+mischen sie in 30 Sekunden mit den Reglern. Die nächste Farbe bekommt die
+Punkte, falsch raten kostet nichts. Nur die Leitung sieht vorher alle Farben.
+Weitere Bilder liegen in "Streamer Games Bilder/Farbtreffer" in den Dokumenten.
+Wer sie auch haben will, kopiert diesen Ordner direkt vom Host, denn auf GitHub
+und in der Installation sind sie nicht dabei.
 Bilderrätsel: Bei acht Kategorien gehört zu jeder Frage ein Bild. Das sind freie
 Fotos und Logos. Wer sie gemacht hat, steht am Ende dieser Datei.
 
@@ -324,3 +335,35 @@ bild-117: Roland Tanglao from Vancouver, Canada, CC BY 2.0, https://commons.wiki
 bild-118: Kārlis Dambrāns from Latvia, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Warner_Bros._Studio_VIP_Tour_(15794196805).jpg
 bild-119: Mobilus In Mobili, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:USS_Enterprise_NCC-1701_Main_Engineering_Set.jpeg
 bild-120: Tony Peters, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Gilmore_girl_house.JPG
+
+Im Farbtreffer sind die Bilder verkleinert, und eine Farbe ist durch Grau ersetzt:
+farbe-001: IKEA International Group, Public Domain, https://commons.wikimedia.org/wiki/File:Ikea_logo.svg
+farbe-002: User:SKopp, User:Madden, and other users, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_Germany.svg
+farbe-003: Jon Harald Søby and others., Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_Sweden.svg
+farbe-004: Mastercard Inc. and Pentagram Design, Public Domain, https://commons.wikimedia.org/wiki/File:Mastercard-logo.svg
+farbe-005: Raimundo Teixeira Mendes, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_Brazil.svg
+farbe-006: Lippincott Studio/Adrian Frutiger (typeface)., Public Domain, https://commons.wikimedia.org/wiki/File:EBay_logo.svg
+farbe-007: Manuel Belgrano, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_Argentina.svg
+farbe-008: FedEx, Public Domain, https://commons.wikimedia.org/wiki/File:FedEx_Corporation_-_2016_Logo.svg
+farbe-009: SKopp, Zscout370, Madden und andere, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_Jamaica.svg
+farbe-010: Slack Technologies, Public Domain, https://commons.wikimedia.org/wiki/File:Slack_icon_2019.svg
+farbe-011: Mitwirkende bei Wikimedia Commons, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_Italy.svg
+farbe-012: Original: Unknown Vector: SKopp, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_France.svg
+farbe-013: Google LLC, Public Domain, https://commons.wikimedia.org/wiki/File:Google_2015_logo.svg
+farbe-014: Presumably DHL, Public Domain, https://commons.wikimedia.org/wiki/File:DHL_Logo.svg
+farbe-015: Government of Ukraine, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_Ukraine.svg
+farbe-016: RelShot 263, Echando una mano; earlier version was Pedro A. Gracia Fajardo, escudo de Manual de Imagen Institucional de la Administración General del Estado, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_Spain.svg
+farbe-017: Microsoft, Public Domain, https://commons.wikimedia.org/wiki/File:Microsoft_logo.svg
+farbe-018: Subway, Public Domain, https://commons.wikimedia.org/wiki/File:Subway_2016_logo.svg
+farbe-019: Éire, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_Ireland.svg
+farbe-020: Flag design by Frederick Brownell, image by Wikimedia Commons users, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_South_Africa.svg
+farbe-021: Original author: Pierre de Coubertin (1863-1937), Public Domain, https://commons.wikimedia.org/wiki/File:Olympic_rings_without_rims.svg
+farbe-022: Google, LLC, Public Domain, https://commons.wikimedia.org/wiki/File:Google_Drive_icon_(2020).svg
+farbe-023: Government of India, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_India.svg
+farbe-024: Farhod Yoʻldoshev, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_Uzbekistan.svg
+farbe-025: Gulf Oil, Public Domain, https://commons.wikimedia.org/wiki/File:Gulf_Oil_logo.svg
+farbe-026: Brands of the World, Public Domain, https://commons.wikimedia.org/wiki/File:Flickr_wordmark.svg
+farbe-027: Government of Bahamas, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_the_Bahamas.svg
+farbe-028: Mitwirkende bei Wikimedia Commons, Public Domain, https://commons.wikimedia.org/wiki/File:Flag_of_Bhutan.svg
+farbe-029: Figma, Public Domain, https://commons.wikimedia.org/wiki/File:Figma-logo.svg
+farbe-030: NBCUniversal, Public Domain, https://commons.wikimedia.org/wiki/File:NBC_logo.svg

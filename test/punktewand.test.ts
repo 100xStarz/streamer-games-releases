@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import { distance, fromHex, fromHsv, toHex, toHsv } from '../src/games/punktewand/color.ts'
-import colorBank from '../src/games/punktewand/colors.json' with { type: 'json' }
+import { ownQuestions, readyTasks } from '../src/games/punktewand/own.ts'
 import pictureBank from '../src/games/punktewand/pictures.json' with { type: 'json' }
 import bank from '../src/games/punktewand/questions.json' with { type: 'json' }
 import topicBank from '../src/games/punktewand/topics.json' with { type: 'json' }
@@ -9,7 +9,11 @@ import { columns } from '../src/games/punktewand/rules.ts'
 import type { PunktewandView } from '../src/games/punktewand/rules.ts'
 import { find, groups } from '../src/games/punktewand/screen.ts'
 import { Host } from '../src/net/host.ts'
+import type { ToClient } from '../src/net/protocol.ts'
 import { BaseClient, RUBBISH } from './client.ts'
+import { bundled } from './webp.ts'
+
+readyTasks().push(...bundled)
 
 class Client extends BaseClient {
   get game() { return this.state.view.game as PunktewandView }
@@ -735,7 +739,7 @@ test('questions never repeat in a lobby session, and old ones come back after a 
   }
   assert.equal(new Set(texts).size, 125)
   assert.deepEqual(dora.game.setup!.played, bank.categories.slice(1, 6).map((c) => c.id), 'reset brings the old ones back, but not those of this session')
-  assert.equal(saved().length, 125 + 25, 'five colour tasks a game')
+  assert.equal(saved().length, 125 + Math.min(25, bundled.length), 'five colour tasks a game, until all were played')
 })
 
 test('malformed column ids change nothing during setup', () => {
@@ -783,7 +787,7 @@ test('colours: distances in Oklab, and the picker finds every colour again', () 
 test('the closest colour gets the full points, nobody loses any, and the result waits for the director', () => {
   const { anna, ben, cem, dora, target, scores } = mixing(400)
   const turn = dora.game.turnId
-  assert.deepEqual([ben.game.phase, ben.game.question, ben.c.value, ben.game.timer!.left], ['color', null, 400, 25_000])
+  assert.deepEqual([ben.game.phase, ben.game.question, ben.c.value, ben.game.timer!.left], ['color', null, 400, 30_000])
   ben.act('buzz')
   dora.act('right')
   assert.equal(ben.game.phase, 'color', 'no buzzer, no ruling')
@@ -828,12 +832,15 @@ test('undo also works from the wall, and never opens the round again', () => {
 
 test('time up: the last colour counts, locked or not, and who never touched the picker does not take part', () => {
   const { anna, ben, cem, dora, target, scores } = mixing()
-  const sent = dora.got.length
-  for (const value of [1, 2, target]) ben.act('color', { value })
-  assert.equal(dora.got.length, sent, 'trying out is nobody else\'s business')
+  const sent = [anna, ben, cem].map((c) => c.got.length)
+  for (const value of [1, 2, target]) {
+    ben.act('color', { value })
+    assert.deepEqual(dora.c.live, [{ id: ben.id, value }], 'the director watches')
+  }
+  assert.deepEqual([anna, ben, cem].map((c) => c.got.length), sent, 'trying out is no other player\'s business')
   anna.act('lock', { value: target ^ 0x404040 })
   assert.deepEqual([dora.c.locked, cem.c.mine], [[anna.id], { value: null, locked: false }])
-  mock.timers.tick(24_999)
+  mock.timers.tick(29_999)
   assert.equal(ben.c.picks, null)
   mock.timers.tick(1)
   assert.deepEqual([ben.c.picks!.map((p) => p.id), scores()], [[ben.id, anna.id], [0, 300, 0]])
@@ -841,7 +848,7 @@ test('time up: the last colour counts, locked or not, and who never touched the 
 
 test('nobody picks: no points, and the round still ends', () => {
   const { ben, dora, scores } = mixing()
-  mock.timers.tick(25_000)
+  mock.timers.tick(30_000)
   assert.deepEqual([ben.c.picks, scores(), dora.game.canUndo], [[], [0, 0, 0], false])
   dora.act('close')
   assert.equal(ben.game.phase, 'board')
@@ -901,7 +908,7 @@ test('the pick of a kicked player is gone', () => {
   assert.deepEqual([dora.c.picks!.map((p) => p.id), anna.score(anna)], [[anna.id, cem.id], 300])
 })
 
-test('the director is lost: the clock stops, 25 seconds start over, picks stay, and who saw the colour is out', () => {
+test('the director is lost: the clock stops, 30 seconds start over, picks stay, and who saw the colour is out', () => {
   for (const back of ['same', 'other'] as const) {
     const { host, anna, ben, cem, dora, target } = mixing()
     ben.act('color', { value: target })
@@ -914,14 +921,14 @@ test('the director is lost: the clock stops, 25 seconds start over, picks stay, 
     if (back === 'other') {
       host.receive(anna, { t: 'director', id: cem.id })
       const old = new Client(host, 'Dora')
-      assert.deepEqual([old.c.mine, old.c.target], [null, null])
+      assert.deepEqual([old.c.mine, old.c.target, old.c.name, old.c.live], [null, null, null, null])
       old.act('lock', { value: target })
       assert.deepEqual(cem.c.locked, [], 'neither the new nor the former director takes part')
       assert.equal(cem.c.target, toHex(target))
     }
-    assert.equal(ben.game.timer!.left, 25_000)
+    assert.equal(ben.game.timer!.left, 30_000)
     assert.equal(ben.c.mine!.value, target)
-    mock.timers.tick(24_999)
+    mock.timers.tick(29_999)
     assert.equal(ben.c.picks, null)
     mock.timers.tick(1)
     assert.deepEqual([ben.c.picks!.map((p) => p.id), next.score(ben)], [back === 'same' ? [ben.id, cem.id] : [ben.id], 300])
@@ -935,7 +942,7 @@ test('no player receives the target colour or another player\'s pick before the 
     for (const c of [anna, ben, cem, dora]) c.got = []
     dora.act('open', { category: 5, value })
     const target = fromHex(dora.c.target!)
-    const task = colorBank.tasks.find((x) => x.question === dora.c.text)!
+    const task = bundled.find((x) => x.name === dora.c.name)!
     const picks = new Map([[anna, near(target, 21)], [ben, near(target, 33)]])
     for (const [c, pick] of picks) c.act('color', { value: pick })
     // Each of them makes the host send a new state to everyone.
@@ -951,19 +958,26 @@ test('no player receives the target colour or another player\'s pick before the 
       for (const m of secret) {
         assert.ok(m.t === 'state')
         const { color, ...rest } = m.view.game as PunktewandView
-        assert.deepEqual([color!.target, color!.measured, color!.picks], [null, null, null])
-        assert.deepEqual(Object.keys(color!).sort(), ['category', 'locked', 'measured', 'mine', 'picks', 'shape', 'target', 'text', 'value'])
+        assert.deepEqual([color!.target, color!.measured, color!.picks, color!.live, color!.name, color!.pictures.full], [null, null, null, null, null, null])
+        assert.deepEqual(Object.keys(color!).sort(), ['category', 'live', 'locked', 'measured', 'mine', 'name', 'pictures', 'picks', 'size', 'target', 'value'].sort())
         assert.ok(color!.mine!.value === null || color!.mine!.value === picks.get(c), 'only the own pick')
         let sent = JSON.stringify([rest, { ...color, mine: null }, m.view.players]).toLowerCase()
         for (const p of m.view.players) sent = sent.replaceAll(p.peerId, '').replaceAll(p.id, '')
+        // Random names can contain a colour by chance.
+        for (const name of Object.values(color!.pictures)) if (name) sent = sent.replaceAll(name, '')
         for (const n of [target, ...others]) assert.ok(!sent.includes(String(n)) && !sent.includes(toHex(n).slice(1).toLowerCase()), `${toHex(n)} leaked`)
-        for (const word of [task.id, task.source, task.measured]) assert.ok(!sent.includes(word.toLowerCase()), `${word} leaked`)
+        for (const word of [task.id, task.source, task.measured, task.name, task.file]) assert.ok(!sent.includes(word.toLowerCase()), `${word} leaked`)
       }
     }
-    // The director knows the target, but not who picked what.
-    for (const m of dora.got) {
-      const color = m.t === 'state' && (m.view.game as PunktewandView).color
-      if (color && !color.picks) for (const pick of picks.values()) assert.ok(!JSON.stringify(color).includes(String(pick)))
+    // Only the director sees who mixes what.
+    const live = dora.got.flatMap((m) => (m.t === 'state' && (m.view.game as PunktewandView).color?.live) || [])
+    for (const [c, pick] of picks) assert.ok(live.some((p) => p.id === c.id && p.value === pick))
+    // The full picture is on its way to nobody before the state that ends the round is next.
+    for (const c of [anna, ben, dora]) {
+      const at = c.got.findIndex((m) => m.t === 'picture' && task.full.startsWith(m.data))
+      const over = c.got.findIndex((m) => m.t === 'state' && (m.view.game as PunktewandView).color?.picks)
+      assert.ok(at > 0 && at < over && c.got.slice(0, at).filter((m) => m.t === 'state').every((m) => !(m.view.game as PunktewandView).color?.picks))
+      assert.ok(c.got.slice(at, over).every((m) => m.t === 'picture'))
     }
     assert.ok(ben.c.picks && ben.c.target)
     cem = new Client(host, 'Cem')
@@ -971,16 +985,59 @@ test('no player receives the target colour or another player\'s pick before the 
   }
 })
 
+/** The pictures a player got, put together again. */
+const sentTo = (c: Client) => {
+  const all = new Map<string, string>()
+  for (const m of c.got) if (m.t === 'picture') all.set(m.name, (m.at ? all.get(m.name)! : '') + m.data)
+  return all
+}
+
+test('everyone gets the greyed picture and the mask at the start, the full one only at the reveal, a late player too', () => {
+  const { host, anna, ben, cem, dora, ...t } = mixing()
+  const task = bundled.find((x) => x.name === dora.c.name)!
+  const { grey, mask, full } = ben.c.pictures
+  assert.equal(full, null)
+  assert.equal(new Set([grey, mask]).size, 2)
+  const early = [[grey, task.grey], [mask, task.mask]]
+  for (const c of [anna, ben, cem, dora]) assert.deepEqual([...sentTo(c)], early)
+  ben.act('color', { value: t.target })
+  const late = new Client(host, 'Emil')
+  host.drop(cem)
+  const again = new Client(host, 'Cem')
+  for (const c of [late, again]) assert.deepEqual([[...sentTo(c)], c.c.mine], [early, { value: null, locked: false }])
+  assert.equal(ben.got.filter((m) => m.t === 'picture' && m.at === 0).length, 2, 'nothing is sent twice')
+  dora.act('reveal')
+  for (const c of [anna, ben, late, again, dora]) {
+    assert.deepEqual([...sentTo(c)], [...early, [c.c.pictures.full, task.full]])
+    assert.ok(c.got.every((m: ToClient) => m.t !== 'picture' || JSON.stringify(m).length < 16_300), 'fits the channel')
+    assert.equal(c.c.name, task.name)
+  }
+})
+
+test('the pictures get new names every time', () => {
+  const [a, b] = [mixing(), mixing()]
+  assert.ok(Object.values(a.ben.c.pictures).every((name) => name === null || !Object.values(b.ben.c.pictures).includes(name)))
+})
+
+test('private tasks come first, and without their files the bundled ones fill the column', (t) => {
+  const names = () => { const { dora } = mixing(300); return dora.c.name }
+  for (let i = 0; i < 5; i++) assert.ok(bundled.map((x) => x.name).includes(names()!))
+  readyTasks().push({ ...bundled[0]!, id: 'farbe-privat', value: 300, name: 'Privat', free: false })
+  t.after(() => readyTasks().pop())
+  for (let i = 0; i < 5; i++) assert.equal(names(), 'Privat')
+  assert.deepEqual(ownQuestions(), [])
+})
+
 test('the colour column is never empty: played tasks come back, the one played longest ago first', () => {
   const { host, anna, dora } = table()
-  const of = (value: number) => colorBank.tasks.filter((x) => x.value === value).length
+  const of = (value: number) => bundled.filter((x) => x.value === value).length
   const seen: string[] = []
   for (let round = 0; round < of(300) * 2; round++) {
     dora.act('shuffle')
     dora.act('begin')
     assert.deepEqual(dora.game.categories[5]!.open, [true, true, true, true, true])
     dora.act('open', { category: 5, value: 300 })
-    seen.push(dora.c.text)
+    seen.push(dora.c.name!)
     host.receive(anna, { t: 'stop' })
     host.receive(anna, { t: 'start' })
   }

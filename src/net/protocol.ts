@@ -1,5 +1,5 @@
 // Bump when host and client builds stop understanding each other.
-export const PROTOCOL = 11
+export const PROTOCOL = 12
 export const MIN_PLAYERS = 3
 export const MAX_PLAYERS = 10
 /** How many choices each part of an avatar has. */
@@ -73,7 +73,7 @@ export interface LobbyView {
 
 export type ToClient =
   | { t: 'state'; you: string; view: LobbyView }
-  /** A part of a picture from the host's private folder, before the state that shows it. `at` is where it belongs. */
+  /** A part of a picture that only the host has, before the state that shows it. `at` is where it belongs. */
   | { t: 'picture'; name: string; at: number; data: string }
   | { t: 'reject'; reason: string }
   | { t: 'ended' }

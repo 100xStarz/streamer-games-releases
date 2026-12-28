@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import colorBank from './games/punktewand/colors.json' with { type: 'json' }
 import pictureBank from './games/punktewand/pictures.json' with { type: 'json' }
 
 /** A picture the host put into the private folder. */
@@ -20,7 +21,12 @@ const HELP = `Eigene Bilder für die Punktewand
 Die Bilder bleiben auf deinem PC. Nur wer in deiner Lobby ist, bekommt ein Bild,
 und zwar erst, wenn seine Frage geöffnet wird. Den Dateinamen sieht niemand.
 Bilder mit einem anderen Namen werden übersprungen.
+
+Der Ordner "Farbtreffer" gehört zur letzten Spalte. Seine Bilder sind schon fertig
+vorbereitet: Kopiere den ganzen Ordner von jemandem, der ihn hat.
 `
+
+const COLORS = 'Farbtreffer'
 
 /** Answers the page: the list of the host's own pictures, or one of them. */
 export async function answerPictures(root: string, pathname: string) {
@@ -33,11 +39,13 @@ export async function answerPictures(root: string, pathname: string) {
       if (m) list.push({ file: `${name}/${file}`, category: id, value: Number(m[1]), answer: m[2]! })
     }
   }
+  await mkdir(path.join(root, COLORS), { recursive: true })
   if (!wanted) {
     await writeFile(path.join(root, 'So gehts.txt'), HELP.replaceAll('\n', '\r\n'))
     return Response.json(list)
   }
   // Only listed files, so no address can reach anything else on the PC.
-  if (!list.some((x) => x.file === wanted)) return new Response(null, { status: 404 })
-  return new Response(await readFile(path.join(root, wanted)))
+  const color = /^Farbtreffer\/(farbe-\d{3})-(?:grau|maske|voll)\.webp$/.exec(wanted)
+  if (!list.some((x) => x.file === wanted) && !colorBank.tasks.some((t) => !t.free && t.file === color?.[1])) return new Response(null, { status: 404 })
+  return readFile(path.join(root, wanted)).then((data) => new Response(data), () => new Response(null, { status: 404 }))
 }
