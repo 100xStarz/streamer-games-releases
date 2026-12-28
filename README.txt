@@ -11,13 +11,19 @@ Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-1.10.0.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-1.10.1.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
 4. Ab 1.4.0 geht es ohne neue Datei: Gibt es eine neuere Version, steht auf
    der Startseite "Update auf ...". Ein Klick lädt sie, installiert sie und
    startet das Spiel neu.
+
+
+NEU IN 1.10.1
+- Punktewand: Eine falsche Antwort kostet nur noch die halben Punkte der Frage.
+- 1.10.0 und 1.10.1 können zusammen spielen. Es gilt die Regel aus der Version
+  des Hosts.
 
 
 NEU IN 1.10.0
@@ -90,11 +96,12 @@ MITSPIELEN
 
 PUNKTEWAND
 Fünf Kategorien und der Farbtreffer, Felder von 100 bis 500. Ihr seid reihum dran: Wer dran ist,
-sucht ein Feld aus und muss antworten. Richtig bringt die Punkte, falsch zieht
-sie ab. Erst dann öffnen sich die Buzzer für alle anderen: Knopf oder Leertaste.
-Dafür habt ihr 5 Sekunden. Auch dabei gilt: richtig bringt Punkte, falsch kostet
-welche, und der Rest hat wieder 5 Sekunden zum Buzzern. Buzzert niemand, sehen
-alle 4 Sekunden lang die Antwort, dann ist die nächste Person dran.
+sucht ein Feld aus und muss antworten. Richtig bringt die Punkte, falsch kostet
+die Hälfte. Erst dann öffnen sich die Buzzer für alle anderen: Knopf oder
+Leertaste. Dafür habt ihr 5 Sekunden. Auch dabei gilt: richtig bringt die
+Punkte, falsch kostet die Hälfte, und der Rest hat wieder 5 Sekunden zum
+Buzzern. Buzzert niemand, sehen alle 4 Sekunden lang die Antwort, dann ist die
+nächste Person dran.
 Vorher sucht ihr zusammen fünf von 362 Kategorien aus, nach Gruppen oder über
 die Suche. Alle dürfen freie Plätze füllen, die Leitung mischt den Rest und
 startet. Jede Kategorie reicht für mindestens drei Runden ohne Wiederholung.

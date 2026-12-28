@@ -79,7 +79,7 @@ test('nobody buzzes: after 5 seconds the answer shows for 4 seconds, then the ne
   mock.timers.tick(1)
   assert.equal(one.game.phase, 'board')
   assert.notEqual(one.game.turnId, turn.id)
-  assert.deepEqual([dora.score(turn), dora.score(one), dora.score(two)], [-300, 0, 0])
+  assert.deepEqual([dora.score(turn), dora.score(one), dora.score(two)], [-150, 0, 0])
   mock.timers.tick(60_000)
   assert.equal(one.game.phase, 'board')
 })
@@ -380,7 +380,7 @@ test('the turn player answers first, then the first buzz wins and locks the othe
   dora.act('buzzers')
   assert.deepEqual([dora.q.buzzed, dora.q.buzzers], [turn.id, 'closed'], 'nobody else before the ruling')
   dora.act('wrong')
-  assert.deepEqual([dora.q.buzzed, dora.q.buzzers, dora.q.lockedOut, dora.score(turn)], [null, 'open', [turn.id], -300])
+  assert.deepEqual([dora.q.buzzed, dora.q.buzzers, dora.q.lockedOut, dora.score(turn)], [null, 'open', [turn.id], -150])
   assert.equal(one.q.answer, null, 'a wrong answer reveals nothing')
   dora.act('buzz')
   turn.act('buzz')
@@ -520,11 +520,11 @@ test('director kicked: the game pauses and the host appoints another', () => {
   }
 })
 
-test('right adds the value, wrong subtracts it and locks only that player out', () => {
+test('right adds the value, wrong subtracts half of it and locks only that player out', () => {
   const { one: ben, two: cem, dora } = open(300)
   ben.act('buzz')
   dora.act('wrong')
-  assert.equal(dora.score(ben), -300)
+  assert.equal(dora.score(ben), -150)
   ben.act('buzz')
   assert.equal(dora.q.buzzed, null)
   cem.act('buzz')
@@ -552,6 +552,7 @@ test('undo takes back the last ruling and asks for a new one', () => {
   dora.act('wrong')
   ben.act('buzz')
   dora.act('wrong')
+  assert.equal(dora.score(ben), -100)
   dora.act('undo')
   assert.deepEqual([dora.score(ben), dora.q.buzzed, dora.q.lockedOut, dora.q.buzzers], [0, ben.id, [turn.id], 'open'])
   dora.act('right')

@@ -492,7 +492,7 @@ async function game() {
       continue
     }
     await press('wrong')
-    expected[turn] = (expected[turn] ?? 0) - value
+    expected[turn] = (expected[turn] ?? 0) - value / 2
     await step('turn player locked, buzzers open', (v) => v[2].find((t) => t[0] === turn)[2] && !active(v))
     const free = []
     for (const w of players) if ((await js(w, `document.querySelector('.strip .is-locked').dataset.key`)) === turn && !(await js(w, `document.querySelector('.buzzer p').innerText`)).includes('gesperrt')) free.push(w)
@@ -523,7 +523,7 @@ async function game() {
     if (n === 0) await shotAll('game-buzzed')
     if (n % 3 === 0) {
       await press('wrong')
-      expected[who] = (expected[who] ?? 0) - value
+      expected[who] = (expected[who] ?? 0) - value / 2
       const loser = who
       await step('locked out', (v) => v[2].find((t) => t[0] === loser)[2] && !active(v))
       const rest = []

@@ -445,7 +445,7 @@ export class Punktewand implements Running {
   }
 
   private rule(q: Open, playerId: string, right: boolean) {
-    this.award([playerId], right ? q.source.value : -q.source.value, { question: q, buzzers: q.buzzers })
+    this.award([playerId], right ? q.source.value : -q.source.value / 2, { question: q, buzzers: q.buzzers })
     q.buzzed = null
     if (right) {
       q.solvedBy = playerId
