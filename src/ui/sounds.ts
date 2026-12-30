@@ -9,6 +9,7 @@ const SOUNDS = {
   wrong: [[233, 0, 0.18], [175, 0.17, 0.35]],
   time: [[440, 0, 0.12], [440, 0.2, 0.12], [440, 0.4, 0.3]],
   heart: [[392, 0, 0.2], [311, 0.18, 0.2], [196, 0.36, 0.6]],
+  joker: [[587, 0, 0.1], [880, 0.08, 0.1], [1175, 0.16, 0.25]],
 } satisfies Record<string, [number, number, number][]>
 
 export type SoundName = keyof typeof SOUNDS

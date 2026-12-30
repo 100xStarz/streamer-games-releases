@@ -1,5 +1,5 @@
 ﻿STREAMER GAMES
-Sechs Spiele für bis zu 10 Leute. Reden tut ihr nebenbei in eurem eigenen
+Sieben Spiele für bis zu 10 Leute. Reden tut ihr nebenbei in eurem eigenen
 Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
   Punktewand          3 bis 10 Leute, eine Person leitet
@@ -8,16 +8,25 @@ Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
   Höher oder Tiefer   1 bis 10 Leute
   Gleiche Welle       4 bis 10 Leute
   Stadt Land Fluss    2 bis 10 Leute
+  Steilkurve          3 bis 10 Leute, eine Person leitet
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-1.11.0.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-1.12.0.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
 4. Ab 1.4.0 geht es ohne neue Datei: Gibt es eine neuere Version, steht auf
    der Startseite "Update auf ...". Ein Klick lädt sie, installiert sie und
    startet das Spiel neu.
+
+
+NEU IN 1.12.0
+- Neues Spiel: Steilkurve. 30 Fragen, die immer schwerer werden, vier Antworten
+  und drei Joker für jeden. Allein oder in Teams.
+- 600 Fragen sind dabei. Was ihr schon hattet, kommt erst wieder dran, wenn alle
+  Fragen derselben Stufe gespielt sind.
+- Alle müssen auf 1.12.0 updaten. Mit 1.11.x kommt niemand mehr in die Lobby.
 
 
 NEU IN 1.11.0
@@ -92,8 +101,8 @@ MITSPIELEN
    die anderen deinen Avatar.
 5. Der Host sucht ein Spiel aus, gibt einer Person die Leitung und startet.
    Die Leitung sieht die Antworten, öffnet die Fragen und entscheidet,
-   was richtig ist. Sie spielt nicht mit. Nur Punktewand und Wackelkandidat
-   brauchen eine Leitung.
+   was richtig ist. Sie spielt nicht mit. Nur Punktewand, Wackelkandidat
+   und Steilkurve brauchen eine Leitung.
 6. "Zurück" oben links geht einen Schritt zurück, nur für dich. Was alle
    betrifft oder die Lobby verlässt, fragt vorher nach.
 7. F11 schaltet das Vollbild ein und aus.
@@ -186,6 +195,23 @@ Hälfte der anderen eine Antwort an, zählt sie nicht. Der Host kann zwei Antwor
 gleichsetzen, zum Beispiel "Handy" und "Mobiltelefon".
 Hast nur du etwas Gültiges, gibt es 20 Punkte. Sonst bringt eine eigene Antwort 10
 und eine doppelte 5.
+
+
+STEILKURVE
+Die Leitung liest 30 Fragen vor, die immer schwerer werden. Alle anderen wählen
+auf ihrem eigenen Bildschirm eine von vier Antworten, allein oder in Teams. Wer
+gewählt hat, sieht jeder, aber was, erst bei der Auflösung.
+Die ersten zwei Fragen bringen 1 Punkt, die nächsten zwei 2 Punkte und so weiter,
+die letzten beiden 15. Eine falsche Antwort kostet nichts. Sind die Teams
+verschieden groß, zählt der Durchschnitt.
+Jeder hat drei Joker, jeden nur einmal. Pro Frage geht nur ein Joker, der
+schnellste zählt, und du musst ihn vor deiner Antwort nehmen:
+- 50/50: Zwei falsche Antworten verschwinden, nur bei dir.
+- Spion: Du siehst sofort, was die anderen wählen.
+- Risiko: Richtig bringt doppelte Punkte. Falsch oder gar nicht geantwortet
+  kostet die Punkte der Frage.
+Die Leitung kann eine Frage tauschen, eine Antwort wieder freigeben und Punkte
+korrigieren.
 
 
 WENN ETWAS HAKT

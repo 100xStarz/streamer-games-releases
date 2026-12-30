@@ -625,7 +625,8 @@ for (const kind of ['drawn', 'topic', 'picture'] as const) test(`no message to a
           const g = m.view.game as PunktewandView
           assert.equal(g.secret, null)
           assert.equal(g.question!.answer, null)
-          assert.equal(!!g.question!.image, kind === 'picture')
+          // A drawn category can be one with pictures too.
+          assert.equal(!!g.question!.image, g.categories[category]!.kind === 'picture')
           if (g.question!.image) assert.match(g.question!.image, /^bild-\d{3}\.webp$/, 'the file name gives nothing away')
           // The answer is also in no other field, except where the question's own text uses the same letters or digits.
           const { text, ...rest } = g.question!

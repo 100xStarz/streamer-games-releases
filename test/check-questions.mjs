@@ -5,7 +5,8 @@ import { webpSize } from './webp.ts'
 const problems = []
 const FULL = {
   pictures: [8, 15], // 54 colour tasks are private: only their names and colours are in the project.
-  colors: { all: 84, free: 30 }, higher: [12, 40], waves: [10, 300], places: [15, 300] }
+  colors: { all: 84, free: 30 }, higher: [12, 40], waves: [10, 300], places: [15, 300],
+  steep: 40 } // questions per level
 const must = (ok, text) => ok || problems.push(text)
 const plain = (s) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
@@ -194,5 +195,29 @@ for (const x of places) {
   german(x.name, x.id)
 }
 
-console.log(problems.length ? problems.join('\n') : `PASS ${higher.flatMap((c) => c.items).length} items in ${higher.length} categories, ${wave.length} topics, ${places.length} Stadt Land Fluss categories, ${all.length} Punktewand questions in ${categories.length} categories, ${topics.length} topics with 90 questions each, ${wackel.length} Wackelkandidat questions`)
+const steep = read('steilkurve/questions.json').questions
+must(steep.length === 15 * FULL.steep, `${15 * FULL.steep} Steilkurve questions expected, found ${steep.length}`)
+own(steep.map((q) => q.id), 'Steilkurve id')
+for (const q of steep) {
+  must(!texts.has(plain(q.question)), `${q.id}: duplicate question`)
+  texts.add(plain(q.question))
+  must(q.question.trim() === q.question && q.question.endsWith('?') && q.question.length <= 120, `${q.id}: ${q.question}`)
+  must(q.topic?.trim() && Number.isInteger(q.level) && q.wrong?.length === 3, `${q.id}: topic, level or wrong answers`)
+  const answers = [q.answer, ...q.wrong]
+  // Not plain(): #, @ and .jpg are answers too.
+  must(new Set(answers.map((a) => a.toLowerCase())).size === 4 && answers.every((a) => a.trim() === a && a && a.length <= 32), `${q.id}: answers ${answers}`)
+  must(!answers.some((a) => /^(alle|keine)( |$)|WWM|Wer wird Mill/i.test(a)), `${q.id}: no real answer`)
+  must(!` ${plain(q.question)} `.includes(` ${plain(q.answer)} `), `${q.id}: the question contains the answer`)
+  german([q.topic, q.question, ...answers].join(' '), q.id)
+}
+for (let level = 1; level <= 15; level++) {
+  const here = steep.filter((q) => q.level === level)
+  must(here.length === FULL.steep, `level ${level}: ${here.length} questions`)
+  const topics = Map.groupBy(here, (q) => q.topic)
+  for (const [topic, list] of topics) must(list.length <= Math.max(1, 0.15 * FULL.steep), `level ${level}: ${list.length} questions about ${topic}`)
+}
+const longest = steep.filter((q) => q.wrong.every((w) => w.length < q.answer.length)).length
+must(longest <= 0.4 * steep.length, `the right answer is the longest in ${longest} of ${steep.length} Steilkurve questions`)
+
+console.log(problems.length ? problems.join('\n') : `PASS ${higher.flatMap((c) => c.items).length} items in ${higher.length} categories, ${wave.length} topics, ${places.length} Stadt Land Fluss categories, ${all.length} Punktewand questions in ${categories.length} categories, ${topics.length} topics with 90 questions each, ${wackel.length} Wackelkandidat questions, ${steep.length} Steilkurve questions`)
 process.exit(problems.length ? 1 : 0)

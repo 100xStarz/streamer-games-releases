@@ -106,14 +106,14 @@ export const portrait = (t: Table, id: string) => {
 }
 
 /** Everyone or every team by score. Equal scores share the place. */
-export function ranking(rows: { id: string; name: string; score: number; picture: Html }[], heading?: string) {
+export function ranking(rows: { id: string; name: string; score: number; shown?: string; picture: Html }[], heading?: string, note?: string) {
   const sorted = rows.toSorted((a, b) => b.score - a.score)
   const rank = (score: number) => sorted.findIndex((s) => s.score === score) + 1
   const winners = sorted.filter((s) => rank(s.score) === 1).map((s) => s.name)
   return html`<div class="card ranking" data-key="ranking">
-    <h2>${heading ?? (winners.length > 1 ? `Gleichstand: ${winners.join(', ')}` : `${winners[0] ?? 'Niemand'} gewinnt`)}</h2>
+    <h2>${heading ?? (winners.length > 1 ? `Gleichstand: ${winners.join(', ')}` : `${winners[0] ?? 'Niemand'} gewinnt`)}${note && html` <small>${note}</small>`}</h2>
     <ol style="--rows:${Math.ceil(sorted.length / (sorted.length > 5 ? 2 : 1))}">
-      ${sorted.map((s) => html`<li class="${rank(s.score) === 1 && 'is-first'}" data-key="${s.id}"><b>${rank(s.score)}.</b>${s.picture}<span>${s.name}</span><output class="${s.score < 0 && 'is-minus'}">${points(s.score)}</output></li>`)}
+      ${sorted.map((s) => html`<li class="${rank(s.score) === 1 && 'is-first'}" data-key="${s.id}"><b>${rank(s.score)}.</b>${s.picture}<span>${s.name}</span><output class="${s.score < 0 && 'is-minus'}">${s.shown ?? points(s.score)}</output></li>`)}
     </ol>
   </div>`
 }

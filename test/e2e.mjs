@@ -1,12 +1,12 @@
 // Drives the real built app through the real PeerJS broker, with Chromium's fake camera.
-// Usage: electron test/e2e.mjs lobby|ten|game|hearts|wolves|higher|waves|words|relay|frames
+// Usage: electron test/e2e.mjs lobby|ten|game|hearts|wolves|higher|waves|words|steep|relay|frames
 import { app, BrowserWindow, screen } from 'electron'
 import assert from 'node:assert/strict'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-const scenario = process.argv.find((a) => ['ten', 'game', 'hearts', 'wolves', 'higher', 'waves', 'words', 'relay', 'frames'].includes(a)) ?? 'lobby'
+const scenario = process.argv.find((a) => ['ten', 'game', 'hearts', 'wolves', 'higher', 'waves', 'words', 'steep', 'relay', 'frames'].includes(a)) ?? 'lobby'
 const OUT = path.join(import.meta.dirname, '../test-output')
 mkdirSync(OUT, { recursive: true })
 app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
@@ -150,7 +150,7 @@ async function open(count, game = 'punktewand') {
   await Promise.all(names.slice(1, count).map((_, i) => add(i + 1)))
   // The host starts in the library, everyone else waits in the lobby room.
   await until('host sees everyone in the library', async () => (await js(host, `document.querySelectorAll('.library .crowd li').length`)) === count)
-  assert.equal(await js(host, `document.querySelectorAll('.library button.cover').length`), 6)
+  assert.equal(await js(host, `document.querySelectorAll('.library button.cover').length`), 7)
   await until('guests are told to wait', async () => (await Promise.all(wins.slice(1).map(text))).every((t) => t.includes('Der Host sucht ein Spiel aus.')))
   await shots(host, `library-${count}`)
   if (count > 1) await shot(wins[1], `lobby-${count}-waiting`, 1280, 720)
@@ -1011,6 +1011,113 @@ async function waves() {
   await until('back in the lobby everywhere', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('In der Lobby')))
 }
 
+/** Steilkurve: ten people, four teams of unequal size, all 30 questions, all jokers, and someone who drops out and comes back. */
+async function steep() {
+  const { host, wins, add } = await open(10, 'steilkurve')
+  const seats = await Promise.all(names.map(async (n) => (await row(host, n)).split('|')[0]))
+  const director = wins[2]
+  await click(host, `.tile[data-key="${seats[2]}"] .pick`)
+  for (const w of [host, director, wins[4]]) {
+    await click(w, '[data-do=cam]')
+    await sleep(700)
+  }
+  await begin(host, wins, '.options-page')
+  assert.equal(await has(host, '[data-act=mode]'), false, 'only the director sets up')
+  await click(director, '[data-act=mode][data-id=teams]')
+  await until('the mode is on', () => has(director, '[data-act=teams]'))
+  await click(director, '[data-act=teams][data-value="4"]')
+  await until('four teams everywhere', async () => (await Promise.all(wins.map((w) => js(w, `document.querySelectorAll('.team').length`)))).every((n) => n === 4))
+  const playing = [0, 1, 3, 4, 5, 6, 7, 8, 9]
+  const plan = { 0: 0, 1: 0, 3: 0, 4: 1, 5: 1, 6: 2, 7: 2, 8: 3, 9: 3 }
+  await joinTeams(playing.map((i) => wins[i]), Object.values(plan))
+  await shots(director, 'steep-setup')
+  await click(director, '[data-act=begin]')
+
+  const score = Object.fromEntries(playing.map((i) => [i, 0]))
+  const everyone = async (what, check) => until(what, async () => (await Promise.all(wins.map(check))).every(Boolean))
+  const shown = (w) => js(w, `[...document.querySelectorAll('.strip .tile')].map((t) => t.dataset.key + ' ' + t.querySelector('.score').textContent.trim().replace('−', '-')).sort().join()`)
+  const locked = (w) => js(w, `document.querySelectorAll('.strip .mark.is-done').length`)
+  const joker = (i, id) => click(wins[i], `.jokers [data-act=joker][data-id=${id}]`)
+  const letters = (w) => js(w, `document.querySelectorAll('.strip .mark b').length`)
+
+  for (let n = 1; n <= 30; n++) {
+    const value = Math.ceil(n / 2)
+    await everyone(`question ${n}`, async (w) => (await inner(w, '.top .number')).startsWith(`Frage ${n} von 30`) && (await js(w, `document.querySelectorAll('.option').length`)) === 4)
+    assert.ok((await inner(host, '.top .number')).endsWith(value === 1 ? '1 Punkt' : `${value} Punkte`))
+    assert.equal(await js(host, `[...document.querySelectorAll('.ladder li')].findIndex((l) => l.ariaCurrent)`), n - 1)
+    const right = 'ABCD'.indexOf((await inner(director, '.answer strong'))[0])
+    assert.equal(await has(host, '.answer'), false)
+    let risky = null
+    if (n === 1) {
+      await joker(0, 'risiko')
+      risky = 0
+      await everyone('everyone sees who takes the risk', async (w) => (await inner(w, '.flash')) === 'Annegret setzt das Risiko ein' && (await inner(w, '.marks .played')) === 'Risiko')
+      await shots(wins[1], 'steep-joker')
+      assert.equal(await js(wins[1], `[...document.querySelectorAll('.jokers button')].every((b) => b.disabled && b.innerText.includes('Schon ein Joker'))`), true)
+      await until('the pop-up goes', () => js(wins[1], `getComputedStyle(document.querySelector('.flash')).visibility === 'hidden'`))
+    }
+    if (n === 2) {
+      await joker(1, 'halb')
+      await until('two answers are gone', () => js(wins[1], `document.querySelectorAll('.option.is-cut:disabled').length === 2`))
+      for (const w of wins) if (w !== wins[1]) assert.equal(await has(w, '.is-cut'), false, 'for nobody else')
+      await shots(wins[1], 'steep-half')
+    }
+    if (n === 4) {
+      await Promise.all([joker(4, 'risiko'), joker(5, 'risiko')])
+      await everyone('two at once, one counts', async (w) => (await js(w, `document.querySelectorAll('.marks .played').length`)) === 1)
+      risky = seats.indexOf(await js(host, `document.querySelector('.tile:has(.played)').dataset.key`))
+    }
+    // Nobody answers the same way every time, and in some questions two people say nothing.
+    const quiet = n % 6 === 0 ? [3, 8] : []
+    const said = playing.filter((i) => !quiet.includes(i))
+    const isRight = (i) => (i * 7 + n * 3) % 5 < 3
+    const answer = (i) => click(wins[i], isRight(i) ? `.option[data-value="${right}"]` : `.option:not(:disabled, [data-value="${right}"])`)
+    for (const i of said.slice(0, 4)) await answer(i)
+    if (n === 3) {
+      await until('four answers', async () => (await locked(host)) === 4)
+      await joker(9, 'spion')
+      await until('the spy sees them', async () => (await letters(wins[9])) === 4)
+      assert.deepEqual([await letters(host), await has(host, '.options .by')], [0, false], 'nobody else does')
+      await shots(wins[9], 'steep-spy')
+      await click(wins[9], '.jokers [data-do=adjust]')
+      await until('the spy hides them', async () => (await letters(wins[9])) === 0 && !(await has(wins[9], '.options .by')))
+      await click(wins[9], '.jokers [data-do=adjust]')
+    }
+    for (const i of said.slice(4)) await answer(i)
+    await everyone(`${said.length} have answered`, async (w) => (await locked(w)) === said.length)
+    if (n === 10) {
+      wins[5].destroy()
+      await until('a player is offline', () => has(host, `.tile[data-key="${seats[5]}"].is-away`))
+      await add(5)
+      await until('back with the score, the jokers and the answer', async () =>
+        (await has(wins[5], '.option.is-mine')) && (await shown(wins[5])) === (await shown(host)) && (await js(wins[5], `document.querySelectorAll('.jokers button:disabled').length`)) === 3)
+    }
+    if (n === 12) await shots(director, 'steep-director')
+    await click(director, '[data-act=reveal]')
+    if (quiet.length) {
+      await until('the button asks first', async () => (await inner(director, '[data-act=reveal]')) === 'Noch 2 offen, trotzdem auflösen?')
+      await click(director, '[data-act=reveal]')
+    }
+    for (const i of playing) {
+      const hit = said.includes(i) && isRight(i)
+      score[i] += hit ? value * (risky === i ? 2 : 1) : risky === i ? -value : 0
+    }
+    const wanted = playing.map((i) => `${seats[i]} ${score[i]}`).sort().join()
+    await everyone('the reveal, with the same points everywhere', async (w) => (await has(w, '.option.is-right')) && (await shown(w)) === wanted)
+    if (n === 1 || n === 30) await shots(host, `steep-reveal-${n}`)
+    await click(director, '[data-act=next]')
+  }
+  await everyone('the ranking', (w) => js(w, `document.querySelectorAll('.ranking').length === 2`))
+  const average = (team) => { const of = playing.filter((i) => plan[i] === team); return of.reduce((sum, i) => sum + score[i], 0) / of.length }
+  assert.deepEqual(await js(host, `[...document.querySelectorAll('.ranks > .ranking output')].map((o) => o.textContent)`), [0, 1, 2, 3].map(average).sort((a, b) => b - a).map((x) => x.toFixed(1).replace('.', ',').replace('-', '−')))
+  assert.deepEqual(await js(host, `[...document.querySelectorAll('.ranks section output')].map((o) => Number(o.textContent.replace('−', '-')))`), Object.values(score).sort((a, b) => b - a))
+  await shots(host, 'steep-over')
+  await click(director, '[data-act=again]')
+  await everyone('back in the setup with the same teams', (w) => js(w, `document.querySelectorAll('.team .member').length === 9`))
+  await click(director, '[data-do=stop]')
+  await everyone('back in the lobby', async (w) => (await text(w)).includes('In der Lobby'))
+}
+
 /** Stadt Land Fluss: three people, three rounds, real typing while everything around it changes. */
 async function words() {
   const { host, wins, add } = await open(1, 'stadtlandfluss')
@@ -1203,7 +1310,7 @@ async function frames() {
 
 app.whenReady().then(async () => {
   try {
-    await { lobby, ten, game, hearts, wolves, higher, waves, words, relay, frames }[scenario]()
+    await { lobby, ten, game, hearts, wolves, higher, waves, words, steep, relay, frames }[scenario]()
     console.log(`PASS ${scenario}`)
     app.exit(0)
   } catch (e) {

@@ -45,6 +45,9 @@ export const icons = {
   bulb: icon(html`<path d="M9 17h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.500 10.900c.4.400.5 1.600.5 3.100h6c0-1.500.1-2.700.500-3.100A6 6 0 0 0 12 3z"/>`),
   globe: icon(html`<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>`),
   cup: icon(html`<path d="M5 8h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 10h2a2.500 2.500 0 0 1 0 5h-2M8 5V3M12.500 5V3"/>`),
+  half: icon(html`<circle cx="12" cy="12" r="8.500"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="currentColor"/>`),
+  // A hat above two glasses.
+  spy: icon(html`<path d="M7.500 9 9 4h6l1.500 5z" fill="currentColor"/><path d="M3 10h18"/><circle cx="7.500" cy="16" r="3"/><circle cx="16.500" cy="16" r="3"/><path d="M10.500 15.500c1-.8 2-.8 3 0"/>`),
   plus: icon(html`<path d="M12 5v14M5 12h14"/>`),
 }
 

@@ -7,6 +7,7 @@ import '../../src/games/werwoelfe/screen.css'
 import '../../src/games/hoehertiefer/screen.css'
 import '../../src/games/gleichewelle/screen.css'
 import '../../src/games/stadtlandfluss/screen.css'
+import '../../src/games/steilkurve/screen.css'
 import { categories as pool } from '../../src/games/hoehertiefer/rules.ts'
 import type { HoeherTieferView } from '../../src/games/hoehertiefer/rules.ts'
 import { hoeherTieferScreen } from '../../src/games/hoehertiefer/screen.ts'
@@ -16,6 +17,9 @@ import waves from '../../src/games/gleichewelle/topics.json' with { type: 'json'
 import { categories as fields } from '../../src/games/stadtlandfluss/rules.ts'
 import type { Answer, StadtLandFlussView } from '../../src/games/stadtlandfluss/rules.ts'
 import { stadtLandFlussScreen } from '../../src/games/stadtlandfluss/screen.ts'
+import steep from '../../src/games/steilkurve/questions.json' with { type: 'json' }
+import type { Joker, SteilkurveView } from '../../src/games/steilkurve/rules.ts'
+import { steilkurveScreen } from '../../src/games/steilkurve/screen.ts'
 import { paint } from '../../src/games/punktewand/paint.ts'
 import { punktewandScreen } from '../../src/games/punktewand/screen.ts'
 import paints from '../../src/games/punktewand/colors.json' with { type: 'json' }
@@ -55,7 +59,7 @@ const table = (you: string): Table => ({
   search: scene === 's-search' ? 'st' : ['s-search-none', 'setup-search-none'].includes(scene) ? 'xyz' : scene === 'setup-search' ? 'POKÉMON' : '',
   group: /^setup(-full-end|-player-some-end)?$/.test(scene) ? 'Gaming' : scene === 'setup-player-full' ? 'Musik & Netz' : '',
   color: scene === 'color-start' ? { h: 0, s: 0, v: 0.5, touched: false } : { h: 0.09, s: 0.82, v: 0.93, touched: true },
-  adjusting: ['adjust', 'hearts-adjust', 'joker'].includes(scene),
+  adjusting: ['adjust', 'hearts-adjust', 'joker', 'k-adjust', 'k-adjust-reveal', 'k-spy-hidden'].includes(scene),
   age: 0,
   voice: scene !== 'w-day-host',
   live: (p) => p.cam && p.connected,
@@ -222,7 +226,56 @@ const judged: Partial<StadtLandFlussView> = {
 const words1 = (part: Partial<StadtLandFlussView>, you = 'p1') => stadtLandFlussScreen({ ...sheet, ...part }, table(you))
 const someFields = (n: number, picked: number) => Array.from({ length: n }, (_, i) => (i < picked ? { id: ten[i]!.id, by: i % 3 === 2 ? null : seated[i % players.length]! } : null))
 
+// Steilkurve: p0 directs. A question and answers as long as test/check-questions.mjs allows, and a usual one for "-reveal".
+const usual = steep.questions.find((q) => q.id === 'steil-046')!
+const longQuestion = { text: 'Welcher dieser deutschen Komponisten schrieb die Musik zu einem Ballett, das erst nach seinem Tod in Paris gezeigt wurde?', answers: ['Friedrich Wilhelm Graf von Bülow', 'Eingeschränktes Halteverbot ganz', 'Mit einer umgebauten Zeitkapsel', 'Attentat auf John F. Kennedy'] }
+const jokers: Joker[] = ['halb', 'spion', 'risiko']
+const climb: SteilkurveView = {
+  phase: 'question', directorId: 'p0', mode: 'alle', modes: ['alle', 'teams'], setup: null, fits: true, number: 24, value: 12,
+  question: /reveal|spy|half/.test(scene) ? { text: usual.question, answers: [usual.wrong[0]!, usual.answer, usual.wrong[1]!, usual.wrong[2]!] } : longQuestion, right: null,
+  players: rivals.map((p, i) => ({ id: p.id, team: null, score: [104, 87, -12, 63, 63, 45, 0, 91, 38][i]!, used: jokers.slice(0, (i + 1) % 4), locked: i > 0 && i % 4 !== 3, pick: null, delta: null })),
+  teams: [], average: false, joker: null, removed: [], asked: false,
+}
+const PICKS = [1, 1, 2, 1, 0, 1, 1, 3, 1]
+const seenPicks = climb.players.map((p, i) => ({ ...p, pick: p.locked ? PICKS[i]! : null }))
+const used = (kind: Joker, id = 'p1'): Partial<SteilkurveView> => ({ joker: { id, kind, n: 1 } })
+const crews = (players: SteilkurveView['players']): Partial<SteilkurveView> => (rivals.length > 2
+  ? { mode: 'teams', average: true, teams: [101.3, -14.7, 62.5, 100], players: players.map((p, i) => ({ ...p, team: i % 4 })) }
+  : { mode: 'teams', teams: [104, 87], players: players.map((p, i) => ({ ...p, team: i })) })
+const solvedClimb: Partial<SteilkurveView> = {
+  phase: 'reveal', right: 1, ...used('risiko', 'p2'),
+  players: climb.players.map((p, i) => ({ ...p, locked: i !== 3, pick: i === 3 ? null : PICKS[i]!, delta: i === 1 ? 24 : i !== 3 && PICKS[i] === 1 ? 12 : 0 })),
+}
+const steepen = (part: Partial<SteilkurveView>, you = 'p1') => steilkurveScreen({ ...climb, ...part }, table(you))
+const gathering = (count: number, free: number): Partial<SteilkurveView> => ({
+  phase: 'setup', mode: 'teams', number: 0, question: null, players: [], fits: !free,
+  setup: { lists: Array.from({ length: Math.min(count, rivals.length) }, (_, team) => rivals.slice(free).filter((_, i) => i % count === team).map((p) => p.id)), free: rivals.slice(0, free).map((p) => p.id) },
+})
+const summit: Partial<SteilkurveView> = { phase: 'over', number: 30, question: null }
+
 const scenes: Record<string, () => ReturnType<typeof html>> = {
+  'k-setup': () => steepen({ phase: 'setup', number: 0, question: null, players: [] }, 'p0'),
+  'k-setup-guest': () => steepen({ phase: 'setup', number: 0, question: null, players: [] }),
+  'k-teams': () => steepen(gathering(4, rivals.length > 2 ? 0 : 1), 'p0'),
+  'k-teams-guest': () => steepen(gathering(3, 1)),
+  'k-ask': () => steepen({}),
+  'k-ask-teams': () => steepen(crews(climb.players)),
+  'k-ask-mine': () => steepen({ players: climb.players.map((p, i) => (i ? p : { ...p, used: [], locked: true, pick: 2 })) }),
+  'k-ask-director': () => steepen({ right: 1, asked: true, ...crews(seenPicks) }, 'p0'),
+  'k-ask-watch': () => steepen({ players: climb.players.slice(1), ...used('halb', 'p2') }),
+  'k-half': () => steepen({ ...used('halb'), removed: [0, 3] }),
+  'k-spy': () => steepen({ ...used('spion'), players: seenPicks.map((p, i) => (i ? p : { ...p, used: ['spion'] })) }),
+  'k-spy-hidden': () => steepen({ ...used('spion'), players: seenPicks.map((p, i) => (i ? p : { ...p, used: ['spion'] })) }),
+  'k-flash': () => steepen(used('spion', rivals.length > 2 ? 'p3' : 'p2')),
+  'k-adjust': () => steepen({ right: 1, ...crews(seenPicks) }, 'p0'),
+  'k-adjust-reveal': () => steepen(solvedClimb, 'p0'),
+  'k-reveal': () => steepen(solvedClimb),
+  'k-reveal-teams': () => steepen({ ...solvedClimb, ...crews(solvedClimb.players!) }),
+  'k-reveal-director': () => steepen({ ...solvedClimb, ...crews(solvedClimb.players!) }, 'p0'),
+  'k-reveal-all': () => steepen({ ...solvedClimb, players: solvedClimb.players!.map((p) => ({ ...p, locked: true, pick: 1, delta: 12 })) }),
+  'k-over': () => steepen(summit),
+  'k-over-teams': () => steepen({ ...summit, ...crews(climb.players) }),
+  'k-over-director': () => steepen({ ...summit, ...crews(climb.players) }, 'p0'),
   'w-setup': () => round({ phase: 'setup', players: [], me: null, called: null, ...said('willkommen') }),
   'w-setup-guest': () => round({ phase: 'setup', players: [], me: null, called: null, ...said('willkommen') }, 'p0'),
   'w-deal': () => round({ phase: 'deal', ...said('rollen'), ...myTurn('deal'), players: village.players.map((p, i) => ({ ...p, alive: true, done: i % 2 === 0 })) }),
@@ -293,7 +346,7 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   's-review-link': () => words1({ ...judged, linking: 'p0' }),
   's-standings': () => words1({ phase: 'standings', timer: null, letter: null, mine: null }),
   's-over': () => words1({ phase: 'over', timer: null, letter: null, mine: null }),
-  library: () => shelf(6),
+  library: () => shelf(games.length),
   'library-12': () => shelf(12),
   setup: () => punktewandScreen(some, table('p0')),
   'setup-empty': () => punktewandScreen(picking, table('p0')),
@@ -383,6 +436,8 @@ if (scene.endsWith('-end')) {
   toEnd()
   addEventListener('resize', () => requestAnimationFrame(toEnd))
 }
+// So does the joker pop-up. In all other scenes it is already gone.
+document.head.append(Object.assign(document.createElement('style'), { textContent: scene === 'k-flash' ? '.flash { animation-play-state: paused !important; animation-delay: -1s !important; }' : '.flash { display: none !important; }' }))
 // The heart moment ends by itself. Hold it for the picture.
 document.querySelector<HTMLElement>('.is-brief')?.style.setProperty('animation', 'none')
 

@@ -38,7 +38,7 @@ export const teamPicker = ({ lists, free }: TeamsView, t: Table) => {
       <h2>${teamTag(team)}<small>${ids.length}</small></h2>
       ${ids.includes(t.you)
         ? html`<p class="mine">${icons.check}Dein Team</p>`
-        : html`<button class="secondary" data-act="team" data-id="${t.you}" data-value="${team}">Beitreten</button>`}
+        : t.players.some((p) => p.id === t.you) && html`<button class="secondary" data-act="team" data-id="${t.you}" data-value="${team}">Beitreten</button>`}
       <ul>${ids.map((id) => member(id, (team + 1) % lists.length))}</ul>
     </section>`)}</div>
   </div>`
@@ -57,7 +57,7 @@ export const cancel = (t: Table) => t.isHost && html`<div class="toolbox"><butto
 export const endButton = (t: Table) => t.isHost && html`<button class="tool" data-act="end">${icons.end}<span>Beenden</span></button>`
 
 /** After the last round: everyone back to the setup, or to the lobby. */
-export const afterGame = (t: Table) =>
+export const afterGame = (t: Table, who = 'Der Host') =>
   hostOnly(t, html`<p class="note">Noch eine Runde?</p>
     <button class="primary" data-act="again">${icons.restart}<span>Noch eine Runde</span></button>
-    <button class="secondary" data-do="stop">${icons.leave}<span>Zur Lobby</span></button>`, 'Der Host entscheidet, wie es weitergeht.')
+    <button class="secondary" data-do="stop">${icons.leave}<span>Zur Lobby</span></button>`, `${who} entscheidet, wie es weitergeht.`)

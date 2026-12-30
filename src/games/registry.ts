@@ -12,6 +12,9 @@ import { punktewandScreen, punktewandSound } from './punktewand/screen.ts'
 import { StadtLandFluss } from './stadtlandfluss/rules.ts'
 import type { StadtLandFlussView } from './stadtlandfluss/rules.ts'
 import { stadtLandFlussScreen, stadtLandFlussSound } from './stadtlandfluss/screen.ts'
+import { Steilkurve } from './steilkurve/rules.ts'
+import type { SteilkurveView } from './steilkurve/rules.ts'
+import { steilkurveScreen, steilkurveSound } from './steilkurve/screen.ts'
 import { Wackelkandidat } from './wackelkandidat/rules.ts'
 import type { WackelkandidatView } from './wackelkandidat/rules.ts'
 import { wackelkandidatScreen, wackelkandidatSound } from './wackelkandidat/screen.ts'
@@ -85,5 +88,14 @@ export const games: Game[] = [
     start: (_used, seats, changed) => new StadtLandFluss(seats, changed),
     screen: (view, table) => stadtLandFlussScreen(view as StadtLandFlussView, table),
     sound: (before, after) => stadtLandFlussSound(before as StadtLandFlussView, after as StadtLandFlussView),
+  },
+  {
+    id: 'steilkurve',
+    title: 'Steilkurve',
+    tagline: '30 Fragen, jede schwerer als die letzte. Vier Antworten, drei Joker, allein oder in Teams.',
+    cover: new URL('./steilkurve/cover.webp', import.meta.url).href,
+    start: (used) => new Steilkurve(used),
+    screen: (view, table) => steilkurveScreen(view as SteilkurveView, table),
+    sound: (before, after, you) => steilkurveSound(before as SteilkurveView, after as SteilkurveView, you),
   },
 ]
