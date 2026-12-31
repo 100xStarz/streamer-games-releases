@@ -1,12 +1,15 @@
 """Shared helpers for the cover scenes. Run headless:
-blender --factory-startup -b -P art/cover_x.py -- <out.png> <width> <samples> <font.ttf>"""
+blender --factory-startup -b -P art/cover_x.py -- <out.png> <width> <samples> <font.ttf> [emblem|world]
+world: the dark wide backdrop for the app. emblem and the names of single objects: a transparent square."""
 import math
+import os
 import sys
 
 import addon_utils
 import bpy
 
 OUT, WIDTH, SAMPLES, FONT = sys.argv[sys.argv.index('--') + 1:][:4]
+MODE = (sys.argv[sys.argv.index('--') + 1:] + [''])[4] or 'cover'
 
 
 def setup():
@@ -26,7 +29,8 @@ def setup():
     s.cycles.transmission_bounces = 10
     s.cycles.sample_clamp_indirect = 6
     s.render.resolution_x = int(WIDTH)
-    s.render.resolution_y = int(WIDTH) * 3 // 2
+    s.render.resolution_y = {'cover': int(WIDTH) * 3 // 2, 'world': int(WIDTH) * 9 // 16, 'day': int(WIDTH) * 9 // 16}.get(MODE, int(WIDTH))
+    s.render.film_transparent = MODE not in ('cover', 'world', 'day')
     s.view_settings.view_transform = 'Khronos PBR Neutral'
     s.world = bpy.data.worlds.new('w')
     s.world.use_nodes = True
@@ -118,12 +122,12 @@ def lathe(profile, material, loc=(0, 0, 0), steps=128):
     return add(me, 'lathe', material, loc)
 
 
-_font = None
+_fonts = {}
 
 
-def text(body, size, material, loc=(0, 0, 0), rot=(math.pi / 2, 0, 0), depth=.05, round_=.01, spacing=1, side=None):
-    global _font
-    _font = _font or bpy.data.fonts.load(FONT)
+def text(body, size, material, loc=(0, 0, 0), rot=(math.pi / 2, 0, 0), depth=.05, round_=.01, spacing=1, side=None, font=None):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts', font) if font else FONT
+    _font = _fonts[path] = _fonts.get(path) or bpy.data.fonts.load(path)
     c = bpy.data.curves.new(body, 'FONT')
     c.body, c.font, c.size, c.extrude, c.bevel_depth = body, _font, size, depth, round_
     c.bevel_resolution, c.space_character = 3, spacing
@@ -174,6 +178,10 @@ def camera(loc, target, lens, focus=None, fstop=2.8):
 
 def render(strength=.12, threshold=.9, size=.6):
     s = bpy.context.scene
+    if s.render.film_transparent:  # the bloom would lose the transparency
+        s.render.image_settings.color_mode = 'RGBA'
+        s.render.filepath = OUT
+        return bpy.ops.render.render(write_still=True)
     tree = bpy.data.node_groups.new('glow', 'CompositorNodeTree')
     s.compositing_node_group = tree
     tree.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
@@ -186,3 +194,27 @@ def render(strength=.12, threshold=.9, size=.6):
     tree.links.new(glare.outputs['Image'], out.inputs[0])
     s.render.filepath = OUT
     bpy.ops.render.render(write_still=True)
+
+
+def lettering(word, width, center, y, base, height, face, side, font, gap=.12, shape=lambda i: (0, 0, 1), depth=.2):
+    """One word, letter by letter, exactly as wide as asked. shape(i) lifts, turns and stretches the letter i."""
+    from mathutils import Matrix
+    letters = [text(ch, 2, face, (0, 0, 0), (0, 0, 0), depth, .03, 1, side, font) for ch in word]
+    cap = text('H', 2, face, (0, 0, 0), (0, 0, 0), 0, 0, 1, side, font)
+    bpy.context.view_layer.update()
+    tall = cap.dimensions.y
+    bpy.data.objects.remove(cap)
+    wide = (width - gap * (len(word) - 1)) / sum(o.dimensions.x for o in letters)
+    x, out = center - width / 2, []
+    for i, o in enumerate(letters):
+        lift, turn, stretch = shape(i)
+        xs, ys = [c[0] for c in o.bound_box], [c[1] for c in o.bound_box]
+        w = (max(xs) - min(xs)) * wide
+        h = height * stretch
+        # Stand the letter up with its foot in the middle, then turn it around that foot.
+        flat = Matrix.Diagonal((wide, h / tall, 1, 1)) @ Matrix.Translation((-(max(xs) + min(xs)) / 2, -min(ys), 0))
+        o.data.transform(flat)
+        o.matrix_world = Matrix.Translation((x + w / 2, y, base + lift)) @ Matrix.Rotation(turn, 4, 'Y') @ Matrix.Rotation(math.pi / 2, 4, 'X')
+        x += w + gap
+        out.append(o)
+    return out

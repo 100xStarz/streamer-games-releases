@@ -3,7 +3,7 @@ import type { Timer } from '../games/game.ts'
 import { avatar } from './avatar.ts'
 import { html } from './dom.ts'
 import type { Html } from './dom.ts'
-import { icons, logo } from './icons.ts'
+import { icons } from './icons.ts'
 
 /** What every game screen gets from the app around it. */
 export interface Table {
@@ -41,9 +41,10 @@ export const face = (p: PlayerView, t: Table) => html`<div class="face">
 export const nameTag = (name: string) => html`<strong class="${name.length > 9 && 'is-long'}">${name}</strong>`
 
 /** Straight picture tiles in centred rows, as large as the space allows: 3-3-2 for eight people. */
-export const seats = (kind: string, label: string, tiles: unknown[]) => {
+export const seats = (kind: string, label: string, tiles: unknown[], wide = false) => {
   const n = Math.max(1, tiles.length)
-  const cols = n <= 2 ? n : n <= 4 ? 2 : n <= 6 || n === 8 || n === 9 ? 3 : 4
+  // Over the whole window one row holds five people, two rows ten.
+  const cols = wide ? (n <= 5 ? n : Math.ceil(n / 2)) : n <= 2 ? n : n <= 4 ? 2 : n <= 6 || n === 8 || n === 9 ? 3 : 4
   return html`<div class="fit"><ul class="seats ${kind}" style="--cols:${cols};--rows:${Math.ceil(n / cols)}" aria-label="${label}">${tiles}</ul></div>`
 }
 
@@ -83,8 +84,9 @@ export function timerRing(timer: Timer, t: Table) {
 export const backButton = (enabled: boolean, asking: string | null = null, listOpen = false) =>
   html`<button class="quiet back" data-do="back" ${listOpen && html`popovertarget="roster" popovertargetaction="hide"`} ${!enabled && html`disabled`}>${icons.back}<span>${asking ?? 'Zurück'}</span></button>`
 
-export const gameHeader = (title: string, info: string, t: Table) => html`<header>
-  <div class="lead">${t.back}<div class="wordmark">${logo}<span>${title}</span></div></div>
+/** `emblem` is the address of the game's own object, shown before its name. */
+export const gameHeader = (title: string, info: string, t: Table, emblem: string) => html`<header>
+  <div class="lead">${t.back}<div class="wordmark"><img class="emblem" src="${emblem}" alt="" /><span>${title}</span></div></div>
   <p class="phase" role="status">${info}</p>
   ${t.tools}
 </header>`
@@ -106,15 +108,22 @@ export const portrait = (t: Table, id: string) => {
 }
 
 /** Everyone or every team by score. Equal scores share the place. */
-export function ranking(rows: { id: string; name: string; score: number; shown?: string; picture: Html }[], heading?: string, note?: string) {
+export function ranking(rows: { id: string; name: string; score: number; shown?: string; picture: Html }[], heading?: string, note?: string, podium = !heading) {
   const sorted = rows.toSorted((a, b) => b.score - a.score)
   const rank = (score: number) => sorted.findIndex((s) => s.score === score) + 1
   const winners = sorted.filter((s) => rank(s.score) === 1).map((s) => s.name)
-  return html`<div class="card ranking" data-key="ranking">
+  // The podium is for the end. A heading of its own means a list in between.
+  const top = podium ? 3 : 0
+  const rest = sorted.slice(top)
+  const line = (s: (typeof sorted)[number]) => html`<output class="${s.score < 0 && 'is-minus'}">${s.shown ?? points(s.score)}</output>`
+  return html`<div class="card ranking ${podium && 'has-podium'}" data-key="ranking">
     <h2>${heading ?? (winners.length > 1 ? `Gleichstand: ${winners.join(', ')}` : `${winners[0] ?? 'Niemand'} gewinnt`)}${note && html` <small>${note}</small>`}</h2>
-    <ol style="--rows:${Math.ceil(sorted.length / (sorted.length > 5 ? 2 : 1))}">
-      ${sorted.map((s) => html`<li class="${rank(s.score) === 1 && 'is-first'}" data-key="${s.id}"><b>${rank(s.score)}.</b>${s.picture}<span>${s.name}</span><output class="${s.score < 0 && 'is-minus'}">${s.shown ?? points(s.score)}</output></li>`)}
-    </ol>
+    ${podium && html`<ol class="podium">
+      ${sorted.slice(0, top).map((s) => html`<li class="rank-${rank(s.score)} ${rank(s.score) === 1 && 'is-first'}" data-key="${s.id}">${s.picture}<div class="step"><b>${rank(s.score)}.</b><span>${s.name}</span>${line(s)}</div></li>`)}
+    </ol>`}
+    ${rest.length > 0 && html`<ol start="${top + 1}" style="--rows:${Math.ceil(rest.length / (!top && rest.length > 5 ? 2 : 1))}">
+      ${rest.map((s) => html`<li class="${rank(s.score) === 1 && 'is-first'}" data-key="${s.id}"><b>${rank(s.score)}.</b>${s.picture}<span>${s.name}</span>${line(s)}</li>`)}
+    </ol>`}
   </div>`
 }
 

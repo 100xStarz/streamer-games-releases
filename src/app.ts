@@ -1,4 +1,4 @@
-import '@fontsource-variable/anybody/standard.css'
+import '@fontsource-variable/big-shoulders/wght.css'
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import './style.css'
 import './ui/game.css'
@@ -12,27 +12,25 @@ import { loadOwn, loadTasks } from './games/punktewand/own.ts'
 import { paint } from './games/punktewand/paint.ts'
 import type { PunktewandView } from './games/punktewand/rules.ts'
 import { canBuzz } from './games/punktewand/screen.ts'
-import type { Timer } from './games/game.ts'
+import type { Game, Timer } from './games/game.ts'
 import { games } from './games/registry.ts'
 import { Cams } from './net/cams.ts'
 import { log, report } from './net/log.ts'
-import { cleanCode, CODE_LENGTH, isLook, LOOK, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX } from './net/protocol.ts'
+import { cleanCode, CODE_LENGTH, isLook, LOOK, MAX_PLAYERS, MIN_PLAYERS } from './net/protocol.ts'
 import type { LobbyView, Look, PlayerView, Profile } from './net/protocol.ts'
 import { joinLobby, openLobby } from './net/session.ts'
 import type { Events, Session } from './net/session.ts'
-import { avatar, EXTRA_NAMES, FIGURE_NAMES, MOOD_NAMES } from './ui/avatar.ts'
 import { countUp } from './ui/count.ts'
 import { choiceOf } from './ui/choices.ts'
 import type { Choice, Send, Setup } from './ui/choices.ts'
 import { html, render } from './ui/dom.ts'
+import { homeScreen } from './ui/home.ts'
 import { icons, logo } from './ui/icons.ts'
-import { library } from './ui/library.ts'
+import { backdrop, library } from './ui/library.ts'
 import { hush, play, speak } from './ui/sounds.ts'
 import { backButton, face, nameTag, roster, seats, secondsLeft } from './ui/table.ts'
 import type { Table } from './ui/table.ts'
 import type { Update } from './update.ts'
-
-const COLOR_NAMES = ['Ziegelrot', 'Himmelblau', 'Senfgelb', 'Pflaume', 'Petrol', 'Rosa', 'Moosgrün', 'Nachtblau', 'Zimt', 'Schiefer']
 
 const root = document.querySelector('#app')!
 const store = localStorage
@@ -67,6 +65,8 @@ let heard = 0
 /** What the host is looking through. Everyone else is always in the lobby room. */
 type Shelf = 'games' | null
 let browsing: Shelf = null
+/** The game the host looks at in the library, the one before it below. Every look has its own key, so it fades in. */
+let looks: { key: string; game: Game }[] = []
 /** The screens the host came through, and this player's own choices in the setup. The newest is last. */
 let trail: Shelf[] = []
 let picked: Choice[] = []
@@ -99,73 +99,6 @@ const errorText = (at: string) =>
 
 const reportButton = () =>
   html`<button class="quiet" data-do="report">${copied === 'report' ? icons.check : icons.copy}<span>${copied === 'report' ? 'Diagnose kopiert' : 'Diagnose kopieren'}</span></button>`
-
-/** One row of the avatar builder. Every choice shows the avatar as it would look with it. */
-const choices = (part: keyof Look, title: string, names: string[]) => html`<fieldset class="parts">
-  <legend>${title}</legend>
-  <div>
-    ${names.map(
-      (name, i) => html`<label class="part c${part === 'color' ? i : profile.color} ${part === 'color' && 'swatch'}" title="${name}">
-        <input type="radio" name="${part}" value="${i}" aria-label="${name}" ${i === profile[part] && html`checked`} />
-        ${part !== 'color' && avatar({ ...profile, extra: 0, [part]: i })}
-      </label>`,
-    )}
-  </div>
-</fieldset>`
-
-const updateButton = () =>
-  update.version && html`${update.failed && html`<p class="error" role="alert">Das Update hat nicht geklappt. Versuch es noch einmal.</p>`}
-    <button class="secondary yes update" data-do="update" ${update.percent !== null && html`disabled`}>${icons.restart}<span>${
-      update.percent === null ? `Update auf ${update.version}` : update.percent < 100 ? `Update lädt … ${update.percent} %` : 'Startet gleich neu …'
-    }</span></button>`
-
-/** Opens once after the start. Later the button on the start page is enough. */
-const updatePopup = () =>
-  update.version && html`<div class="popup" id="update" popover role="dialog" aria-labelledby="update-title" tabindex="-1" autofocus>
-    <h2 id="update-title">Update verfügbar</h2>
-    <p>Streamer Games ${update.version} ist da. Zusammen spielen könnt ihr nur mit derselben Version.</p>
-    ${updateButton()}
-    <button class="quiet" popovertarget="update" popovertargetaction="hide">Später</button>
-  </div>`
-
-function homeScreen() {
-  const busy = screen === 'connecting'
-  const locked = busy || update.percent !== null
-  return html`<main class="home" data-key="home">
-    <section class="card builder" aria-label="Dein Avatar">
-      <div class="preview c${profile.color}">${avatar(profile)}</div>
-      <div class="options">
-        ${choices('figure', 'Figur', FIGURE_NAMES)}
-        ${choices('mood', 'Ausdruck', MOOD_NAMES)}
-        ${choices('extra', 'Zubehör', EXTRA_NAMES)}
-        ${choices('color', 'Farbe', COLOR_NAMES)}
-      </div>
-    </section>
-    <section class="entry">
-      <h1>${logo}<span>Streamer Games</span></h1>
-      <form data-form="create">
-        <label for="name">Dein Name</label>
-        <input id="name" name="name" value="${profile.name}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" ${error?.at === 'name' && html`aria-invalid="true" aria-describedby="error-name"`} />
-        ${errorText('name')}
-        <button class="primary" ${locked && html`disabled`}>Lobby eröffnen</button>
-      </form>
-      <form data-form="join">
-        <label for="code">Oder Code vom Host eingeben</label>
-        <div class="row">
-          <input id="code" name="code" class="code" value="${store.code ?? ''}" maxlength="${CODE_LENGTH}" autocomplete="off" spellcheck="false" ${error?.at === 'code' && html`aria-invalid="true" aria-describedby="error-code"`} />
-          <button class="secondary" ${locked && html`disabled`}>Beitreten</button>
-        </div>
-        ${errorText('code')}
-      </form>
-      <div class="status" role="status">
-        ${errorText('home')}
-        ${busy ? html`<span>Verbinde …</span><button class="quiet" data-do="cancel">Abbrechen</button>` : updateButton()}
-      </div>
-      ${reportButton()}
-    </section>
-    ${!busy && updatePopup()}
-  </main>`
-}
 
 const setupOf = (v: LobbyView) => v.game as Setup
 const stageOf = (v: LobbyView | null) => (!v?.game ? 'lobby' : setupOf(v).phase === 'setup' ? 'setup' : 'game')
@@ -291,15 +224,24 @@ const roomHeader = (v: LobbyView) => html`<header>
   ${tools(v)}
 </header>`
 
-const libraryScreen = (v: LobbyView) => html`<main class="library" data-key="${browsing}">
+const lookAt = (game: Game) => {
+  if (looks.at(-1)?.game !== game) looks = [...looks.slice(-1), { key: `${game.id}-${performance.now()}`, game }]
+}
+
+const libraryScreen = (v: LobbyView) => {
+  if (!looks.length) lookAt(gameOf(v) ?? games[0]!)
+  return html`<main class="library" data-key="${browsing}">
+  ${backdrop(looks)}
   ${roomHeader(v)}
   ${errorText('cam')}
-  ${library(games, v.players)}
+  ${library(games, v.players, looks.at(-1)!.game.id)}
 </main>`
+}
 
 function lobbyScreen(v: LobbyView) {
   const game = gameOf(v)
   return html`<main class="lobby" data-key="lobby">
+    ${game && backdrop([{ key: game.id, game }])}
     ${roomHeader(v)}
     ${reconnecting && html`<div class="banner" role="alert">Verbindung zum Host verloren. Neuer Versuch läuft …</div>`}
     <aside class="chosen" aria-label="Spiel">
@@ -359,7 +301,7 @@ setInterval(() => {
 }, 200)
 
 function draw() {
-  render(root, screen === 'lobby' && view ? (view.game ? gameScreen(view) : browsing ? libraryScreen(view) : lobbyScreen(view)) : screen === 'ended' ? endedScreen() : homeScreen())
+  render(root, screen === 'lobby' && view ? (view.game ? gameScreen(view) : browsing ? libraryScreen(view) : lobbyScreen(view)) : screen === 'ended' ? endedScreen() : homeScreen({ profile, code: store.code ?? '', busy: screen === 'connecting', wrong: error?.at ?? null, errorText, update, report: reportButton() }))
   for (const video of root.querySelectorAll('video')) {
     const player = view?.players.find((p) => p.id === video.dataset.player)
     const stream = player ? cams.streamOf(player, you) : null
@@ -671,6 +613,15 @@ root.addEventListener('input', (e) => {
   if (input.form?.dataset.draft) queueDraft()
   if (input.name === 'code') input.value = store.code = cleanCode(input.value)
 })
+
+for (const type of ['pointerover', 'focusin'])
+  root.addEventListener(type, (e) => {
+    const id = (e.target as Element).closest<HTMLElement>('.library button.cover')?.dataset.id
+    const game = games.find((g) => g.id === id)
+    if (!game || looks.at(-1)?.game === game) return
+    lookAt(game)
+    draw()
+  })
 
 root.addEventListener('submit', (e) => {
   e.preventDefault()

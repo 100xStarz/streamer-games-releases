@@ -64,7 +64,7 @@ try {
   const names = (page) => page(`[...document.querySelectorAll('.tile strong')].map((e) => e.textContent).join()`)
   assert.equal(await names(host), 'Jörg,Änne')
   assert.equal(await names(guest), 'Jörg,Änne')
-  assert.equal(await guest(`document.fonts.check('20px "Anybody Variable"')`), true)
+  assert.equal(await guest(`document.fonts.check('20px "Big Shoulders Variable"')`), true)
 
   // Werwölfe with five people: the packaged voice files load, decode and play.
   const more = await Promise.all([9333, 9334, 9335].map(start))

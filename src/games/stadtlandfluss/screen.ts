@@ -7,6 +7,8 @@ import type { Table } from '../../ui/table.ts'
 import { ANSWER_MAX, categories, groups, LIMITS, PLACES, ROUNDS } from './rules.ts'
 import type { Answer, StadtLandFlussView } from './rules.ts'
 
+const emblem = new URL('./emblem.webp', import.meta.url).href
+
 const nameOfCategory = (v: StadtLandFlussView, i: number) => categories.find((c) => c.id === v.places[i]?.id)?.name ?? ''
 const note = (text: unknown) => html`<p class="note">${text}</p>`
 
@@ -16,7 +18,7 @@ function statusOf(v: StadtLandFlussView) {
     case 'setup': return 'Kategorien wählen'
     case 'over': return 'Endstand'
     case 'standings': return `Zwischenstand, ${round}`
-    case 'review': return `${round}, Buchstabe ${v.letter}, Kategorie ${v.review!.category + 1} von ${v.places.length}`
+    case 'review': return `${round}, Kategorie ${v.review!.category + 1} von ${v.places.length}`
     default: return round
   }
 }
@@ -63,7 +65,7 @@ function write(v: StadtLandFlussView, t: Table) {
       <span>${nameOfCategory(v, i)}</span>
       <input name="answer-${i}" value="${v.mine![i]}" maxlength="${ANSWER_MAX}" required pattern=".*\\S.*" autocomplete="off" spellcheck="false" ${locked && html`disabled`} />
     </label>`)}</div>
-    <button class="primary" ${v.stopper && html`disabled`}>${icons.end}<span>${v.stopper ? (locked ? 'Du hast gestoppt' : `${nameOf(t, v.stopper)} hat gestoppt`) : 'Stopp'}</span></button>
+    <button class="stop" ${v.stopper && html`disabled`}><span>${v.stopper ? (locked ? 'Du hast gestoppt' : `${nameOf(t, v.stopper)} hat gestoppt`) : 'Stopp'}</span></button>
   </form>`
 }
 
@@ -131,8 +133,8 @@ function writer(v: StadtLandFlussView, t: Table, { id, score, filled }: StadtLan
 }
 
 export function stadtLandFlussScreen(v: StadtLandFlussView, t: Table) {
-  return html`<main class="play stadtlandfluss" data-key="stadtlandfluss">
-    ${gameHeader('Stadt Land Fluss', statusOf(v), t)}
+  return html`<main class="play stadtlandfluss ${v.phase !== 'write' && 'has-bar'}" data-key="stadtlandfluss">
+    ${gameHeader('Stadt Land Fluss', statusOf(v), t, emblem)}
     <section class="stage">${
       v.phase === 'setup' ? setup(v, t)
       : v.phase === 'draw' ? draw(v)

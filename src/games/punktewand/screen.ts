@@ -13,6 +13,9 @@ import { CATEGORY_COUNT, COLOR_NAME, columns, VALUES } from './rules.ts'
 import topicBank from './topics.json' with { type: 'json' }
 import type { Category, PunktewandView } from './rules.ts'
 
+const emblem = new URL('./emblem.webp', import.meta.url).href
+const BUZZERS = { dead: new URL('./buzzer-dead.webp', import.meta.url).href, armed: new URL('./buzzer-armed.webp', import.meta.url).href, pressed: new URL('./buzzer-pressed.webp', import.meta.url).href }
+
 const pickedIn = (v: PunktewandView) => v.setup!.places.filter((p) => p !== null)
 const isShort = (v: PunktewandView) => columns.length - v.setup!.played.length < CATEGORY_COUNT
 const tooFew = 'Zu wenig neue Fragen. Der Host kann gespielte Fragen in der Lobby zurücksetzen.'
@@ -192,7 +195,7 @@ function player(v: PunktewandView, t: Table, { id, score }: PunktewandView['scor
   if (!p) return ''
   const q = v.question
   const locked = q?.lockedOut.includes(id)
-  const active = !v.color && (q ? (q.buzzed ?? q.solvedBy) : v.turnId) === id
+  const active = !v.color && v.phase !== 'ranking' && (q ? (q.buzzed ?? q.solvedBy) : v.turnId) === id
   return html`<li class="tile c${p.color} ${active && 'is-active'} ${locked && 'is-locked'} ${!p.connected && 'is-away'}" data-key="${id}">
     ${face(p, t)}
     ${locked && html`<span class="mark">${icons.cross}Gesperrt</span>`}
@@ -259,19 +262,21 @@ function corner(v: PunktewandView, t: Table) {
     : q.buzzed && q.buzzers === 'closed' ? `Öffnet, wenn ${nameOf(t, q.buzzed)} falsch antwortet`
     : 'Noch zu'
   return html`<div class="buzzer">
-    <button data-act="buzz" ${!can && html`disabled`}>Buzzer</button>
+    <button data-act="buzz" class="${q?.buzzers === 'open' && q.buzzed === t.you && 'is-pressed'}" ${!can && html`disabled`}>
+      ${Object.entries(BUZZERS).map(([state, src]) => html`<img class="is-${state}" src="${src}" alt="" />`)}<span>Buzzer</span>
+    </button>
     <p>${hint}</p>
   </div>`
 }
 
 /** Whose turn it is, always in the same corner. */
-const turn = (v: PunktewandView, t: Table) => html`<p class="turn ${!v.color && v.turnId === t.you && 'is-you'}">${v.color ? 'Alle raten' : v.turnId === t.you ? 'Du bist dran' : v.turnId ? html`${portrait(t, v.turnId)}<span>${nameOf(t, v.turnId)} ist dran</span>` : 'Niemand ist dran'}</p>`
+const turn = (v: PunktewandView, t: Table) => html`<p class="turn ${!v.color && v.turnId === t.you && 'is-you'}">${v.color ? 'Alle raten' : v.turnId === t.you ? 'Du bist dran' : v.turnId ? html`${portrait(t, v.turnId)}<span class="${nameOf(t, v.turnId).length > 9 && 'is-long'}">${nameOf(t, v.turnId)} ist dran</span>` : 'Niemand ist dran'}</p>`
 
 export function punktewandScreen(v: PunktewandView, t: Table) {
   const mine = v.directorId === t.you
   const playing = v.phase !== 'setup' && v.phase !== 'ranking'
-  return html`<main class="play punktewand ${v.color && 'is-coloring'}" data-key="punktewand">
-    ${gameHeader('Punktewand', statusOf(v, t), t)}
+  return html`<main class="play punktewand ${v.color && 'is-coloring'} ${v.phase === 'setup' && 'is-setup'}" data-key="punktewand">
+    ${gameHeader('Punktewand', statusOf(v, t), t, emblem)}
     <section class="stage">
       ${v.phase === 'setup'
         ? picker(v.setup!, t, mine)

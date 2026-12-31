@@ -47,6 +47,8 @@ export interface Game {
   tagline: string
   /** Address of the 2:3 cover picture. */
   cover: string
+  /** Address of the wide backdrop, its set. */
+  world: string
   /** Runs itself: nobody is the director, everyone plays. */
   undirected?: true
   /** If it needs more people than the lobby does. */

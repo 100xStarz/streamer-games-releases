@@ -18,6 +18,8 @@ const signed = (n: number) => (n > 0 ? `+${n}` : points(n))
 const count = (n: number) => `${points(n)} ${Math.abs(n) === 1 ? 'Punkt' : 'Punkte'}`
 const teamScore = (v: SteilkurveView, n: number) => (v.average ? n.toFixed(1).replace('-', '−').replace('.', ',') : points(n))
 
+const emblem = new URL('./emblem.webp', import.meta.url).href
+
 const myself = (v: SteilkurveView, t: Table) => v.players.find((p) => p.id === t.you)
 /** Players who are still thinking and could answer. */
 const openOnes = (v: SteilkurveView, t: Table) => v.players.filter((p) => !p.locked && t.players.some((x) => x.id === p.id && x.connected)).length
@@ -148,7 +150,7 @@ function controls(v: SteilkurveView, t: Table) {
     </div>`
 }
 
-/** Everyone sees who used a joker. It lies over the screen for two seconds and lets clicks through. */
+/** Everyone sees who used a joker. It lies over the screen for a moment and lets clicks through. */
 const flash = (v: SteilkurveView, t: Table) => {
   const p = v.phase === 'question' && t.players.find((x) => x.id === v.joker?.id)
   return p && html`<div class="flash" role="status" data-key="joker-${v.joker!.n}"><p class="c${p.color}">${JOKER[v.joker!.kind].icon}<span>${p.name} setzt ${JOKER[v.joker!.kind].the} ein</span></p></div>`
@@ -159,8 +161,8 @@ export function steilkurveScreen(v: SteilkurveView, t: Table) {
   if (v.phase === 'setup' || v.phase === 'over') {
     const d = directed(v, t)
     const hint = v.fits ? null : v.setup ? teamHint(v.setup, TEAM_MIN, d) : `Es braucht mindestens ${PLAYERS_MIN} Personen, die mitspielen.`
-    return html`<main class="play steilkurve" data-key="steilkurve">
-      ${gameHeader('Steilkurve', statusOf(v), t)}
+    return html`<main class="play steilkurve has-bar" data-key="steilkurve">
+      ${gameHeader('Steilkurve', statusOf(v), t, emblem)}
       <section class="stage">${v.phase === 'setup' ? setup(v, d) : ranks(v, t)}</section>
       ${desk(v.directorId, t, v.phase === 'over'
         ? html`${afterGame(d, 'Die Spielleitung')}${t.isHost && !isDirector && toLobby}`
@@ -169,7 +171,7 @@ export function steilkurveScreen(v: SteilkurveView, t: Table) {
   }
   const row = v.players.toSorted((a, b) => (a.team ?? 0) - (b.team ?? 0))
   return html`<main class="play steilkurve is-running" data-key="steilkurve-running">
-    ${gameHeader('Steilkurve', statusOf(v), t)}
+    ${gameHeader('Steilkurve', statusOf(v), t, emblem)}
     <section class="stage">${middle(v, t)}</section>
     ${desk(v.directorId, t, isDirector ? controls(v, t) : myCorner(v, t))}
     <ul class="strip" aria-label="Spieler">${row.map((p) => tile(v, t, p))}</ul>

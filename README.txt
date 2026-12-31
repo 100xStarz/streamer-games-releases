@@ -12,13 +12,25 @@ Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-1.12.0.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-2.0.0.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
 4. Ab 1.4.0 geht es ohne neue Datei: Gibt es eine neuere Version, steht auf
    der Startseite "Update auf ...". Ein Klick lädt sie, installiert sie und
    startet das Spiel neu.
+
+
+NEU IN 2.0.0
+- Komplett neues Aussehen. Jedes Spiel hat jetzt seine eigene Welt: Studio,
+  Showbühne, Dorf bei Nacht und bei Tag, Kartentisch, Radioskala, Schreibblock
+  und Treppe im Himmel.
+- Sieben neue Titelbilder, und die Avatar-Tiere spielen darauf mit.
+- Große Momente: Herzverlust, aufgehender Mond, Zeiger auf der Skala und ein
+  Siegertreppchen am Ende.
+- Startseite aufgeräumt: Beim Avatar liegt nichts mehr übereinander.
+- Regeln und Fragen sind gleich geblieben. 1.12.0 und 2.0.0 können zusammen
+  spielen, das neue Aussehen sieht aber nur, wer 2.0.0 hat.
 
 
 NEU IN 1.12.0

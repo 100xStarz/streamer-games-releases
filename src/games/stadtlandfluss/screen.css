@@ -1,63 +1,81 @@
-.stadtlandfluss .picker { grid-template-rows: auto auto minmax(0, 1fr); }
-.stadtlandfluss .places { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: 3.9rem; gap: 0.45rem; }
-.stadtlandfluss .place strong { font-size: 0.95rem; font-stretch: 78%; }
-.find { flex: 1 1 12rem; display: flex; align-items: center; gap: 0.5rem; height: 2.75rem; padding: 0 0.9rem; border-radius: 0.8rem; background: #040913b3; box-shadow: inset 0 0 0 0.0625rem #ffffff4d; }
-.find input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; user-select: text; }
-.find:has(:focus-visible) { box-shadow: inset 0 0 0 0.1875rem #fff; }
-.find input::placeholder { color: var(--dim); }
-.stadtlandfluss .columns { animation: arrive 0.4s var(--ease); }
-.nothing { padding: 2rem; text-align: center; color: var(--dim); font-size: 1.1rem; }
-.stadtlandfluss .mixed { margin-bottom: 0.45rem; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* The answer sheet lies in the landscape it asks about. Paper is what you write on, the red round button ends the round. */
+.stadtlandfluss {
+  --panel: #0c3327; --raise: #1c5a45; --well: #061c15; --dim: #c2e6d2; --tile: #cf3a1e; --accent: #ffd23f; --spent: #061c15; --on-bright: #14231a; --ink: #0f3f9e;
+  --paper: linear-gradient(90deg, transparent 2.6rem, #ff9a90 2.6rem 2.7rem, transparent 2.7rem), repeating-linear-gradient(#fbfdff 0 1.85rem, #c6dff2 1.85rem 1.95rem);
+  background-image: url('./world.webp');
 
-.letter { display: grid; place-items: center; flex: none; width: 1.9em; height: 1.9em; border-radius: 0.4em; font: 800 3.4rem/1 var(--display); color: var(--on-bright); background: linear-gradient(#ffffff8c, #ffffff00 52%), linear-gradient(#6fdcff, #35b6ec); box-shadow: inset 0 0.0625rem 0 #ffffffd9, 0 0 2rem -0.25rem #5fd4ff99; animation: arrive 0.4s var(--ease); }
-.reel { animation: arrive 0.4s var(--ease); display: grid; place-content: center; justify-items: center; gap: 1.5rem; }
-.reel p { font: 700 1.9rem/1.1 var(--display); }
-.reel div { width: 13rem; height: 13rem; overflow: hidden; border-radius: 2.4rem; background: linear-gradient(#0a1322, #1f3f60 50%, #0a1322); box-shadow: var(--edge), 0 0 4rem -0.5rem #5fd4ff80; }
-/* Letters run past and slow down. The last one is the real one, and rests 0.4 s before the writing starts. */
-.reel i { display: block; animation: spin 2.2s cubic-bezier(0.2, 0.6, 0.35, 1) both; }
-.reel b { display: grid; place-items: center; height: 13rem; font: 800 9rem/1 var(--display); }
-@keyframes spin { to { transform: translateY(-286rem); } }
+  .picker { grid-template-rows: auto auto minmax(0, 1fr); }
+  .places { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: 4.4rem; gap: 0.45rem; }
+  .place { color: #14231a; background: #fbfdff; box-shadow: inset 0 0.3rem 0 var(--tile); }
+  .place strong { font-size: 1.1rem; line-height: 1.05; }
+  .place .by { color: #3d5548; }
+  .columns { animation: arrive 0.4s var(--ease); }
+  .mixed { margin-bottom: 0.45rem; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 
-.sheet { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.8rem; }
-.fields { min-height: 0; display: grid; grid-auto-flow: column; grid-template: repeat(var(--rows), minmax(0, 7.5rem)) / 1fr 1fr; align-content: center; gap: 0.55rem 1.5rem; }
-.fields label { min-width: 0; display: grid; align-content: center; gap: 0.25rem; }
-.fields span { font: 700 1.1rem/1.1 var(--display); font-stretch: 88%; }
-.fields input { width: 100%; height: 3rem; padding: 0 1rem; border: 0; border-radius: 0.8rem; font-size: 1.25rem; font-weight: 600; background: #040913b3; box-shadow: inset 0 0 0 0.0625rem #ffffff4d, inset 0 0.25rem 0.75rem #0008; user-select: text; }
-.fields input:not(:placeholder-shown, :invalid) { box-shadow: inset 0 0 0 0.125rem #35cf8c; }
-.fields input:disabled { color: #c3d0e0; background: #18222f; }
-.sheet .primary { justify-self: center; min-width: 20rem; }
-/* The browser itself knows whether every field is filled. */
-.sheet:invalid .primary { color: #93a4b8; background: #18222f; box-shadow: inset 0 0 0 0.0625rem #ffffff14; }
-.watching { display: grid; place-content: center; justify-items: center; gap: 0.9rem; text-align: center; font-size: 1.25rem; }
-.watching h1 { font-size: 2.6rem; }
-.signal { display: flex; align-items: center; justify-content: space-evenly; }
+  /* The tile of the round comes down with weight. */
+  .letter { display: grid; place-items: center; flex: none; width: 1.55em; height: 1.55em; border-radius: 0.28em; font: 900 4.6rem/1 var(--display); color: #fff; background: var(--tile); box-shadow: inset 0 0.06em 0 #ff9a80, 0 0.09em 0 #8a1f10, 0 0.25em 0.3em -0.05em #000a; animation: land 0.45s var(--ease); }
+  .reel { animation: arrive 0.4s var(--ease); display: grid; place-content: center; justify-items: center; gap: 1.75rem; }
+  .reel p { font: 900 3.4rem/1 var(--display); text-shadow: 0 0.125rem 1rem #000c; }
+  .reel div { width: 16rem; height: 16rem; overflow: hidden; border-radius: 2.6rem; color: #fff; background: linear-gradient(#0000008c, transparent 28% 72%, #0000008c), var(--tile); box-shadow: 0 0.9rem 0 #8a1f10, 0 2.25rem 2.5rem -0.5rem #000b; }
+  /* Letters run past and slow down. The last one is the real one, and rests 0.4 s before the writing starts. */
+  .reel i { display: block; animation: spin 2.2s cubic-bezier(0.2, 0.6, 0.35, 1) both; }
+  .reel b { display: grid; place-items: center; height: 16rem; font: 900 13rem/1 var(--display); }
 
-.review { min-height: 0; grid-row: 1 / -1; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.9rem; }
-.stadtlandfluss:has(.review, .ranking, .picker, .reel) .stage { grid-row: 2 / 4; }
-.review h1 { display: flex; align-items: center; justify-content: center; gap: 0.9rem; font-size: 2.4rem; letter-spacing: -0.02em; }
-.review h1 .letter { font-size: 1.8rem; }
-.review ul { min-height: 0; display: grid; grid-template: repeat(var(--rows), minmax(0, 20rem)) / repeat(var(--cols), minmax(0, 15rem)); place-content: center; gap: 0.7rem; }
-.reply { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 6.6rem) minmax(0, 1fr) auto auto; gap: 0.4rem; padding: 0.5rem; text-align: center; animation: arrive 0.35s var(--ease); }
-.reply .tile { animation: none; }
-.reply .tile .nameplate { bottom: 0.3rem; padding: 0.1rem 0.55rem; }
-.reply .tile .nameplate strong { font-size: 0.9rem; }
-.reply > p { align-self: center; font: 700 1.45rem/1.1 var(--display); overflow-wrap: anywhere; hyphens: auto; text-wrap: balance; }
-.reply > .is-long { font-size: 1.05rem; font-stretch: 84%; }
-.reply:is(.is-leer, .is-buchstabe, .is-zweifel) > p { color: var(--dim); }
-.reply:is(.is-buchstabe, .is-zweifel) > p { text-decoration: line-through; }
-.state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.1rem 0.5rem; min-height: 1.7rem; font-size: 0.875rem; font-weight: 600; line-height: 1.2; }
-.state output { font: 800 1.4rem/1 var(--display); color: #8df0c2; }
-.reply:not(.is-gut) .state output { color: #ff9fae; }
-.state span { display: inline-flex; align-items: center; gap: 0.2rem; }
-.state .icon { width: 0.95rem; height: 0.95rem; }
-.state .doubts { color: var(--late); }
-.acts { display: flex; gap: 0.3rem; min-height: 2.75rem; }
-.acts .tool { flex: 1; min-width: 0; justify-content: center; gap: 0.2rem; padding: 0 0.2rem; font-size: 0.8125rem; }
-.acts .tool .icon { width: 0.95rem; height: 0.95rem; }
-.reply.is-linking { box-shadow: inset 0 0 0 0.1875rem var(--accent), var(--drop); }
+  /* Writing: the sheet, and beside it the letter, the clock and the button. */
+  &:not(.has-bar) { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 17rem; gap: 0.75rem 1rem; }
+  &:not(.has-bar) .stage { grid-area: 2 / 1 / 3 / -1; }
+  &:not(.has-bar) .desk { z-index: 1; grid-area: 2 / 2; align-self: start; padding: 0; gap: 0.5rem; background: none; box-shadow: none; }
+  &:not(.has-bar) .desk .note { margin: 0; font: 700 1.3rem/1.15 var(--display); text-shadow: 0 0.0625rem 0.75rem #000; }
+  &:not(.has-bar) .desk .toolbox { margin: 0; display: grid; grid-template-columns: 1fr; justify-items: center; }
+  .strip { grid-column: 1 / -1; }
+  .sheet { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1rem; }
+  .fields { min-height: 0; display: grid; grid-auto-flow: column; grid-template: repeat(var(--rows), minmax(0, 7.5rem)) / 1fr 1fr; align-content: center; gap: 0 1.75rem; padding: 0.75rem 1.5rem 0.9rem 3.6rem; border-radius: 0.375rem; color: #14231a; background: var(--paper); box-shadow: 0 0.35rem 0 #a9bccb, 0 1.25rem 2rem -0.5rem #000c; animation: arrive 0.4s var(--ease); }
+  .fields label { min-width: 0; display: grid; align-content: center; gap: 0.1rem; }
+  .fields span { font: 700 1.2rem/1.1 var(--display); color: #a3281a; }
+  .fields input { width: 100%; height: 2.75rem; padding: 0 0.5rem; border: 0; border-radius: 0; font: 800 1.75rem/1 var(--display); letter-spacing: 0.01em; color: var(--ink); background: #ffffffb3; box-shadow: inset 0 -0.125rem 0 #6b8ba3; user-select: text; }
+  .fields input:focus-visible { outline: 0.1875rem solid var(--ink); outline-offset: 0; background: #fff; }
+  .fields input:not(:placeholder-shown, :invalid) { box-shadow: inset 0 -0.25rem 0 var(--ink); }
+  .fields input:disabled { color: #3c5478; background: #e6eef4; }
+  .stop { align-self: end; justify-self: center; display: grid; place-items: center; width: 11.5rem; height: 11.5rem; margin-bottom: 0.9rem; padding: 0.9rem; border-radius: 50%; font: 900 3.1rem/1 var(--display); color: #fff; background: radial-gradient(circle at 50% 32%, #ff5a4a, #d3190f 62%); box-shadow: inset 0 0.3rem 0 #ff9d92, 0 0.75rem 0 #7a0c08, 0 0.75rem 0 0.6rem #f4f7f5, 0 1.5rem 1.5rem 0.5rem #000a; }
+  .stop:active:not(:disabled) { transform: translateY(0.45rem) scale(0.985); }
+  .stop:disabled { font-size: 1.7rem; line-height: 1.05; overflow-wrap: anywhere; color: #ffe1dc; background: #8f1a12; box-shadow: inset 0 0.25rem 0.75rem #0008, 0 0.25rem 0 #7a0c08, 0 0.75rem 0 0.6rem #f4f7f5; }
+  /* The browser itself knows whether every field is filled. */
+  .sheet:invalid .stop:not(:disabled) { color: #c9d8d0; background: #3c5148; box-shadow: inset 0 0.2rem 0 #6d857a, 0 0.75rem 0 #1b2b24, 0 0.75rem 0 0.6rem #aebdb6; }
+  .watching { place-self: center; display: grid; justify-items: center; gap: 0.9rem; padding: 2rem 3rem; border-radius: var(--radius); text-align: center; font-size: 1.25rem; background: var(--panel); box-shadow: var(--edge), var(--drop); }
+  .watching h1 { font-size: 3.4rem; }
+  .signal { display: flex; align-items: center; justify-content: space-evenly; }
+  .signal .timer { width: 7rem; height: 7rem; }
+
+  .review { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.6rem; }
+  .review h1 { display: flex; align-items: center; justify-content: center; gap: 1rem; font-size: 2.7rem; font-weight: 900; text-shadow: 0 0.125rem 1rem #000c; }
+  .review h1 .letter { font-size: 2rem; text-shadow: none; }
+  .review ul { min-height: 0; display: grid; grid-template: repeat(var(--rows), minmax(0, 20rem)) / repeat(var(--cols), minmax(0, 15rem)); place-content: center; gap: 0.7rem; }
+  /* Every answer on a slip torn off the sheet. */
+  .reply { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) minmax(2.7rem, auto) auto auto; gap: 0.2rem; padding: 0 0.5rem 0.4rem; border-radius: 0.5rem; text-align: center; color: #14231a; background: #fbfdff; animation: arrive 0.35s var(--ease); }
+  .reply .tile { margin: 0 -0.5rem; border-radius: 0.5rem 0.5rem 0 0; animation: none; color: var(--text); }
+  .reply .nameplate { min-height: 1.6rem; padding: 0.05rem 0.5rem; border-radius: 0; }
+  .reply .nameplate strong { font-size: 1.1rem; }
+  .reply > p { align-self: center; font: 800 1.8rem/1.2 var(--display); color: var(--ink); overflow-wrap: anywhere; hyphens: auto; text-wrap: balance; }
+  .reply > .is-long { font-size: 1.15rem; line-height: 1.15; }
+  .reply:is(.is-leer, .is-buchstabe, .is-zweifel) > p { color: #5b6b63; }
+  .reply:is(.is-buchstabe, .is-zweifel) > p { text-decoration: line-through; text-decoration-color: #d3190f; text-decoration-thickness: 0.15rem; }
+  .state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.1rem 0.5rem; min-height: 1.7rem; font-size: 0.875rem; font-weight: 600; line-height: 1.2; }
+  .state output { min-width: 2.2rem; padding: 0.1rem 0.4rem; border-radius: 0.35rem; font: 900 1.6rem/1.1 var(--display); color: #fff; background: #0b6b47; }
+  .reply:not(.is-gut) .state output { background: #a81a10; }
+  .state span { display: inline-flex; align-items: center; gap: 0.2rem; }
+  .state .icon { width: 0.95rem; height: 0.95rem; }
+  .state .doubts { color: #96310a; }
+  .acts { display: flex; gap: 0.3rem; min-height: 2.75rem; color: var(--text); }
+  .acts .tool { flex: 1; min-width: 0; justify-content: center; gap: 0.2rem; padding: 0 0.2rem; font-size: 0.8125rem; }
+  .acts .tool .icon { width: 0.95rem; height: 0.95rem; }
+  .reply.is-linking { box-shadow: 0 0 0 0.25rem var(--accent), var(--drop); }
+}
+@keyframes spin { to { transform: translateY(-352rem); } }
+@keyframes land { 0% { opacity: 0; transform: translateY(-3rem) scale(1.35); } 70% { opacity: 1; transform: scale(1.06, 0.92); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .reel i { animation: none; }
-  .reel b { font-size: 0; }
-  .reel b:first-child::before { content: '?'; font-size: 9rem; }
+  @keyframes land { from { opacity: 0; } }
+  .stadtlandfluss .reel i { animation: none; }
+  .stadtlandfluss .reel b { font-size: 0; }
+  .stadtlandfluss .reel b:first-child::before { content: '?'; font-size: 13rem; }
 }

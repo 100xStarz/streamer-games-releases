@@ -1,5 +1,5 @@
 // Renders the real game screens with sample data. Open with #<scene>,<people>.
-import '@fontsource-variable/anybody/standard.css'
+import '@fontsource-variable/big-shoulders/wght.css'
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import '../../src/style.css'
 import '../../src/ui/game.css'
@@ -35,8 +35,9 @@ import { takePicture } from '../../src/net/pictures.ts'
 import { LOOK } from '../../src/net/protocol.ts'
 import type { PlayerView } from '../../src/net/protocol.ts'
 import { html, render } from '../../src/ui/dom.ts'
+import { homeScreen } from '../../src/ui/home.ts'
 import { icons, logo } from '../../src/ui/icons.ts'
-import { library } from '../../src/ui/library.ts'
+import { backdrop, library } from '../../src/ui/library.ts'
 import { backButton, roster } from '../../src/ui/table.ts'
 import type { Table } from '../../src/ui/table.ts'
 
@@ -145,7 +146,7 @@ const shades = [0xefd52a, 0xf5c33b, 0xe8e04a, 0xd9b01f, 0xc9d63c, 0xf0a030, 0x9b
 const compared = (won: number) => rivals.map((p, i) => ({ id: p.id, value: shades[i]!, match: [98, 93, 91, 85, 80, 74, 61, 40, 0][i]!, won: i < won }))
 
 // Sample entries only: they show that the wall of covers holds more games.
-const page = (content: unknown) => html`<main class="library" data-key="library"><header><div class="lead">${BACK[back]}<div class="wordmark">${logo}<span>Streamer Games</span></div></div>
+const page = (content: unknown) => html`<main class="library" data-key="library">${backdrop([{ key: 'a', game: games[0]! }])}<header><div class="lead">${BACK[back]}<div class="wordmark">${logo}<span>Streamer Games</span></div></div>
   <div class="room"><span>Code</span><output class="code">P8FSWQ</output><button class="quiet">${icons.copy}<span>Kopieren</span></button></div>${table('p1').tools}</header>
   ${content}</main>`
 const shelf = (n: number) => page(library(Array.from({ length: n }, (_, i) => ({ ...games[i % games.length]!, id: `g${i}` })), players))
@@ -253,7 +254,15 @@ const gathering = (count: number, free: number): Partial<SteilkurveView> => ({
 })
 const summit: Partial<SteilkurveView> = { phase: 'over', number: 30, question: null }
 
+const home = (part: Partial<Parameters<typeof homeScreen>[0]> = {}) => homeScreen({
+  profile: { name: 'Maximilian-Pauls', color: 4, figure: 1, mood: 1, extra: 6, token: '' }, code: 'P8FSWQ', busy: false, wrong: null, errorText: () => null,
+  update: { version: '', percent: null, failed: false }, report: html`<button class="quiet">${icons.copy}<span>Diagnose kopieren</span></button>`, ...part,
+})
+
 const scenes: Record<string, () => ReturnType<typeof html>> = {
+  'home': () => home(),
+  'home-busy': () => home({ busy: true }),
+  'home-error': () => home({ wrong: 'code', update: { version: '1.99.0', percent: null, failed: true }, errorText: (at) => at !== 'name' && html`<p class="error">Diese Lobby gibt es nicht. Prüfe den Code.</p>` }),
   'k-setup': () => steepen({ phase: 'setup', number: 0, question: null, players: [] }, 'p0'),
   'k-setup-guest': () => steepen({ phase: 'setup', number: 0, question: null, players: [] }),
   'k-teams': () => steepen(gathering(4, rivals.length > 2 ? 0 : 1), 'p0'),

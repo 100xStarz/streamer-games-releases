@@ -10,7 +10,7 @@ app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
 app.commandLine.appendSwitch('disable-gpu')
 app.on('window-all-closed', () => {})
 
-const scenes = ['library', 'library-12', 'setup', 'setup-empty', 'setup-full-end', 'setup-player', 'setup-player-some-end', 'setup-player-full', 'setup-search', 'setup-search-none', 'color', 'color-tall', 'color-result-tall', 'color-start', 'color-locked', 'color-knows', 'color-director', 'color-director-tall', 'color-result', 'color-result-tie', 'color-result-none', 'picture', 'picture-buzz', 'picture-solved', 'picture-director', 'board-mixed', 'ask-mixed', 'ask-mixed-director', 'adjust', 'ranking', 'board', 'board-director', 'board-mine', 'ask-mine', 'ask-other', 'ask-director', 'ask-offline', 'roster', 'roster-turn', 'roster-library', 'buzz', 'buzz-director', 'time-up', 'back-asks', 'back-off', 'back-buzz', 'back-shelf-asks', 'back-shelf-off', 'question-director', 'solved', 'turn', 'turn-mine', 'turn-director', 'joker', 'answered', 'hearts-adjust', 'vote', 'vote-director', 'vote-runoff', 'loss', 'reveal', 'reveal-decide', 'sudden', 'winner']
+const scenes = ['home', 'home-busy', 'home-error', 'library', 'library-12', 'setup', 'setup-empty', 'setup-full-end', 'setup-player', 'setup-player-some-end', 'setup-player-full', 'setup-search', 'setup-search-none', 'color', 'color-tall', 'color-result-tall', 'color-start', 'color-locked', 'color-knows', 'color-director', 'color-director-tall', 'color-result', 'color-result-tie', 'color-result-none', 'picture', 'picture-buzz', 'picture-solved', 'picture-director', 'board-mixed', 'ask-mixed', 'ask-mixed-director', 'adjust', 'ranking', 'board', 'board-director', 'board-mine', 'ask-mine', 'ask-other', 'ask-director', 'ask-offline', 'roster', 'roster-turn', 'roster-library', 'buzz', 'buzz-director', 'time-up', 'back-asks', 'back-off', 'back-buzz', 'back-shelf-asks', 'back-shelf-off', 'question-director', 'solved', 'turn', 'turn-mine', 'turn-director', 'joker', 'answered', 'hearts-adjust', 'vote', 'vote-director', 'vote-runoff', 'loss', 'reveal', 'reveal-decide', 'sudden', 'winner']
 const wolves = ['w-setup', 'w-setup-guest', 'w-deal', 'w-asleep', 'w-amor', 'w-paar', 'w-wolf', 'w-pack', 'w-hexe', 'w-hexe-empty', 'w-seherin', 'w-seherin-done', 'w-morning', 'w-shot', 'w-day', 'w-day-host', 'w-vote', 'w-result', 'w-tie', 'w-last', 'w-dead', 'w-watch', 'w-paused', 'w-over', 'w-over-wolf']
 // Every phase of the newer games with the smallest and the largest group.
 const higher = ['h-setup', 'h-setup-guest', 'h-setup-teams', 'h-setup-teams-guest', 'h-pick', 'h-pick-guest', 'h-pick-watch', 'h-pick-teams', 'h-reveal', 'h-reveal-teams', 'h-over', 'h-over-teams'].flatMap((s) => [`${s},10`, `${s},4`]).concat(['h-setup-solo,2', 'h-pick-solo,2', 'h-reveal-solo,2', 'h-over-solo,2', 'h-pick,2', 'h-reveal,2', 'h-over,2'])
@@ -53,6 +53,12 @@ const CHECK = `(() => {
     if (r.height > box.height + 1 || r.width > box.width + 1 || Math.max(r.width, r.height) < (big ? 230 : 48) * innerWidth / 1280) bad.push('colour picture ' + [r.width, r.height].map(Math.round) + ' in ' + [box.width, box.height].map(Math.round))
     if (e.tagName === 'CANVAS' && !e.getContext('2d').getImageData(e.width >> 1, e.height >> 1, 1, 1).data[3]) bad.push('empty canvas')
   }
+  // The start page has no header, but nothing that can be pressed or filled in may lie on something else.
+  const home = [...document.querySelectorAll('.home :is(button, input:not([type=radio]), .part, legend, label:not(.part))')].map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width)
+  for (const [i, [e, r]] of home.entries()) for (const [f, q] of home.slice(i + 1)) {
+    if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) bad.push('overlap ' + name(e) + ' and ' + name(f))
+  }
+  if (home.length) return bad.slice(0, 4)
   const header = document.querySelector('header')
   if (!header.querySelector('.lead > .back')) bad.push('no back button')
   const row = [...header.querySelectorAll('.lead > *, .lead ~ .phase, .room, .tools > button')].map((e) => [e, e.getBoundingClientRect()])
@@ -75,6 +81,7 @@ const CHECK = `(() => {
 
 async function shoot(job) {
   const w = new BrowserWindow({ show: false, useContentSize: true, width: 1280, height: 720, webPreferences: { backgroundThrottling: false } })
+  w.webContents.on('console-message', (e) => e.level === 'error' && console.log(job, e.message))
   await w.loadFile(path.join(import.meta.dirname, '../test-output/style-build/index.html'), { hash: job })
   for (const [x, y] of [[1280, 720], [2560, 1440]]) {
     w.setContentSize(x, y)
@@ -109,4 +116,8 @@ app.whenReady().then(async () => {
   }))
   console.log(problems.length ? problems.join('\n') : `PASS ${jobs.length * 2} screenshots, nothing clipped or outside`)
   app.exit(problems.length ? 1 : 0)
+}).catch((e) => {
+  // Without this a mistake in the check would hang instead of failing.
+  console.log('FAIL', e)
+  app.exit(1)
 })

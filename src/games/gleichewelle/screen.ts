@@ -7,6 +7,8 @@ import type { Table } from '../../ui/table.ts'
 import { CLUE_MAX, JOKERS, SCALE, TEAM_MIN, TURNS } from './rules.ts'
 import type { GleicheWelleView, Joker } from './rules.ts'
 
+const emblem = new URL('./emblem.webp', import.meta.url).href
+
 const JOKER: Record<Joker, { name: string; text: string; icon: ReturnType<typeof html> }> = {
   risiko: { name: 'Risiko', text: 'Genau +6, sonst −3', icon: icons.bolt },
   zweite: { name: 'Zweite Chance', text: 'Neues Thema zur Zahl', icon: icons.restart },
@@ -61,15 +63,15 @@ function scale(v: GleicheWelleView) {
   const mine = v.phase === 'guess' && v.role === 'guesser'
   const shown = v.phase === 'reveal'
   return html`<div class="scale" data-key="scale">
+    <div class="dial"><i class="needle ${v.marker === null && 'is-off'}" style="--n:${v.marker ?? 1}" aria-hidden="true"></i>
     <ol aria-label="Skala von 1 bis 10">${SCALE.map((n) => {
       const cut = v.removed.includes(n)
       const at = v.marker === n
-      return html`<li class="${at && 'is-marked'} ${cut && 'is-cut'} ${shown && v.number === n && 'is-hit'}">
-        ${shown && v.number === n && html`<span class="flag">Gesucht</span>`}
+      return html`<li style="--n:${n}" class="${at && 'is-marked'} ${cut && 'is-cut'} ${shown && v.number === n && 'is-hit'}">
         <button data-act="mark" data-value="${n}" aria-pressed="${at}" aria-label="${n}${cut ? ', fällt weg' : ''}" ${(!mine || cut) && html`disabled`}>${n}</button>
-        ${at && html`<span class="pin">${icons.up}Marker</span>`}
+        ${shown && v.number === n && html`<span class="flag">Gesucht</span>`}
       </li>`
-    })}</ol>
+    })}</ol></div>
     <p><span>1 = ${low}</span><span>10 = ${high}</span></p>
   </div>`
 }
@@ -126,8 +128,8 @@ function middle(v: GleicheWelleView, t: Table) {
 export function gleicheWelleScreen(v: GleicheWelleView, t: Table) {
   if (v.phase === 'setup' || v.phase === 'over') {
     const hint = v.setup && teamHint(v.setup, TEAM_MIN, t)
-    return html`<main class="play gleichewelle" data-key="gleichewelle">
-      ${gameHeader('Gleiche Welle', statusOf(v), t)}
+    return html`<main class="play gleichewelle has-bar" data-key="gleichewelle">
+      ${gameHeader('Gleiche Welle', statusOf(v), t, emblem)}
       <section class="stage">${v.phase === 'setup' ? setup(v, t) : ranking(v.teams.flatMap(({ ids, score }, team) => (ids.length ? [{ id: `team-${team}`, score, name: teamName(team), picture: teamShape(team) }] : [])))}</section>
       <aside class="desk is-mine" aria-label="Steuerung">
         ${v.phase === 'over' ? afterGame(t) : html`
@@ -141,7 +143,7 @@ export function gleicheWelleScreen(v: GleicheWelleView, t: Table) {
   const split = teams.length === 2 ? 1 : 2
   const side = (list: number[], half: boolean) => html`<div class="side ${half && 'is-split'}">${list.map((team) => panel(v, t, team, half))}</div>`
   return html`<main class="play gleichewelle is-running" data-key="gleichewelle-running">
-    ${gameHeader('Gleiche Welle', statusOf(v), { ...t, tools: html`<div class="tools">${endButton(t)}${t.tools}</div>` })}
+    ${gameHeader('Gleiche Welle', statusOf(v), { ...t, tools: html`<div class="tools">${endButton(t)}${t.tools}</div>` }, emblem)}
     ${side(teams.slice(0, split), split === 2)}
     <section class="stage">${middle(v, t)}</section>
     ${side(teams.slice(split), teams.length > 3)}

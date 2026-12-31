@@ -182,7 +182,7 @@ async function lobby() {
 
   const picked = { color: 7, figure: 4, mood: 1, extra: 6 }
   for (const [part, n] of Object.entries(picked)) await click(start, `input[name=${part}][value="${n}"]`)
-  const preview = () => js(start, `document.querySelector('.preview').outerHTML`)
+  const preview = () => js(start, `document.querySelector('.hero .avatar').outerHTML`)
   const built = await preview()
   start.webContents.reload()
   await until('the avatar is still there after a restart', async () => (await preview().catch(() => '')) === built)

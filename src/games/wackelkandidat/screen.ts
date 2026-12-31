@@ -18,8 +18,12 @@ function statusOf(v: WackelkandidatView) {
   return v.sudden ? `Runde ${v.round}, Stechen` : `Runde ${v.round}, Fragerunde`
 }
 
+const emblem = new URL('./emblem.webp', import.meta.url).href
+const heart = new URL('./heart.webp', import.meta.url).href
+const lostHeart = new URL('./heart-lost.webp', import.meta.url).href
+// A lost heart is an element of its own, so it cracks once when it appears.
 const hearts = (n: number) => html`<span class="hearts" role="img" aria-label="${n} von ${START_HEARTS} Herzen">
-  ${Array.from({ length: START_HEARTS }, (_, i) => (i < n ? icons.heart : icons.heartLost))}
+  ${Array.from({ length: START_HEARTS }, (_, i) => (i < n ? html`<img data-key="heart-${i}" src="${heart}" alt="" />` : html`<b data-key="lost-${i}"><img src="${lostHeart}" alt="" /></b>`))}
 </span>`
 
 type Pick = { act: string; label: string } | null
@@ -90,8 +94,12 @@ const card = (key: string, topic: string, text: string) => html`<article class="
 function center(v: WackelkandidatView, t: Table) {
   const alive = living(v)
   const q = v.question
-  if (v.phase === 'over')
-    return alive.length === 1 ? card('over', 'Endstand', `${nameOf(t, alive[0]!.id)} gewinnt`) : card('over', 'Endstand', 'Das Spiel ist beendet')
+  if (v.phase === 'over') {
+    const winner = alive.length === 1 && t.players.find((p) => p.id === alive[0]!.id)
+    return winner
+      ? html`<article class="card question winner c${winner.color}" data-key="over">${avatar(winner)}<p class="topic">Endstand</p><h2>${winner.name} gewinnt</h2></article>`
+      : card('over', 'Endstand', 'Das Spiel ist beendet')
+  }
   if (v.phase === 'vote')
     return card(
       `vote-${v.round}-${!!v.tied}`,
@@ -162,18 +170,18 @@ function moment(v: WackelkandidatView, t: Table) {
   const lost = v.heartLoss
   const p = lost && t.players.find((x) => x.id === lost.id)
   return p && html`<div class="moment is-brief" role="alert" data-key="loss-${v.round}-${lost.id}-${lost.hearts}">
-    <div class="card loss c${p.color}">${avatar(p)}<h2>${p.name}</h2>
-      <span class="hearts">${Array.from({ length: START_HEARTS }, (_, i) => (i < lost.hearts ? icons.heart : html`<b class="${i === lost.hearts && 'is-breaking'}">${icons.heartLost}</b>`))}</span>
+    <div class="loss c${p.color}">${avatar(p)}<h2>${p.name}</h2>
+      <span class="hearts">${Array.from({ length: START_HEARTS }, (_, i) => (i < lost.hearts ? html`<img src="${heart}" alt="" />` : html`<b class="${i === lost.hearts && 'is-breaking'}"><img src="${lostHeart}" alt="" />${i === lost.hearts && [0, 1].map(() => html`<img class="shard" src="${heart}" alt="" />`)}</b>`))}</span>
       <p>${lost.hearts === 0 ? 'ist raus' : 'verliert ein Herz'}</p>
     </div>
   </div>`
 }
 
 export function wackelkandidatScreen(v: WackelkandidatView, t: Table) {
-  return html`<main class="play wackelkandidat" data-key="wackelkandidat">
-    ${gameHeader('Wackelkandidat', statusOf(v), t)}
+  return html`<main class="play wackelkandidat ${v.phase === 'over' && 'has-bar is-over'}" data-key="wackelkandidat">
+    ${gameHeader('Wackelkandidat', statusOf(v), t, emblem)}
     <section class="stage">${center(v, t)}${v.timer && timerRing(v.timer, t)}</section>
-    ${seats('ring', 'Kandidaten', v.candidates.map((c) => candidate(v, t, c)))}
+    ${seats('ring', 'Kandidaten', v.candidates.map((c) => candidate(v, t, c)), v.directorId !== t.you && v.phase !== 'over')}
     ${desk(v.directorId, t, v.directorId === t.you ? controls(v, t) : myCorner(v, t))}
     ${moment(v, t)}
   </main>`

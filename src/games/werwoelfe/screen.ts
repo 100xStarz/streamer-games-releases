@@ -9,6 +9,8 @@ import type { Entry, Role, WerwoelfeView, Winner } from './rules.ts'
 
 type Seat = WerwoelfeView['players'][number]
 
+const sign = new URL('./emblem.webp', import.meta.url).href
+
 const emblem = (body: Html) =>
   html`<svg class="emblem" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
 
@@ -79,7 +81,7 @@ function myCard(v: WerwoelfeView, t: Table) {
   const { name, text, emblem } = ROLES[me.role]
   const pack = v.players.filter((p) => me.role === 'werwolf' && p.role === 'werwolf' && p.id !== t.you).map((p) => p.id)
   return html`<button class="mycard" data-key="mycard" aria-label="Deine Karte. Halten zum Ansehen.">
-    <span class="back">${icons.reveal}<span>Karte halten zum Ansehen</span></span>
+    <span class="back"><img src="${sign}" alt="" /><span>Karte halten zum Ansehen</span></span>
     <span class="front">
       ${emblem}<strong>${name}</strong><span>${text}</span>
       ${pack.length > 0 && html`<span>Mit dir: ${names(t, pack, 'und')}</span>`}
@@ -134,7 +136,7 @@ function person(v: WerwoelfeView, t: Table, s: Seat, cams = v.phase !== 'night')
   </li>`
 }
 
-const crowd = (v: WerwoelfeView, t: Table, list: Seat[], cams?: boolean, label = 'Alle Spieler') => seats('ring', label, list.map((s) => person(v, t, s, cams)))
+const crowd = (v: WerwoelfeView, t: Table, list: Seat[], cams?: boolean, label = 'Alle Spieler') => seats('ring', label, list.map((s) => person(v, t, s, cams)), !v.log)
 
 function night(v: WerwoelfeView, t: Table) {
   const { turn } = v
@@ -227,22 +229,26 @@ function controls(v: WerwoelfeView, t: Table) {
 const corner = (v: WerwoelfeView, t: Table) => {
   const p = t.players.find((x) => x.id === t.you)
   return html`<aside class="desk is-mine" aria-label="Dein Platz">
+    <div class="own">
     ${v.phase === 'night' && p && html`<div class="seat c${p.color}" data-key="${p.id}">${face(p, t)}<div class="nameplate">${nameTag(p.name)}<small>${v.me ? 'Du' : 'Zuschauer'}</small></div></div>`}
     ${v.me && !['deal', 'over'].includes(v.phase) && myCard(v, t)}
+    </div>
+    <div class="moves">
     ${controls(v, t)}
     <div class="toolbox">
       ${t.isHost && v.phase === 'day' && v.timer && html`${act('extend', 'plus', '1 Minute')}${act('openVote', 'next', 'Abstimmen')}`}
       <button class="tool" data-do="voice" aria-pressed="${t.voice}">${t.voice ? icons.sound : icons.mute}<span>${t.voice ? 'Stimme an' : 'Stimme aus'}</span></button>
       ${t.isHost && !['setup', 'over'].includes(v.phase) && act('pause', 'pause', 'Pause')}
     </div>
+    </div>
   </aside>`
 }
 
 export function werwoelfeScreen(v: WerwoelfeView, t: Table) {
   const dark = v.phase === 'night' || v.winner === 'wolf' || v.winner === 'niemand'
-  return html`<main class="play werwoelfe ${dark && 'is-night'}" data-key="werwoelfe">
+  return html`<main class="play werwoelfe ${dark && 'is-night'} ${!!v.log && v.phase !== 'over' && 'is-ghost'}" data-key="werwoelfe">
     <div class="sky" aria-hidden="true"><i class="day"></i><i class="dusk"></i><i class="moon"></i></div>
-    ${gameHeader('Werwölfe', statusOf(v), t)}
+    ${gameHeader('Werwölfe', statusOf(v), t, sign)}
     <section class="stage">${stage(v, t)}</section>
     ${tale(v, t)}
     ${corner(v, t)}

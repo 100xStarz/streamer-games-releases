@@ -7,6 +7,8 @@ import type { Table } from '../../ui/table.ts'
 import { categories, ROUNDS } from './rules.ts'
 import type { HoeherTieferView, Mode, Pick } from './rules.ts'
 
+const emblem = new URL('./emblem.webp', import.meta.url).href
+
 const MODES: Record<Mode, string> = { solo: 'Solo', alle: 'Jeder gegen jeden', teams: 'Teams' }
 const number = new Intl.NumberFormat('de-DE')
 const WORDS = { 1: 'Höher', '-1': 'Tiefer' }
@@ -52,12 +54,13 @@ function duel(v: HoeherTieferView, t: Table) {
   const choice = (pick: Pick) => html`<button class="secondary" data-act="pick" data-delta="${pick}" aria-pressed="${me!.pick === pick}" ${!open && html`disabled`}>${arrow(pick)}<span>${WORDS[pick]}</span></button>`
   return html`<div class="duel" data-key="duel">
     <header><h1>${category!.question}</h1><p>${category!.metric}</p></header>
+    ${v.scores.length > 0 && board(v)}
     <article class="card item" data-key="${left!.name}">
       ${title(left!.name)}
       ${value(left!.value, category!.unit, false)}
       ${origin(left!)}
     </article>
-    <article class="card item is-open" data-key="${right!.name}">
+    <article class="card item is-open ${'value' in right! && 'is-turned'}" data-key="${right!.name}">
       ${title(right!.name)}
       ${'value' in right! ? value(right.value, category!.unit, true) : html`<p class="value"><output>?</output><small>${category!.unit}</small></p>`}
       ${open && (me ? html`<div class="pair">${choice(1)}${choice(-1)}</div>` : html`<p class="origin">Du schaust zu.</p>`)}
@@ -103,15 +106,14 @@ function controls(v: HoeherTieferView, t: Table) {
       : v.mode === 'teams' && me ? (me.speaker ? 'Du sprichst fürs Team. Bei Gleichstand zählt deine Wahl.' : 'Die Mehrheit im Team zählt.')
       : v.mode === 'solo' ? 'Der erste Fehler beendet deine Serie.' : me?.pick ? 'Deine Wahl steht. Du kannst sie noch ändern.' : null
   return html`${v.timer && timerRing(v.timer, t)}
-    ${v.scores.length > 0 && board(v)}
     ${v.mode === 'solo' && html`<dl class="streak"><dt>Serie</dt><dd>${me?.score ?? v.players[0]?.score}</dd><dt>${v.record ? 'Neuer Rekord' : 'Rekord'}</dt><dd>${v.best}</dd></dl>`}
-    ${say && note(say)}
+    ${say && html`<p class="note ${v.phase === 'reveal' && `is-verdict ${me && (right ? 'is-right' : 'is-wrong')}`}">${say}</p>`}
     ${t.isHost && html`${v.phase === 'reveal' && act('next', 'next', 'Weiter', 'primary')}<div class="toolbox">${endButton(t)}</div>`}`
 }
 
 const results = (v: HoeherTieferView, t: Table) =>
   v.mode === 'solo'
-    ? ranking(v.players.map(({ id, score }) => ({ id, score, name: nameOf(t, id), picture: portrait(t, id) })), v.record ? `Neuer Rekord: ${streak(v.best)}` : `${streak(v.players[0]?.score ?? 0)}, Rekord ${v.best}`)
+    ? ranking(v.players.map(({ id, score }) => ({ id, score, name: nameOf(t, id), picture: portrait(t, id) })), v.record ? `Neuer Rekord: ${streak(v.best)}` : `${streak(v.players[0]?.score ?? 0)}, Rekord ${v.best}`, undefined, true)
     : v.mode === 'teams'
       ? ranking(v.scores.map(({ score }, team) => ({ id: `team-${team}`, score, name: teamName(team), picture: teamShape(team) })))
       : ranking(v.players.map(({ id, score }) => ({ id, score, name: nameOf(t, id), picture: portrait(t, id) })))
@@ -119,8 +121,8 @@ const results = (v: HoeherTieferView, t: Table) =>
 export function hoeherTieferScreen(v: HoeherTieferView, t: Table) {
   const running = v.phase === 'pick' || v.phase === 'reveal'
   const people = v.mode === 'teams' ? v.players.toSorted((a, b) => a.team! - b.team!) : v.players
-  return html`<main class="play hoehertiefer" data-key="hoehertiefer">
-    ${gameHeader('Höher oder Tiefer', statusOf(v), t)}
+  return html`<main class="play hoehertiefer ${!running && 'has-bar'}" data-key="hoehertiefer">
+    ${gameHeader('Höher oder Tiefer', statusOf(v), t, emblem)}
     <section class="stage">${v.phase === 'setup' ? setup(v, t) : v.phase === 'over' ? results(v, t) : duel(v, t)}</section>
     <aside class="desk is-mine" aria-label="Steuerung">${controls(v, t)}</aside>
     ${running && html`<ul class="strip" aria-label="Alle Spieler">${people.map((p) => player(v, t, p))}</ul>`}
