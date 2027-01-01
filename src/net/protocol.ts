@@ -1,5 +1,5 @@
 // Bump when host and client builds stop understanding each other.
-export const PROTOCOL = 13
+export const PROTOCOL = 14
 export const MIN_PLAYERS = 3
 export const MAX_PLAYERS = 10
 /** How many choices each part of an avatar has. */

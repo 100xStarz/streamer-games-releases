@@ -1,5 +1,6 @@
 import type { PlayerView } from '../net/protocol.ts'
 import type { Timer } from '../games/game.ts'
+import type { Pen } from '../games/eingeschult/pad.ts'
 import { avatar } from './avatar.ts'
 import { html } from './dom.ts'
 import type { Html } from './dom.ts'
@@ -24,6 +25,8 @@ export interface Table {
   group: string
   /** The colour this player is mixing, from 0 to 1. Not `touched` until they do. */
   color: { h: number; s: number; v: number; touched: boolean }
+  /** What this player draws with, and how their own canvas is. */
+  pen: Pen
   /** The narrator's voice is on, on this PC. */
   voice: boolean
   /** Milliseconds since this view arrived, for running clocks. */

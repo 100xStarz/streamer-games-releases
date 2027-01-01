@@ -31,8 +31,8 @@ export interface UsedQuestions {
 export interface Running {
   /** What this one player may see. Must never contain an unrevealed answer unless `id` is the director. */
   view(id: string, seats: Seats): unknown
-  /** The pictures on the table that the host has to send. Everyone gets them before the next view. */
-  pictures?(): { name: string; data: string }[]
+  /** The pictures this one player may see now. The host sends each of them once, before the next view. */
+  pictures?(id: string, seats: Seats): { name: string; data: string }[]
   /** Applies an action if this player may do it now. Returns whether anything changed, or 'director' if only their view did. */
   act(id: string, action: unknown, seats: Seats): boolean | 'director'
   /** The director is gone, so clocks have to stop. */

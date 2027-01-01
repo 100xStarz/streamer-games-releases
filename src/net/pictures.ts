@@ -12,15 +12,16 @@ export interface Picture {
 export const partsOf = ({ name, data }: Picture) =>
   Array.from({ length: Math.ceil(data.length / PART) }, (_, i): ToClient => ({ t: 'picture', name, at: i * PART, data: data.slice(i * PART, (i + 1) * PART) }))
 
-/** The last pictures the host sent. A colour round has three, and no older one is ever shown again. */
+/** The pictures the host sent for what is on the table now. */
 const got = new Map<string, string>()
-const KEPT = 3
 
 export function takePicture({ name, at, data }: Extract<ToClient, { t: 'picture' }>) {
-  const before = at ? (got.get(name) ?? '') : ''
-  if (!at) got.delete(name)
-  got.set(name, before + data)
-  if (got.size > KEPT) got.delete(got.keys().next().value!)
+  got.set(name, (at ? (got.get(name) ?? '') : '') + data)
+}
+/** After a new view: what it does not name is over. */
+export function keepPictures(view: unknown) {
+  const text = got.size ? JSON.stringify(view) : ''
+  for (const name of got.keys()) if (!text.includes(name)) got.delete(name)
 }
 export const pictureData = (name: string) => got.get(name) ?? ''
 export const sentPicture = (name: string) => (got.has(name) ? `data:image/webp;base64,${got.get(name)}` : '')

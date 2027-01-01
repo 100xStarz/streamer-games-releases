@@ -8,6 +8,12 @@ import '../../src/games/hoehertiefer/screen.css'
 import '../../src/games/gleichewelle/screen.css'
 import '../../src/games/stadtlandfluss/screen.css'
 import '../../src/games/steilkurve/screen.css'
+import '../../src/games/eingeschult/screen.css'
+import { packed, pointText } from '../../src/games/eingeschult/ink.ts'
+import { Pad, paintSheets } from '../../src/games/eingeschult/pad.ts'
+import type { EingeschultView, PupilView } from '../../src/games/eingeschult/rules.ts'
+import { eingeschultScreen } from '../../src/games/eingeschult/screen.ts'
+import { write } from './hand.ts'
 import { categories as pool } from '../../src/games/hoehertiefer/rules.ts'
 import type { HoeherTieferView } from '../../src/games/hoehertiefer/rules.ts'
 import { hoeherTieferScreen } from '../../src/games/hoehertiefer/screen.ts'
@@ -79,15 +85,17 @@ const options = settingsPanel({
 const outside = /^(home|library|friends|settings|roster-library|back-shelf)/.test(scene)
 const around = (content: unknown) => html`${content}${outside && friendsButton(circle, true)}${friendsPanel(circle)}${options}${/invite$|^library-asks$/.test(scene) && inviteNotice(friend(0), circle.joining)}`
 
+const pad = new Pad(() => {})
 const table = (you: string): Table => ({
   back: BACK[back],
   you,
   players,
   isHost: you === 'p1',
   search: scene === 's-search' ? 'st' : ['s-search-none', 'setup-search-none'].includes(scene) ? 'xyz' : scene === 'setup-search' ? 'POKÉMON' : '',
-  group: /^setup(-full-end|-player-some-end)?$/.test(scene) ? 'Gaming' : scene === 'setup-player-full' ? 'Musik & Netz' : '',
+  group: /^(setup(-full-end|-player-some-end)?|t-setup(-player)?)$/.test(scene) ? 'Gaming' : scene.startsWith('t-setup-teams') ? 'teams' : scene === 'setup-player-full' ? 'Musik & Netz' : '',
   color: scene === 'color-start' ? { h: 0, s: 0, v: 0.5, touched: false } : { h: 0.09, s: 0.82, v: 0.93, touched: true },
-  adjusting: ['adjust', 'hearts-adjust', 'joker', 'k-adjust', 'k-adjust-reveal', 'k-spy-hidden'].includes(scene),
+  adjusting: ['adjust', 't-adjust', 'hearts-adjust', 'joker', 'k-adjust', 'k-adjust-reveal', 'k-spy-hidden', 'e-spy', 'e-life', 'e-life-marking'].includes(scene),
+  pen: pad.pen,
   age: 0,
   voice: scene !== 'w-day-host',
   live: (p) => p.cam && p.connected,
@@ -95,6 +103,7 @@ const table = (you: string): Table => ({
 })
 
 const wall: PunktewandView = {
+  mode: 'alle', modes: ['alle', 'teams'], teams: null, fits: true, teamScores: [],
   timer: null, phase: 'board', directorId: 'p0', turnId: rivals.length > 2 ? 'p3' : 'p2', setup: null, color: null, canUndo: true,
   categories: ['Minecraft', 'Retro-Spiele', 'Internetkultur', 'Wohnzimmer', 'Erdkunde', 'Farbtreffer'].map((name, i) => ({
     name,
@@ -171,6 +180,16 @@ const seen = { name: task.name, target: task.target, measured: paints.tasks.redu
 const over = { pictures: { grey: 'grey', mask: 'mask', full: 'full' } }
 const shades = [0xefd52a, 0xf5c33b, 0xe8e04a, 0xd9b01f, 0xc9d63c, 0xf0a030, 0x9bbf3a, 0x808080, 0x3355cc]
 const compared = (won: number) => rivals.map((p, i) => ({ id: p.id, value: shades[i]!, match: [98, 93, 91, 85, 80, 74, 61, 40, 0][i]!, won: i < won }))
+
+// Punktewand in teams: p3 has the longest name, and team red was wrong.
+const gathered = (count: number, free: number): Partial<PunktewandView> => ({
+  mode: 'teams', fits: !free, teams: { lists: Array.from({ length: Math.min(count, rivals.length) }, (_, team) => rivals.slice(free).filter((_, i) => i % count === team).map((p) => p.id)), free: rivals.slice(0, free).map((p) => p.id) },
+})
+// Most people in one team, as long as all four have somebody.
+const crowded: Partial<PunktewandView> = rivals.length > 2 ? { mode: 'teams', teams: { lists: [rivals.slice(0, 6).map((p) => p.id), ['p7'], ['p8'], ['p9']], free: [] } } : gathered(2, 0)
+const crewed = (v: PunktewandView): PunktewandView => ({ ...v, mode: 'teams', teamScores: [1200, -350, 1400, 800].slice(0, Math.min(4, rivals.length)), scores: v.scores.map((s, i) => ({ ...s, team: i % 4 })) })
+const lockedTeam = { ...asked, text: longText, lockedOut: rivals.filter((_, i) => i % 4 === 1).map((p) => p.id) }
+const teamScene = (part: Partial<PunktewandView>, you = 'p1') => punktewandScreen(crewed({ ...wall, ...part }), table(you))
 
 // Sample entries only: they show that the wall of covers holds more games.
 const page = (content: unknown) => html`<main class="library" data-key="library">${backdrop([{ key: 'a', game: games[0]! }])}<header><div class="lead">${BACK[back]}<div class="wordmark">${logo}<span>Streamer Games</span></div></div>
@@ -286,6 +305,83 @@ const home = (part: Partial<Parameters<typeof homeScreen>[0]> = {}) => homeScree
   update: { version: '', percent: null, failed: false }, report: html`<button class="quiet">${icons.copy}<span>Diagnose kopieren</span></button>`, ...part,
 })
 
+// Eingeschult: p0 directs, p3 has the longest name. Everybody writes something else, and one sheet is empty.
+const written = ['WIESBADEN', 'WISBADEN', 'MAINZ·WIESBADEN', 'FRANKFURT', '', 'WIESBADEN 1945', 'KASSEL', 'WIESBADEN', 'HESSEN']
+const longAsk = 'Welche vier Städte an der Donau sind heute Hauptstädte eines Landes? Nenne sie von der Quelle bis zur Mündung, geordnet?'
+const longSay = 'Wien, Bratislava, Budapest und Belgrad, jeweils am Donauufer'
+const inkOf = (text: string, i: number, big = false) => text.split(' ').flatMap((part, row) => write(part, big ? 130 : 110 + i * 9, (big ? 260 : 300) + row * 300 - (big ? 60 : 0), big ? 230 : 200 - (part.length > 10 ? 70 : 0), i).map((points) => `${[0, 2, 0, 3, 0, 1, 0, 2, 0][i]}0${points.map(([x, y]) => pointText(Math.round(Math.max(0, Math.min(2000, x))), Math.round(Math.max(0, Math.min(1000, y))))).join('')}`))
+players.slice(1).forEach((p, i) => takePicture({ t: 'picture', name: `blatt-${p.id}`, at: 0, data: packed(inkOf(written[i]!, i)) }))
+takePicture({ t: 'picture', name: 'mein-blatt', at: 0, data: packed([...inkOf('WIESBADEN', 0, true), ...inkOf(' HESSEN', 1).map((s) => s.replace(/^../, '20'))]) })
+const pupils = (part: (i: number) => Partial<PupilView> = () => ({})): PupilView[] => players.slice(1).map((p, i) => ({
+  id: p.id, lives: [3, 2, 1, 3, 2, 3, 1, 3, 2][i]!, spies: [2, 1, 0, 2, 2, 1, 2, 0, 1][i]!, out: false, done: i === 1 || i === 4, writing: i !== 1 && i !== 4 && i !== 6, mark: null, sheet: null, peeked: [], ...part(i),
+}))
+const lesson: EingeschultView = {
+  phase: 'question', directorId: 'p0', fits: true, number: 27, grade: 7, subject: 'Sachunterricht', question: { text: 'In welcher Stadt sitzt die Landesregierung von Hessen?' }, answer: null, solution: null,
+  timer: { total: 60_000, left: 34_000, running: true }, closed: false, pupils: pupils(), mine: 'mein-blatt', peeks: [], spied: null, last: false, finale: null, ranking: [],
+}
+const learn = (part: Partial<EingeschultView> = {}, you = 'p1') => {
+  const director = you === 'p0'
+  const v = { ...lesson, ...part, ...(director && { mine: null, answer: part.answer ?? { text: longSay, accepted: ['Wien', 'Preßburg', 'Budapest', 'Beograd'] } }) }
+  if (v.mine) pad.open(v.mine, false)
+  return eingeschultScreen(v, table(you))
+}
+const inMarking = (mark: (i: number) => PupilView['mark']): Partial<EingeschultView> => ({
+  phase: 'marking', timer: null, mine: null, pupils: pupils((i) => ({ done: false, writing: false, mark: mark(i), sheet: `blatt-p${i + 1}` })),
+})
+const noted = inMarking((i) => (i === 4 ? 'wrong' : i < 3 ? (i % 2 ? 'wrong' : 'right') : null))
+const verdicts = inMarking((i) => (i % 3 === 1 ? 'wrong' : 'right'))
+const lost: Partial<EingeschultView> = { ...verdicts, pupils: verdicts.pupils!.map((p, i) => (i % 3 === 1 ? { ...p, lives: 0, out: true } : p)) }
+const rival = rivals.length > 2 ? 'p3' : 'p2'
+const sprint = (step: 'ready' | 'run' | 'done', turn: string | null = rival): Partial<EingeschultView> => ({
+  phase: 'finale', number: 52, mine: null, question: step === 'run' ? { text: 'Wie heißt die Hauptstadt von Estland?' } : null, answer: step === 'run' ? { text: 'Tallinn', accepted: ['Reval'] } : undefined,
+  timer: step === 'run' ? { total: 120_000, left: 107_000, running: true } : null, pupils: pupils((i) => ({ lives: i < 2 || i === 2 ? 1 : 0, out: i > 2, done: false, writing: false })),
+  finale: { step, turn, results: step === 'ready' ? [] : Array.from({ length: step === 'run' ? 9 : 20 }, (_, i) => i % 4 !== 2), players: rivals.slice(0, 3).map((p, i) => ({ id: p.id, right: i ? 7 : 14, played: !i })) },
+} as Partial<EingeschultView>)
+const closing: Partial<EingeschultView> = { phase: 'over', question: null, timer: null, mine: null, ranking: rivals.map((p, i) => ({ id: p.id, right: i < 3 ? [14, 17, 14][i]! : null, out: i < 3 ? null : [0, 0, 0, 41, 41, 30, 22, 9, 6][i]!, score: i < 3 ? 104 + [14, 17, 14][i]! : [0, 0, 0, 41, 41, 30, 22, 9, 6][i]! })) }
+const empty: Partial<EingeschultView> = { phase: 'setup', number: 0, question: null, pupils: [], timer: null, mine: null }
+const gone: Partial<EingeschultView> = { pupils: pupils((i) => (i === 0 ? { lives: 0, out: true, done: false, writing: false } : {})), mine: null }
+const fullPad = () => { const s = Array.from({ length: 600 }, (_, i) => `${i % 4}0${pointText(40 + (i % 60) * 32, 80 + Math.floor(i / 60) * 90)}${pointText(60 + (i % 60) * 32, 130 + Math.floor(i / 60) * 90)}`); takePicture({ t: 'picture', name: 'voll', at: 0, data: packed(s) }); return 'voll' }
+const lessons: Record<string, () => ReturnType<typeof html>> = {
+  'e-setup': () => learn(empty, 'p0'),
+  'e-setup-guest': () => learn(empty),
+  'e-setup-few': () => learn({ ...empty, fits: false }, 'p0'),
+  'e-class': () => learn({ phase: 'class', number: 25, question: null, timer: null, mine: null }),
+  'e-class-first': () => learn({ phase: 'class', number: 1, grade: 1, question: null, timer: null, mine: null }),
+  'e-class-director': () => learn({ phase: 'class', number: 49, grade: 13, question: null, timer: null }, 'p0'),
+  'e-write': () => learn(),
+  'e-write-long': () => learn({ question: { text: longAsk }, subject: 'Naturwissenschaften' }),
+  'e-write-done': () => learn({ pupils: pupils((i) => (i ? {} : { done: true })) }),
+  'e-write-full': () => learn({ mine: fullPad() }),
+  'e-write-closed': () => learn({ closed: true, timer: null }),
+  'e-write-paused': () => learn({ timer: { total: 60_000, left: 34_000, running: false } }),
+  'e-spy': () => learn(),
+  'e-peek': () => learn({ peeks: [{ id: 'p2', sheet: 'blatt-p2' }], pupils: pupils((i) => (i ? {} : { spies: 1 })) }),
+  'e-peek-two': () => learn({ question: { text: longAsk }, peeks: [{ id: 'p2', sheet: 'blatt-p2' }, { id: rival, sheet: `blatt-${rival}` }], pupils: pupils((i) => (i ? {} : { spies: 0 })) }),
+  'e-flash': () => learn({ spied: { id: rival, n: 1 } }),
+  'e-flash-director': () => learn({ spied: { id: rival, n: 1 }, pupils: pupils((i) => ({ sheet: `blatt-p${i + 1}` })) }, 'p0'),
+  'e-out': () => learn(gone),
+  'e-watch': () => learn({ mine: null, pupils: pupils().slice(1) }),
+  'e-write-director': () => learn({ pupils: pupils((i) => ({ sheet: i === 4 ? null : `blatt-p${i + 1}`, peeked: i === 2 ? ['p1', 'p2'] : i === 0 ? [rival] : [] })) }, 'p0'),
+  'e-write-director-long': () => learn({ question: { text: longAsk }, subject: 'Naturwissenschaften', pupils: pupils((i) => ({ sheet: `blatt-p${i + 1}` })) }, 'p0'),
+  'e-life': () => learn(gone, 'p0'),
+  'e-marking': () => learn(noted),
+  'e-marking-long': () => learn({ ...verdicts, question: { text: longAsk }, subject: 'Naturwissenschaften', solution: longSay }),
+  'e-marking-director': () => learn(noted, 'p0'),
+  'e-marking-director-long': () => learn({ ...verdicts, question: { text: longAsk }, subject: 'Naturwissenschaften', solution: longSay, last: true }, 'p0'),
+  'e-marking-out': () => learn({ ...lost, solution: 'Wiesbaden' }),
+  'e-marking-watch': () => learn({ ...verdicts, pupils: verdicts.pupils!.slice(1) }),
+  'e-life-marking': () => learn(lost, 'p0'),
+  'e-final-ready': () => learn(sprint('ready')),
+  'e-final-ready-director': () => learn(sprint('ready'), 'p0'),
+  'e-final-run': () => learn(sprint('run')),
+  'e-final-run-director': () => learn(sprint('run'), 'p0'),
+  'e-final-done': () => learn(sprint('done')),
+  'e-final-done-director': () => learn(sprint('done'), 'p0'),
+  'e-final-none-director': () => learn(sprint('ready', null), 'p0'),
+  'e-over': () => learn(closing),
+  'e-over-director': () => learn(closing, 'p0'),
+}
+
 const scenes: Record<string, () => ReturnType<typeof html>> = {
   'home': () => home(),
   'home-busy': () => home({ busy: true }),
@@ -384,6 +480,25 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   's-over': () => words1({ phase: 'over', timer: null, letter: null, mine: null }),
   library: () => shelf(games.length),
   'library-12': () => shelf(12),
+  ...lessons,
+  't-setup': () => punktewandScreen({ ...all, ...gathered(4, 1) }, table('p0')),
+  't-setup-teams': () => punktewandScreen({ ...all, ...gathered(4, 0) }, table('p0')),
+  't-setup-teams-full': () => punktewandScreen({ ...all, ...crowded }, table('p0')),
+  't-setup-teams-free': () => punktewandScreen({ ...some, ...gathered(2, rivals.length) }, table('p0')),
+  't-setup-join': () => punktewandScreen({ ...some, ...gathered(3, 1) }, table('p1')),
+  't-setup-player': () => punktewandScreen({ ...all, ...gathered(3, 0), teams: { lists: gathered(3, 0).teams!.lists.map((l) => l.filter((id) => id !== 'p3')), free: rivals.length > 2 ? ['p3'] : [] }, fits: rivals.length < 3 }, table('p1')),
+  't-board': () => teamScene({}),
+  't-board-mine': () => teamScene({ turnId: 'p1' }),
+  't-board-director': () => teamScene({}, 'p0'),
+  't-adjust': () => teamScene({}, 'p0'),
+  't-locked': () => teamScene({ question: lockedTeam, timer: ring }, 'p2'),
+  't-locked-director': () => teamScene({ question: { ...lockedTeam, buzzed: 'p1' }, secret: wallSecret }, 'p0'),
+  't-solved': () => teamScene({ question: { ...lockedTeam, buzzers: 'closed', solvedBy: rivals.length > 2 ? 'p3' : 'p1' } }),
+  't-picture': () => teamScene({ question: { ...pictured, buzzers: 'closed', buzzed: wall.turnId } }),
+  't-color': () => teamScene({ phase: 'color', color: mixing, timer: clock(30, 17) }),
+  't-color-result': () => teamScene({ phase: 'color', color: { ...mixing, ...seen, ...over, picks: compared(2) } }),
+  't-over': () => teamScene({ phase: 'ranking' }),
+  't-over-director': () => teamScene({ phase: 'ranking' }, 'p0'),
   setup: () => punktewandScreen(some, table('p0')),
   'setup-empty': () => punktewandScreen(picking, table('p0')),
   'setup-full-end': () => punktewandScreen(all, table('p0')),
@@ -458,7 +573,13 @@ const inner = () => seat
   ? wackelkandidatScreen({ ...(rivals.length > 2 ? voting : wobble), candidates: voting.candidates.map((c, i) => (i === +seat - 1 ? { ...c, results: many ? wrong : wrong.slice(1, 4) } : c)) }, table('p1'))
   : scenes[scene]!()
 const view = () => around(inner())
-const repaint = () => paint(document.querySelector('#app')!, repaint)
+const repaint = () => {
+  const root = document.querySelector('#app')!
+  paint(root, repaint)
+  const own = root.querySelector<HTMLCanvasElement>('[data-pad]')
+  if (own) pad.paint(own)
+  paintSheets(root)
+}
 render(document.querySelector('#app')!, view())
 repaint()
 Object.assign(window, { repaint, showBack: (state: keyof typeof BACK) => { back = state; render(document.querySelector('#app')!, view()); repaint() } })
@@ -483,7 +604,7 @@ if (scene.endsWith('-end')) {
   addEventListener('resize', () => requestAnimationFrame(toEnd))
 }
 // So does the joker pop-up. In all other scenes it is already gone.
-document.head.append(Object.assign(document.createElement('style'), { textContent: scene === 'k-flash' ? '.flash { animation-play-state: paused !important; animation-delay: -1s !important; }' : '.flash { display: none !important; }' }))
+document.head.append(Object.assign(document.createElement('style'), { textContent: /^[ke]-flash/.test(scene) ? '.flash { animation-play-state: paused !important; animation-delay: -1s !important; }' : '.flash { display: none !important; }' }))
 // The heart moment ends by itself. Hold it for the picture.
 document.querySelector<HTMLElement>('.is-brief')?.style.setProperty('animation', 'none')
 

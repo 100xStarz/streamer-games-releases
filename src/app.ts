@@ -7,6 +7,11 @@ import './games/hoehertiefer/screen.css'
 import './games/gleichewelle/screen.css'
 import './games/stadtlandfluss/screen.css'
 import './games/steilkurve/screen.css'
+import './games/eingeschult/screen.css'
+import { GRID } from './games/eingeschult/ink.ts'
+import { Pad, paintSheets } from './games/eingeschult/pad.ts'
+import type { EingeschultView } from './games/eingeschult/rules.ts'
+import { mayDraw } from './games/eingeschult/screen.ts'
 import { fromHsv, toHsv } from './games/punktewand/color.ts'
 import { loadOwn, loadTasks } from './games/punktewand/own.ts'
 import { paint } from './games/punktewand/paint.ts'
@@ -107,6 +112,7 @@ let group = ''
 const GREY: Table['color'] = { h: 0, s: 0, v: 0.5, touched: false }
 let color = GREY
 let colorTimer = 0
+const pad = new Pad((id, steps) => act({ act: 'draw', id }, steps))
 /** The form that got the focus when it appeared. */
 let form: HTMLFormElement | null = null
 let draftTimer = 0
@@ -205,7 +211,7 @@ const goBack = (v: LobbyView) => {
   return backButton(!!step, asking, listOpen())
 }
 
-const table = (v: LobbyView): Table => ({ you, players: v.players, back: goBack(v), live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, search, group, color, voice: store.voice !== 'off', age: performance.now() - arrived })
+const table = (v: LobbyView): Table => ({ you, players: v.players, back: goBack(v), live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, search, group, color, pen: pad.pen, voice: store.voice !== 'off', age: performance.now() - arrived })
 
 const tools = (v: LobbyView) => html`<div class="tools">
   <button class="quiet" data-do="cam" aria-pressed="${!!cams.own}" ${camBusy && html`disabled`}>${cams.own ? icons.cam : icons.camOff}<span>${cams.own ? 'Kamera an' : 'Kamera aus'}</span></button>
@@ -340,6 +346,8 @@ setInterval(() => {
   if (seconds !== null && seconds !== lastSeconds) draw()
   // Without a director the narrator goes on at zero, and a beep at night would give away who is awake.
   if (seconds === 0 && lastSeconds && !gameOf(view)?.undirected) play('time')
+  // The last strokes, before the host stops taking them.
+  if (seconds === 0) pad.flush()
   lastSeconds = seconds
 }, 200)
 
@@ -406,6 +414,9 @@ function draw() {
   for (const box of root.querySelectorAll<HTMLInputElement>('.switch input')) box.checked = box.hasAttribute('checked')
   for (const value of root.querySelectorAll<HTMLElement>('[data-count]')) countUp(value)
   paint(root, draw)
+  const own = root.querySelector<HTMLCanvasElement>('[data-pad]')
+  if (own) pad.paint(own)
+  paintSheets(root)
   const now = root.querySelector<HTMLFormElement>('form[data-say]')
   if (now !== form) now?.querySelector<HTMLInputElement>('input:enabled')?.focus()
   form = now
@@ -436,6 +447,13 @@ const events: Events = {
     if (mix?.pictures.grey !== mixing(view)?.pictures.grey) color = GREY
     // After a restart the last colour comes back from the host.
     if (!color.touched && mix?.mine?.value != null) color = { ...toHsv(mix.mine.value), touched: true }
+    const school = next.gameId === 'eingeschult' ? next.game as EingeschultView | null : null
+    pad.open(school?.mine ?? null, back)
+    if (school?.closed) {
+      pad.up()
+      pad.flush()
+    }
+    if (school && next.directorId !== id && !school.mine) adjusting = false
     const missed = back || view?.paused
     if (stageOf(next) !== stageOf(view)) forget()
     view = next
@@ -684,6 +702,41 @@ root.addEventListener('keydown', (event) => {
   mix(kind === 'hue' ? { h: color.h + (x! + y!) * step } : { s: color.s + x! * step, v: color.v + y! * step })
 })
 
+/** The own canvas while this player may draw on it. */
+const mayWrite = () => !!view?.game && view.gameId === 'eingeschult' && !view.paused && !reconnecting && mayDraw(view.game as EingeschultView, you)
+const drawAt = (e: PointerEvent, canvas: HTMLElement, go: (x: number, y: number) => void) => {
+  const box = canvas.getBoundingClientRect()
+  go(((e.clientX - box.left) / box.width) * GRID[0], ((e.clientY - box.top) / box.height) * GRID[1])
+}
+root.addEventListener('pointerdown', (event) => {
+  const e = event as PointerEvent
+  const canvas = (e.target as Element).closest<HTMLElement>('[data-pad]')
+  if (!canvas || e.button !== 0 || !e.isPrimary || !mayWrite()) return
+  canvas.setPointerCapture(e.pointerId)
+  drawAt(e, canvas, (x, y) => pad.down(x, y))
+  draw()
+})
+root.addEventListener('pointermove', (event) => {
+  const e = event as PointerEvent
+  const canvas = (e.target as Element).closest<HTMLElement>('[data-pad]')
+  if (!canvas?.hasPointerCapture(e.pointerId) || !mayWrite()) return
+  // A fast pen moves more often than the screen is drawn.
+  for (const part of e.getCoalescedEvents()) drawAt(part, canvas, (x, y) => pad.move(x, y))
+})
+for (const type of ['pointerup', 'pointercancel']) {
+  root.addEventListener(type, (e) => {
+    if (!(e.target as Element).closest('[data-pad]')) return
+    pad.up()
+    draw()
+  })
+}
+window.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() !== 'z' || !e.ctrlKey || e.shiftKey || !mayWrite() || (e.target as Element).closest?.('.drawer')) return
+  e.preventDefault()
+  pad.undo()
+  draw()
+})
+
 // Buzzing counts from the press, not from the release.
 root.addEventListener('pointerdown', (event) => {
   const e = event as PointerEvent
@@ -734,6 +787,9 @@ root.addEventListener('click', (event) => {
     if (button.dataset.act === 'buzz' && e.detail > 0) return
     const choice = view?.game && !view.paused ? choiceOf(setupOf(view), { ...button.dataset }, you) : null
     if (choice) picked.push(choice)
+    // What is on the canvas counts before the next step does.
+    pad.flush()
+    if (['spy', 'done'].includes(button.dataset.act)) adjusting = false
     return act(button.dataset)
   }
   const id = button.dataset.id ?? ''
@@ -758,6 +814,16 @@ root.addEventListener('click', (event) => {
     case 'reset': return session?.send({ t: 'reset' })
     case 'adjust':
       adjusting = !adjusting
+      return draw()
+    case 'ink':
+      pad.take(Number(id))
+      return draw()
+    case 'wide':
+      pad.widen(id === '1')
+      return draw()
+    case 'undo':
+    case 'wipe':
+      if (mayWrite()) pad[button.dataset.do === 'undo' ? 'undo' : 'clear']()
       return draw()
     case 'voice':
       store.voice = store.voice === 'off' ? 'on' : 'off'

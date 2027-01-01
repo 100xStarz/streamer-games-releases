@@ -1,0 +1,162 @@
+/* A classroom: a green chalkboard in a wooden frame, paper to write on, and warm wood around it. */
+.eingeschult {
+  --panel: #38200f; --raise: #6b4222; --well: #1d0f06; --dim: #efd9bd; --accent: #ffcf3f; --late: #ffab4a; --no: #ff8a80; --on-bright: #1f1002; --paper: #fffdf6; --chalk: #f5f8ee;
+  background-image: url('./world.webp');
+}
+.eingeschult .plan { padding: 0.5rem 1rem; border-radius: 0.5rem; background: var(--panel); font: 700 1.25rem/1.25 var(--display); text-align: center; text-wrap: balance; }
+.eingeschult .options-page:has(> .fit) { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+
+.eingeschult.is-running { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 16.5rem; gap: 0.7rem 1rem; }
+.eingeschult.is-running.has-strip { grid-template-rows: auto minmax(0, 1fr) 7.5rem; }
+.eingeschult.is-running > .desk { grid-area: 2 / 2; }
+.eingeschult.is-running > .stage { grid-area: 2 / 1; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 0.7rem; }
+.eingeschult .strip { grid-area: 3 / 1 / 4 / -1; height: auto; }
+
+.blackboard { position: relative; min-height: 6.9rem; display: flex; align-items: center; gap: 1rem; padding: 0.6rem 1rem 0.6rem 1.4rem; border: 0.4rem solid #a86a34; border-radius: 0.5rem; color: var(--chalk); background: radial-gradient(ellipse at 30% 20%, #2a7355, #1c5840 75%); box-shadow: inset 0 0.2rem 0.6rem #0009, inset 0 0 0 0.0625rem #0006, var(--drop); }
+.chalk { flex: 1; min-width: 0; display: grid; gap: 0.2rem; animation: fade 0.3s ease-out; }
+.chalk p { font: 700 1.05rem/1.2 var(--display); color: #cfe6d6; }
+.chalk p b { margin-left: 0.6rem; color: #ffe27a; }
+.chalk h2 { font-size: 2.3rem; line-height: 1.16; letter-spacing: -0.005em; text-wrap: balance; }
+.chalk:has(.written) { padding-bottom: 0.1rem; }
+.chalk.is-long h2 { font-size: 1.8rem; line-height: 1.18; }
+.chalk .written { justify-self: start; font: 700 1.5rem/1.3 'Segoe Print', 'Comic Sans MS', cursive; color: #ffe04f; }
+/* The solution appears like written by hand, from left to right. */
+.written span { display: block; padding-bottom: 0.1rem; border-bottom: 0.15rem solid #ffe04fb3; animation: write 0.7s ease-out; }
+@keyframes write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.blackboard .timer { width: 5rem; height: 5rem; }
+.blackboard .timer strong { font-size: 2.3rem; }
+.blackboard .timer.is-long strong { font-size: 1.75rem; }
+.blackboard .timer small { bottom: 0.7rem; }
+.timeup { flex: none; font: 800 1.5rem/1 var(--display); color: #ffe27a; }
+.blackboard.is-arrival { grid-row: 1 / -1; justify-content: center; text-align: center; }
+.is-arrival .chalk { flex: none; gap: 0.6rem; animation: pop 0.5s var(--bounce); }
+.is-arrival .chalk p { font-size: 2.6rem; }
+.is-arrival .chalk h2 { font-size: 8.5rem; font-weight: 900; line-height: 1.2; letter-spacing: -0.02em; color: #ffe27a; }
+
+/* The same 2:1 picture in every size of window. */
+.paper { display: block; width: 100%; aspect-ratio: 2; border-radius: 0.3rem; background: var(--paper); }
+.desktop { min-height: 0; display: flex; justify-content: center; gap: 0.75rem; }
+.pens { flex: none; align-self: center; width: 8.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; padding: 0.5rem; border-radius: var(--radius); background: var(--panel); box-shadow: var(--edge), var(--drop); transition: opacity 0.2s; }
+.pens[inert] { opacity: 0.45; }
+.ink { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.35rem; height: 2.75rem; border-radius: 0.5rem; color: #1d0f06; background: #e9dcc6; font-size: 0.9rem; font-weight: 700; }
+.ink > i { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #1c1b22; }
+.ink-1 > i { background: #d3202f; } .ink-2 > i { background: #1f4fd0; } .ink-3 > i { background: #15803d; }
+.ink-4 { grid-column: 1 / -1; } .ink-4 > i { display: none; }
+.ink.width > i { width: 1.7rem; height: 0.15rem; border-radius: 1rem; }
+.ink.is-wide > i { height: 0.5rem; }
+/* Chosen: white, with a thick frame. */
+.ink[aria-pressed='true'] { background: #fff; box-shadow: 0 0 0 0.2rem var(--accent); }
+.pens .tool { grid-column: 1 / -1; }
+.pens .tool:disabled { opacity: 0.5; }
+.pad { position: relative; flex: 1; min-width: 0; max-width: 49rem; display: grid; place-items: center; container-type: size; }
+.pad .paper { width: min(100cqw, 200cqh); cursor: crosshair; touch-action: none; box-shadow: 0 0 0 0.2rem #0d0602, 0 1rem 2rem #0009; }
+.paper.is-lined { background: repeating-linear-gradient(transparent 0 calc(20% - 0.0625rem), #bcd6ee 0 20%) 0 0 / 100% 100%, var(--paper); }
+.is-shut .pad .paper { cursor: default; filter: brightness(0.82); }
+.over { position: absolute; left: 50%; bottom: 1rem; translate: -50% 0; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1.2rem; border-radius: 0.5rem; font: 800 1.4rem/1.2 var(--display); white-space: nowrap; color: var(--on-bright); background: var(--accent); pointer-events: none; animation: arrive 0.25s var(--ease); }
+
+/* All sheets at once, each as large as the space allows. */
+.sheets { --side: 4.1rem; --foot: 1.9rem; --gap: 0.55rem; min-height: 0; display: grid; grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--cols), minmax(0, 1fr)); gap: var(--gap); }
+.sheets.is-open { animation: arrive 0.35s var(--ease); }
+.sheet { position: relative; min-width: 0; min-height: 0; display: grid; place-content: center; container-type: size; }
+.sheet::before { content: ''; grid-area: 1 / 1 / 3 / 3; border-radius: 0.5rem; background: color-mix(in oklab, var(--c) 34%, #1d0f06); box-shadow: inset 0 0 0 0.125rem color-mix(in oklab, var(--c) 75%, #1d0f06); }
+
+.sheet > * { z-index: 1; }
+.sheet > .paper { grid-area: 1 / 1; width: calc(min(100cqw - var(--side), 200cqh - 2 * var(--foot)) - 0.5rem); margin: 0.25rem 0 0 0.25rem; }
+.side { grid-area: 1 / 2; width: var(--side); display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.3rem; padding: 0.25rem 0.3rem 0; }
+.sheet > .label { grid-area: 2 / 1 / 3 / 3; height: var(--foot); display: flex; align-items: center; gap: 0.5rem; padding: 0 0.5rem; min-width: 0; white-space: nowrap; }
+.label strong { font: 800 1.15rem/1 var(--display); }
+.label strong.is-long { font-size: 1.05rem; letter-spacing: -0.02em; }
+.label .sixes { margin-left: auto; }
+.label .looks, .peeked { order: 3; }
+.peeked { display: flex; align-items: center; gap: 0.25rem; min-width: 0; font-size: 0.8125rem; font-weight: 700; color: var(--accent); }
+/* The names of who was copied need the room of the circles. */
+.sheet > .label:has(.peeked) .sixes { display: none; }
+.label .peeked { margin-left: auto; }
+.peeked span { display: grid; line-height: 1.1; }
+.peeked span:has(b + b) { font-size: 0.75rem; }
+.head { position: relative; min-height: 0; border-radius: 0.35rem; overflow: hidden; }
+.head .away { top: 0.2rem; translate: -50% 0; padding: 0.1rem 0.3rem; font-size: 0.75rem; }
+.side .mark { position: static; translate: none; justify-self: stretch; align-self: start; }
+.verdict { display: grid; place-content: center; justify-items: center; gap: 0.1rem; min-height: 2.75rem; border-radius: 0.4rem; font-size: 0.8125rem; font-weight: 700; line-height: 1.1; background: var(--raise); box-shadow: inset 0 0 0 0.0625rem #ffffff40; }
+.verdict .icon { width: 1.5rem; height: 1.5rem; stroke-width: 3.5; }
+.verdict.right[aria-pressed='true'] { color: var(--on-bright); background: var(--yes); }
+.verdict.wrong[aria-pressed='true'] { color: var(--on-bright); background: var(--no); }
+.stamp { align-self: end; display: grid; justify-items: center; padding: 0.15rem 0; border-radius: 0.35rem; font-size: 0.875rem; line-height: 1.15; color: var(--on-bright); animation: pop 0.35s var(--bounce); }
+.stamp .icon { width: 1.4rem; height: 1.4rem; stroke-width: 4; }
+.stamp.right { background: var(--yes); } .stamp.wrong { background: var(--no); }
+.stamp.is-open { color: var(--dim); background: var(--well); }
+.sheet.is-right, .sheet.is-wrong { color: var(--text); }
+.sheet.is-right::before { box-shadow: inset 0 0 0 0.1875rem var(--yes); }
+.sheet.is-wrong::before { box-shadow: inset 0 0 0 0.1875rem var(--no); }
+
+/* The lives: three circles for a red six each. */
+.sixes, .looks { flex: none; display: flex; align-items: center; gap: 0.2rem; }
+.sixes i { display: grid; place-items: center; width: 1.3rem; height: 1.3rem; overflow: hidden; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 0.1rem #8b6f52; }
+.sixes b { font: 700 1rem/1.3rem 'Segoe Print', 'Comic Sans MS', cursive; color: #c80f22; animation: pop 0.4s var(--bounce); }
+.looks i { position: relative; display: grid; place-items: center; color: var(--accent); }
+.looks .icon { width: 1.2rem; height: 1.2rem; }
+.looks .is-used { color: #b39a80; }
+.looks .is-used::after { content: ''; position: absolute; width: 1.4rem; height: 0.125rem; rotate: -45deg; background: currentColor; }
+.chances { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+
+.eingeschult .strip .face { bottom: 3.1rem; }
+.eingeschult .strip .nameplate { background: var(--well); }
+.eingeschult .strip .nameplate strong { border-radius: 0; }
+.eingeschult .strip .chances { height: 1.75rem; }
+.eingeschult .mark { top: 0.35rem; left: auto; right: 0.35rem; translate: none; }
+.eingeschult .mark.is-done { background: var(--yes); color: var(--on-bright); box-shadow: none; }
+.eingeschult .mark.is-writing { background: var(--accent); color: var(--on-bright); box-shadow: none; }
+.eingeschult .mark.is-gone { background: #0d0a14f2; }
+.eingeschult .strip .away { top: 0.35rem; left: 0.35rem; translate: none; }
+.eingeschult .strip .vote { padding-bottom: 3.5rem; }
+.eingeschult .seats .nameplate { flex-wrap: wrap; gap: 0 0.7rem; }
+.eingeschult .seats .nameplate strong { font-size: 1.2rem; }
+.eingeschult .seats .stepper { inset: 0.5rem 0.5rem auto; }
+.eingeschult .seats .tile:has(.stepper) .away { top: 50%; }
+
+/* The desk: what was copied lies under the director, the two steps of a player at its foot. */
+.eingeschult .desk .foot { margin-top: auto; display: grid; gap: 0.5rem; }
+.eingeschult .desk .foot .secondary { min-height: 3rem; padding: 0 0.5rem; font-weight: 700; }
+.eingeschult .desk .foot .primary { min-height: 3.6rem; }
+.eingeschult.has-peeks .desk { gap: 0.55rem; }
+.eingeschult.has-peeks .desk .seat { aspect-ratio: auto; height: 3.4rem; }
+.eingeschult.has-peeks .desk .seat .face { right: auto; width: 6rem; }
+.eingeschult.has-peeks .desk .seat .nameplate { inset: 0 0 0 6rem; flex-direction: column; align-items: start; justify-content: center; gap: 0; padding: 0 0 0 0.6rem; background: none; }
+.eingeschult.has-peeks .desk .seat .nameplate strong.is-long { font-size: 1.1rem; letter-spacing: -0.02em; }
+.peek { position: relative; animation: arrive 0.35s var(--ease); }
+.peek .paper { box-shadow: 0 0 0 0.125rem var(--accent); }
+.peek figcaption { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem; border-radius: 0 0.35rem 0 0.3rem; font-size: 0.875rem; font-weight: 700; color: var(--on-bright); background: var(--accent); }
+.peek figcaption .icon { width: 1rem; height: 1rem; }
+.eingeschult .why { font-size: 0.95rem; font-weight: 600; text-align: center; color: var(--dim); }
+.eingeschult .answer strong { overflow-wrap: anywhere; }
+
+/* The finale: two people large, everyone else small below them. */
+.eingeschult.is-finale { grid-template-rows: auto minmax(0, 1fr) 6.5rem; }
+.eingeschult.is-finale:not(:has(> .desk)) > .stage { grid-column: 1 / -1; }
+.eingeschult.is-finale > .stage { grid-template-rows: auto auto minmax(0, 1fr); }
+.eingeschult.is-finale .strip .face { bottom: 1.5rem; }
+.eingeschult.is-finale .strip .mark { left: 50%; right: auto; translate: -50% 0; max-width: calc(100% - 0.4rem); }
+.tally { flex: none; display: grid; justify-items: center; }
+.tally strong { font: 900 3.4rem/0.95 var(--display); font-variant-numeric: tabular-nums; color: #ffe27a; }
+.tally small { font-size: 0.95rem; font-weight: 700; }
+.beads { list-style: none; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.3rem; }
+.beads li { display: grid; place-items: center; height: 1.9rem; border-radius: 0.35rem; font: 700 1rem/1 var(--display); color: var(--dim); background: var(--panel); box-shadow: var(--edge); }
+.beads .icon { width: 1.25rem; height: 1.25rem; stroke-width: 4; }
+.beads .is-yes { color: var(--on-bright); background: var(--yes); } .beads .is-no { color: var(--on-bright); background: var(--no); }
+.duo { grid-row: 3; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1rem; }
+.large { position: relative; min-height: 0; border-radius: var(--radius); animation: arrive 0.4s var(--ease); }
+.large::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 0.2rem var(--c); }
+.large .nameplate { min-height: 2.6rem; }
+.large .nameplate strong { font-size: 1.9rem; }
+.large .nameplate small { font-size: 1.05rem; }
+
+/* Over the faces, never over what someone is writing. */
+.eingeschult .flash { inset: auto 1.5rem 4.2rem; }
+.eingeschult .flash p { padding: 0.4rem 1.4rem 0.5rem 1rem; font-size: 1.9rem; }
+.eingeschult .flash .icon { width: 2.4rem; height: 2.4rem; }
+.eingeschult:not(.has-strip) .flash { inset: 11rem 18rem auto 1.5rem; }
+.eingeschult .ranking ol:not(.podium) { min-width: 21rem; }
+.eingeschult .ranking ol:not(.podium) output { font-size: 1.2rem; }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes write { from { opacity: 0; } }
+}

@@ -1,9 +1,8 @@
-import { TEAM_NAMES } from '../shared.ts'
 import { html } from '../../ui/dom.ts'
 import { icons } from '../../ui/icons.ts'
-import { afterGame, cancel, hostOnly, setting, teamCount, teamHint, teamName, teamPicker, teamShape } from '../../ui/setup.ts'
+import { afterGame, cancel, directed, hostOnly, modeSetting, ranks, teamCount, teamHint, teamPicker, teamShape, teamTotals } from '../../ui/setup.ts'
 import type { SoundName } from '../../ui/sounds.ts'
-import { act, adjustButton, answerCard, desk, face, gameHeader, nameOf, nameTag, points, portrait, ranking, seats, toLobby } from '../../ui/table.ts'
+import { act, adjustButton, answerCard, desk, face, gameHeader, nameOf, nameTag, points, portrait, seats, toLobby } from '../../ui/table.ts'
 import type { Table } from '../../ui/table.ts'
 import { JOKERS, PLAYERS_MIN, QUESTIONS, TEAM_MIN, worth } from './rules.ts'
 import type { Joker, PlayerState, SteilkurveView } from './rules.ts'
@@ -30,25 +29,13 @@ function statusOf(v: SteilkurveView) {
   return v.phase === 'reveal' ? 'Auflösung' : `${v.players.filter((p) => p.locked).length} von ${v.players.length} haben geantwortet`
 }
 
-/** The director has the buttons here that the host has elsewhere, and is not one of the players. */
-const directed = (v: SteilkurveView, t: Table): Table => ({ ...t, isHost: v.directorId === t.you, players: t.players.filter((p) => p.id !== v.directorId) })
-
 const setup = (v: SteilkurveView, t: Table) => html`<div class="options-page" data-key="setup">
   <div class="settings">
-    ${setting('Modus', 'mode', [{ value: 'alle', text: 'Alle gegen alle' }, { value: 'teams', text: 'Teams' }], v.mode, t)}
+    ${modeSetting(v.mode, t)}
     ${v.setup && teamCount(v.setup, t)}
   </div>
   ${v.setup ? teamPicker(v.setup, t) : seats('tiles', 'Es spielen', t.players.map((p) => html`<li class="tile c${p.color} ${!p.connected && 'is-away'}" data-key="${p.id}">${face(p, t)}<div class="nameplate">${nameTag(p.name)}</div></li>`))}
 </div>`
-
-const ranks = (v: SteilkurveView, t: Table) => {
-  const single = v.players.map((p) => ({ id: p.id, name: nameOf(t, p.id), score: p.score, picture: portrait(t, p.id) }))
-  if (!v.teams.length) return ranking(single)
-  return html`<div class="ranks">
-    ${ranking(v.teams.map((score, team) => ({ id: `team-${team}`, name: teamName(team), score, shown: teamScore(v, score), picture: teamShape(team) })), undefined, v.average ? 'Ø pro Person' : undefined)}
-    <section>${ranking(single, 'Einzelwertung')}</section>
-  </div>`
-}
 
 const ladder = (v: SteilkurveView) => html`<ol class="ladder" aria-label="Frage ${v.number} von ${QUESTIONS}">
   ${Array.from({ length: QUESTIONS }, (_, i) => html`<li style="--n:${i}" class="${i + 1 < v.number && 'is-done'}" ${i + 1 === v.number && html`aria-current="step"`}>${worth(i + 1)}</li>`)}
@@ -58,7 +45,7 @@ const top = (v: SteilkurveView) => html`<div class="top">
   <p class="number"><span>Frage ${v.number} von ${QUESTIONS}</span><strong>${count(v.value)}</strong></p>
   ${v.teams.length > 0 && html`<div class="totals">
     ${v.average && html`<small>Ø pro Person</small>`}
-    <ul aria-label="Teams">${v.teams.map((n, team) => html`<li class="t${team}" aria-label="${teamName(team)}, ${teamScore(v, n)}">${teamShape(team)}<span>${TEAM_NAMES[team]}</span><output class="${n < 0 && 'is-minus'}">${teamScore(v, n)}</output></li>`)}</ul>
+    ${teamTotals(v.teams, (n) => teamScore(v, n))}
   </div>`}
 </div>`
 
@@ -159,11 +146,11 @@ const flash = (v: SteilkurveView, t: Table) => {
 export function steilkurveScreen(v: SteilkurveView, t: Table) {
   const isDirector = v.directorId === t.you
   if (v.phase === 'setup' || v.phase === 'over') {
-    const d = directed(v, t)
+    const d = directed(v.directorId, t)
     const hint = v.fits ? null : v.setup ? teamHint(v.setup, TEAM_MIN, d) : `Es braucht mindestens ${PLAYERS_MIN} Personen, die mitspielen.`
     return html`<main class="play steilkurve has-bar" data-key="steilkurve">
       ${gameHeader('Steilkurve', statusOf(v), t, emblem)}
-      <section class="stage">${v.phase === 'setup' ? setup(v, d) : ranks(v, t)}</section>
+      <section class="stage">${v.phase === 'setup' ? setup(v, d) : ranks(v.players, v.teams, t, (n) => teamScore(v, n), v.average ? 'Ø pro Person' : undefined)}</section>
       ${desk(v.directorId, t, v.phase === 'over'
         ? html`${afterGame(d, 'Die Spielleitung')}${t.isHost && !isDirector && toLobby}`
         : html`${hostOnly(d, html`<p class="note">${hint ?? 'Alles bereit.'}</p>${act('begin', 'next', 'Los geht’s', 'primary', v.fits)}`, hint ?? 'Die Spielleitung startet gleich.')}${cancel(d)}`)}

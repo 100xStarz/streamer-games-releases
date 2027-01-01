@@ -1072,3 +1072,207 @@ test('the picker shows every column exactly once, and search finds them in all g
   assert.ok(ids('fussball').length >= 6 && ids('körper').length >= 6)
   assert.deepEqual(ids('gibtesnicht'), [])
 })
+
+/** Zoe directs, Anna hosts and plays. `teams` is the team of each player in seat order. */
+function crews(teams: number[], start = true) {
+  const host = new Host('ABC234', { load: () => [], save() {} })
+  const all = ['Anna', 'Ben', 'Cem', 'Emil', 'Finn'].slice(0, teams.length).map((n) => new Client(host, n))
+  const dora = new Client(host, 'Zoe')
+  host.receive(all[0]!, { t: 'game', id: 'punktewand' })
+  host.receive(all[0]!, { t: 'director', id: dora.id })
+  host.receive(all[0]!, { t: 'start' })
+  dora.act('mode', { id: 'teams' })
+  dora.act('teams', { value: Math.max(...teams) + 1 })
+  all.forEach((c, i) => c.act('team', { id: c.id, value: teams[i] }))
+  dora.act('shuffle')
+  if (start) dora.act('begin')
+  const nameOf = (id: string | null) => dora.state.view.players.find((p) => p.id === id)?.name ?? null
+  return {
+    host, all, dora, nameOf,
+    up: () => nameOf(dora.game.turnId),
+    scores: () => all.map((c) => dora.score(c)),
+    teams: () => dora.game.teamScores,
+    /** Opens tiles and skips them until this one is up. */
+    until(name: string) {
+      for (let category = 0; category < 5; category++) for (const value of [100, 200]) {
+        if (nameOf(dora.game.turnId) === name) return
+        dora.act('open', { category, value })
+        dora.act('skip')
+      }
+      assert.equal(nameOf(dora.game.turnId), name)
+    },
+  }
+}
+const open4 = (t: ReturnType<typeof crews>, category = 4, value = 400) => t.dora.act('open', { category, value })
+
+test('teams: five columns and a team for everyone are needed, and everyone picks columns all the time', () => {
+  const t = crews([0, 1, 1], false)
+  const [anna, ben, cem] = t.all as [Client, Client, Client]
+  assert.deepEqual([anna.game.fits, anna.game.teams!.lists.map((l) => l.length)], [true, [1, 2]])
+  ben.act('mode', { id: 'alle' })
+  ben.act('team', { id: anna.id, value: 1 })
+  ben.act('split')
+  ben.act('teams', { value: 3 })
+  assert.deepEqual([anna.game.mode, anna.game.teams!.lists.length, anna.game.teams!.lists[0]], ['teams', 2, [anna.id]])
+  t.dora.act('teams', { value: 3 })
+  t.dora.act('begin')
+  assert.deepEqual([anna.game.phase, anna.game.fits], ['setup', false], 'the third team is empty')
+  t.dora.act('team', { id: cem.id, value: 2 })
+  const [, drawn] = anna.picked
+  ben.act('unpick', { id: drawn })
+  t.dora.act('begin')
+  assert.deepEqual([anna.game.phase, anna.game.fits], ['setup', true], 'a column is missing')
+  cem.act('pick', { id: drawn })
+  t.dora.act('begin')
+  assert.deepEqual([anna.game.phase, anna.game.teamScores, anna.game.teams], ['board', [0, 0, 0], null])
+  t.dora.act('mode', { id: 'alle' })
+  assert.equal(anna.game.mode, 'teams')
+})
+
+test('teams: a mode changed back plays as before, without team scores', () => {
+  const t = crews([0, 1, 1], false)
+  t.dora.act('mode', { id: 'alle' })
+  t.dora.act('begin')
+  assert.deepEqual([t.dora.game.phase, t.dora.game.teamScores, t.dora.game.scores.some((s) => 'team' in s)], ['board', [], false])
+})
+
+test('teams: the turn goes from team to team, and inside a team from person to person', () => {
+  const t = crews([0, 0, 1, 0, 1])
+  t.until('Anna')
+  const order: (string | null)[] = []
+  for (const value of [300, 400, 500]) for (let category = 0; category < 4; category++) {
+    order.push(t.up())
+    open4(t, category, value)
+    assert.equal(t.nameOf(t.dora.q.buzzed), order.at(-1), 'answers first')
+    t.dora.act('skip')
+  }
+  const blue = order.filter((_, i) => i % 2 === 0)
+  const red = order.filter((_, i) => i % 2 === 1)
+  assert.deepEqual(blue, ['Anna', 'Ben', 'Emil', 'Anna', 'Ben', 'Emil'])
+  assert.deepEqual(new Set(red), new Set(['Cem', 'Finn']))
+  assert.ok(red.every((n, i) => !i || n !== red[i - 1]))
+})
+
+test('teams: offline members and teams without anyone online are passed over', () => {
+  const t = crews([0, 1, 1, 2, 2])
+  t.until('Anna')
+  const [, ben, cem, emil, finn] = t.all as [Client, Client, Client, Client, Client]
+  t.host.drop(emil)
+  t.host.drop(finn)
+  const next = () => { open4(t, t.dora.game.categories.findIndex((c) => c.open[4]), 500); t.dora.act('skip'); return t.up() }
+  const first = next()
+  assert.ok(first === 'Ben' || first === 'Cem')
+  assert.equal(next(), 'Anna', 'the third team is offline')
+  const other = next()
+  assert.ok(other !== first && other !== 'Anna')
+  t.host.drop(other === 'Ben' ? ben : cem)
+  assert.equal(t.up(), first, 'the turn stays with the team')
+  t.host.drop(first === 'Ben' ? ben : cem)
+  assert.equal(t.up(), 'Anna')
+})
+
+test('teams: wrong in turn locks the whole team, wrong after a buzz the next one', () => {
+  const t = crews([0, 0, 1, 1, 2])
+  const [anna, ben, cem, emil, finn] = t.all as [Client, Client, Client, Client, Client]
+  t.until('Anna')
+  open4(t)
+  ben.act('buzz')
+  assert.equal(t.dora.q.buzzed, anna.id)
+  t.dora.act('wrong')
+  const sorted = (...c: Client[]) => c.map((x) => x.id).sort()
+  assert.deepEqual([[...cem.q.lockedOut].sort(), cem.q.buzzers, t.scores(), t.teams()], [sorted(anna, ben), 'open', [-200, 0, 0, 0, 0], [-200, 0, 0]])
+  for (const c of [anna, ben]) c.act('buzz')
+  assert.equal(t.dora.q.buzzed, null)
+  emil.act('buzz')
+  t.dora.act('wrong')
+  assert.deepEqual([[...cem.q.lockedOut].sort(), t.teams()], [sorted(anna, ben, cem, emil), [-200, -200, 0]])
+  cem.act('buzz')
+  assert.equal(t.dora.q.buzzed, null)
+  // Someone who joins a locked team is locked too.
+  const late = new Client(t.host, 'Gül')
+  assert.equal(t.dora.game.scores.find((s) => s.id === late.id)!.team, 2)
+  finn.act('buzz')
+  t.dora.act('right')
+  assert.deepEqual([t.dora.q.solvedBy, t.scores(), t.teams()], [finn.id, [-200, 0, 0, -200, 400], [-200, -200, 400]])
+  t.dora.act('close')
+  open4(t, 3)
+  assert.deepEqual(t.dora.q.lockedOut, [], 'only for that question')
+})
+
+test('teams: undo and the correction change person and team together', () => {
+  const t = crews([0, 0, 1])
+  const [anna, ben, cem] = t.all as [Client, Client, Client]
+  t.until('Anna')
+  open4(t)
+  t.dora.act('wrong')
+  cem.act('buzz')
+  t.dora.act('wrong')
+  t.dora.act('undo')
+  assert.deepEqual([t.dora.q.buzzed, t.dora.q.lockedOut.length, t.scores(), t.teams()], [cem.id, 2, [-200, 0, 0], [-200, 0]])
+  t.dora.act('undo')
+  assert.deepEqual([t.dora.q.buzzed, t.dora.q.buzzers, t.dora.q.lockedOut, t.scores(), t.teams()], [anna.id, 'closed', [], [0, 0, 0], [0, 0]])
+  t.dora.act('score', { id: ben.id, delta: 100 })
+  t.dora.act('score', { id: cem.id, delta: -100 })
+  assert.deepEqual([t.scores(), t.teams()], [[0, 100, -100], [100, -100]])
+})
+
+test('teams: equally close colours count once for a team, and for every person', () => {
+  const t = crews([0, 0, 1, 1, 1])
+  const [anna, ben, cem, emil, finn] = t.all as [Client, Client, Client, Client, Client]
+  t.dora.act('open', { category: 5, value: 300 })
+  const target = fromHex(t.dora.c.target!)
+  for (const c of [anna, ben]) c.act('lock', { value: near(target, 9) })
+  for (const c of [cem, emil, finn]) c.act('lock', { value: near(target, 90) })
+  assert.deepEqual([t.scores(), t.teams()], [[300, 300, 0, 0, 0], [300, 0]])
+  t.dora.act('undo')
+  assert.deepEqual([t.scores(), t.teams()], [[0, 0, 0, 0, 0], [0, 0]])
+  t.dora.act('close')
+  t.dora.act('open', { category: 5, value: 200 })
+  const next = fromHex(t.dora.c.target!)
+  for (const c of [anna, cem, emil]) c.act('lock', { value: near(next, 9) })
+  for (const c of [ben, finn]) c.act('lock', { value: near(next, 90) })
+  assert.deepEqual([t.scores(), t.teams()], [[200, 0, 200, 200, 0], [200, 200]])
+})
+
+test('teams: latecomers join the smallest team, and the points of someone who leaves stay', () => {
+  const t = crews([0, 0, 1, 1, 1])
+  const [anna, ben, cem] = t.all as [Client, Client, Client]
+  const teamOf = (c: Client) => t.dora.game.scores.find((s) => s.id === c.id)?.team
+  t.dora.act('score', { id: ben.id, delta: 100 })
+  assert.equal(teamOf(new Client(t.host, 'Gül')), 0)
+  t.host.receive(anna, { t: 'kick', id: ben.id })
+  assert.deepEqual([t.dora.score(ben), t.teams()], [undefined, [100, 0]])
+  assert.equal(teamOf(new Client(t.host, 'Hugo')), 0, 'the kicked one left a gap')
+  // An undo after the kick still reaches the team.
+  t.until('Cem')
+  open4(t)
+  t.dora.act('right')
+  t.host.receive(anna, { t: 'kick', id: cem.id })
+  t.dora.act('undo')
+  assert.deepEqual(t.teams(), [100, 0])
+  t.dora.act('skip')
+  assert.notEqual(t.up(), null)
+})
+
+test('teams: the new director leaves the team, the old one joins the smallest', () => {
+  const t = crews([0, 0, 1])
+  const [anna, ben, cem] = t.all as [Client, Client, Client]
+  t.until('Ben')
+  t.dora.act('score', { id: ben.id, delta: 100 })
+  t.host.drop(t.dora)
+  t.host.receive(anna, { t: 'director', id: ben.id })
+  assert.deepEqual([ben.game.scores.map((s) => s.id), ben.game.teamScores], [[anna.id, cem.id, t.dora.id], [100, 0]])
+  assert.equal(ben.game.turnId, anna.id, 'the turn stays with the team')
+  assert.equal(ben.game.scores.at(-1)!.team, 0)
+})
+
+test('teams: who is kicked or directs while answering opens the buzzers, also for the own team', () => {
+  const t = crews([0, 0, 1])
+  const [anna, ben] = t.all as [Client, Client]
+  t.until('Ben')
+  open4(t)
+  t.host.receive(anna, { t: 'kick', id: ben.id })
+  assert.deepEqual([t.dora.q.buzzers, t.dora.q.buzzed, t.dora.q.lockedOut], ['open', null, []])
+  anna.act('buzz')
+  assert.equal(t.dora.q.buzzed, anna.id)
+})

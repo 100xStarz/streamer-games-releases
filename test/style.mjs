@@ -17,10 +17,12 @@ const higher = ['h-setup', 'h-setup-guest', 'h-setup-teams', 'h-setup-teams-gues
 const wave = ['g-setup', 'g-setup-guest', 'g-clue-giver', 'g-clue-guesser', 'g-guess', 'g-guess-3', 'g-guess-4', 'g-guess-other', 'g-reveal', 'g-reveal-miss', 'g-skip', 'g-over'].flatMap((s) => [`${s},10`, `${s},4`])
 const words = ['s-setup', 's-setup-10', 's-setup-guest', 's-search', 's-search-none', 's-draw', 's-write', 's-write-3', 's-write-full', 's-write-stopped', 's-write-mine', 's-write-watch', 's-review', 's-review-guest', 's-review-link', 's-standings', 's-over'].flatMap((s) => [`${s},10`, `${s},2`])
 const steep = ['k-setup', 'k-setup-guest', 'k-teams', 'k-teams-guest', 'k-ask', 'k-ask-teams', 'k-ask-mine', 'k-ask-director', 'k-ask-watch', 'k-half', 'k-spy', 'k-spy-hidden', 'k-flash', 'k-adjust', 'k-adjust-reveal', 'k-reveal', 'k-reveal-teams', 'k-reveal-director', 'k-reveal-all', 'k-over', 'k-over-teams', 'k-over-director'].flatMap((s) => [`${s},10`, `${s},3`])
+const crews = ['t-setup', 't-setup-teams', 't-setup-teams-full', 't-setup-teams-free', 't-setup-join', 't-setup-player', 't-board', 't-board-mine', 't-board-director', 't-adjust', 't-locked', 't-locked-director', 't-solved', 't-picture', 't-color', 't-color-result', 't-over', 't-over-director'].flatMap((s) => [`${s},10`, `${s},3`])
+const school = ['e-setup', 'e-setup-guest', 'e-setup-few', 'e-class', 'e-class-first', 'e-class-director', 'e-write', 'e-write-long', 'e-write-done', 'e-write-full', 'e-write-closed', 'e-write-paused', 'e-spy', 'e-peek', 'e-peek-two', 'e-flash', 'e-flash-director', 'e-out', 'e-watch', 'e-write-director', 'e-write-director-long', 'e-life', 'e-marking', 'e-marking-long', 'e-marking-director', 'e-marking-director-long', 'e-marking-out', 'e-marking-watch', 'e-life-marking', 'e-final-ready', 'e-final-ready-director', 'e-final-run', 'e-final-run-director', 'e-final-done', 'e-final-done-director', 'e-final-none-director', 'e-over', 'e-over-director'].flatMap((s) => [`${s},10`, `${s},3`])
 // The panel with wrong answers, open for every seat.
 const panels = [...Array.from({ length: 9 }, (_, i) => `wrong-${i + 1},10`), 'wrong-all-1,10', 'wrong-all-5,10', 'wrong-all-9,10', 'wrong-1,3', 'wrong-2,3', 'wrong-all-2,3']
-const wanted = process.argv.slice(2).filter((a) => a.includes(',')).concat(...['h-', 'g-', 's-', 'k-'].map((k, i) => (process.argv.includes(k) ? [higher, wave, words, steep][i] : [])))
-const jobs = wanted.length ? wanted : scenes.flatMap((s) => [`${s},10`, `${s},3`]).filter((j) => !/^(vote|reveal).*,3$/.test(j)).concat(wolves.flatMap((s) => [`${s},10`, `${s},5`]), higher, wave, words, steep, panels) // two candidates never vote
+const wanted = process.argv.slice(2).filter((a) => a.includes(',')).concat(...['h-', 'g-', 's-', 'k-', 't-', 'e-'].map((k, i) => (process.argv.includes(k) ? [higher, wave, words, steep, crews, school][i] : [])))
+const jobs = wanted.length ? wanted : scenes.flatMap((s) => [`${s},10`, `${s},3`]).filter((j) => !/^(vote|reveal).*,3$/.test(j)).concat(wolves.flatMap((s) => [`${s},10`, `${s},5`]), higher, wave, words, steep, crews, school, panels) // two candidates never vote
 const problems = []
 
 // Content outside the window, clipped text, and buttons or labels that overlap each other.
@@ -48,11 +50,20 @@ const CHECK = `(() => {
     if (e.matches('.markers i') && r.width < r.height - 1) bad.push('squashed marker ' + e.parentElement.children.length)
     const next = e.matches('.stepper button') && e.nextElementSibling?.getBoundingClientRect()
     if (next && next.left - r.right < 3) bad.push('no gap ' + name(e))
-    if (e.matches('.desk, .panel, .panel header, .panel footer, .category, .round, .round > header, .countdown, .canvas, .knobs, .named, .copies, .copies li, .copies p, .turn, .block, .question, .board h2, .nameplate, .ranking li, .place > *, button:not(.cover), .answer, .wrongs, .roster, .rolecard, .mycard, .tale, .ending ul li, .setting, .member, .team, .item, .item h2, .value, .scores li, .crew, .crew .teamtag, .wave, .wave > header, .say, .say blockquote, .jokers .tool, .fields label, .fields span, .reply, .reply > p, .state, .acts, .steilkurve .stage, .asked, .option, .option span, .top, .number, .totals li, .ladder li, .marks > span, .left, .own, .flash p, .strip .tile .score, .drawer, .drawer > header, .drawer > footer, .inside > section, .drawer li, .does, .mytag, .edge, .invite') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
+    if (e.matches('.desk, .panel, .panel header, .panel footer, .category, .round, .round > header, .countdown, .canvas, .knobs, .named, .copies, .copies li, .copies p, .turn, .block, .question, .board h2, .nameplate, .ranking li, .place > *, button:not(.cover), .answer, .wrongs, .roster, .rolecard, .mycard, .tale, .ending ul li, .setting, .member, .team, .item, .item h2, .value, .scores li, .crew, .crew .teamtag, .wave, .wave > header, .say, .say blockquote, .jokers .tool, .fields label, .fields span, .reply, .reply > p, .state, .acts, .steilkurve .stage, .asked, .option, .option span, .top, .number, .finder, .totals li, .ladder li, .marks > span, .left, .own, .flash p, .strip .tile .score, .drawer, .drawer > header, .drawer > footer, .inside > section, .drawer li, .does, .mytag, .edge, .invite, .blackboard, .chalk, .chalk h2, .pens, .ink, .over, .label, .peeked, .side, .verdict, .stamp, .peek figcaption, .large, .chances, .foot, .why, .tally, .plan, .beads li, .vote span') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
   }
   for (const img of document.querySelectorAll('.picture img')) {
     const [r, box] = [img, img.parentElement].map((e) => e.getBoundingClientRect())
     if (!img.naturalWidth || r.height < 200 * innerWidth / 1280 || r.height > box.height + 1 || r.width > box.width + 1) bad.push('picture ' + [r.width, r.height].map(Math.round) + ' in ' + [box.width, box.height].map(Math.round))
+  }
+  for (const e of document.querySelectorAll('.ranking ol:not(.podium) li span')) if (e.scrollWidth > e.clientWidth + 1) bad.push('name runs into the points ' + name(e))
+  // Every sheet of paper is 2:1, inside its place, painted unless nobody wrote on it, and large enough to read.
+  const blank = [...document.querySelectorAll('canvas.paper')].filter((e) => !e.getContext('2d').getImageData(0, 0, e.width, e.height).data.some(Boolean)).length
+  if (blank > 1) bad.push(blank + ' empty sheets')
+  for (const e of document.querySelectorAll('.paper')) {
+    const [r, box] = [e, e.parentElement].map((x) => x.getBoundingClientRect())
+    const least = e.closest('.pad') ? 700 : e.closest('.peek') ? 200 : 220
+    if (Math.abs(r.width / r.height - 2) > 0.02 || r.width > box.width + 1 || r.height > box.height + 1 || r.width < least * Math.min(innerWidth / 1280, innerHeight / 720)) bad.push('paper ' + [r.width, r.height].map(Math.round) + ' in ' + [box.width, box.height].map(Math.round))
   }
   // Every picture of a colour round is painted, large enough and inside its place.
   for (const e of document.querySelectorAll('.round .big > *')) {

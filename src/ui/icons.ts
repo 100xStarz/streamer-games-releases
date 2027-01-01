@@ -16,6 +16,9 @@ export const icons = {
   heartLost: icon(html`<path d="M12 20S4 15 4 9.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8 2.500C20 15 12 20 12 20z"/>`),
   // A card handed on to someone else.
   joker: icon(html`<rect x="3" y="4" width="11" height="16" rx="2.500"/><path d="M8.500 8.500 11 12l-2.500 3.500L6 12z" fill="currentColor"/><path d="M17 9l4 3-4 3"/>`),
+  pen: icon(html`<path d="m4 20 1-5L16 4l4 4L9 19z"/><path d="m13.500 6.500 4 4"/>`),
+  eraser: icon(html`<path d="m8 20-4.500-4.500L14 5l6.500 6.500L12 20z"/><path d="m9 10 6.500 6.500M6 20h14"/>`),
+  bin: icon(html`<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>`),
   cross: icon(html`<path d="m6 6 12 12M18 6 6 18"/>`),
   undo: icon(html`<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5 5 0 0 1 0 10h-3"/>`),
   pause: icon(html`<path d="M8 5v14M16 5v14"/>`),

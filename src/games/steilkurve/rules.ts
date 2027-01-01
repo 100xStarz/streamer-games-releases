@@ -1,7 +1,7 @@
 import { shuffled } from '../game.ts'
 import type { Running, Seats, UsedQuestions } from '../game.ts'
-import { Teams } from '../shared.ts'
-import type { TeamsView } from '../shared.ts'
+import { drawQuestion, MODES, Teams, withoutDirector } from '../shared.ts'
+import type { Mode, TeamsView } from '../shared.ts'
 import bank from './questions.json' with { type: 'json' }
 
 export const QUESTIONS = 30
@@ -10,8 +10,6 @@ export const TEAM_MIN = 1
 export const PLAYERS_MIN = 2
 export const JOKERS = ['halb', 'spion', 'risiko'] as const
 export type Joker = (typeof JOKERS)[number]
-export const MODES = ['alle', 'teams'] as const
-export type Mode = (typeof MODES)[number]
 
 /** What question n is worth. This is also its level. */
 export const worth = (n: number) => Math.ceil(n / 2)
@@ -74,11 +72,6 @@ interface Player {
   /** Kicked or now the director. The points stay with the team. */
   gone: boolean
 }
-
-/** The director sets up the teams like a host, and is not one of the people to share out. */
-const withoutDirector = ({ directorId, hostId, ids, online }: Seats): Seats => ({
-  directorId, hostId: directorId ?? hostId, ids: ids.filter((id) => id !== directorId), online: online.filter((id) => id !== directorId),
-})
 
 export class Steilkurve implements Running {
   private used: UsedQuestions
@@ -241,19 +234,10 @@ export class Steilkurve implements Running {
 
   /** Puts a new question of the current level on the table. */
   private ask() {
-    const { question, answer, wrong } = this.draw(worth(this.number))
+    const { question, answer, wrong } = drawQuestion(this.bank.filter((q) => q.level === worth(this.number)), this.used)
     const answers = shuffled([answer, ...wrong])
     this.question = { text: question, answers, right: answers.indexOf(answer) }
     this.clear('question')
-  }
-
-  private draw(level: number) {
-    const fitting = this.bank.filter((q) => q.level === level)
-    const fresh = fitting.filter((q) => !this.used.has(q.id))
-    const oldest = () => this.used.order().flatMap((id) => fitting.find((q) => q.id === id) ?? [])
-    const question = (fresh.length ? shuffled(fresh) : oldest())[0]!
-    this.used.add(question.id)
-    return question
   }
 
   private play(me: Player, joker: Joker | undefined) {

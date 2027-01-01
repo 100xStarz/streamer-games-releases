@@ -22,7 +22,7 @@ interface Seat extends Profile {
   cam: boolean
   peerId: string
   conn: Conn | null
-  /** The names of the pictures this connection got. */
+  /** The names of the pictures this connection has now. */
   sent: Set<string>
 }
 
@@ -204,15 +204,15 @@ export class Host {
       paused: this.game !== null && this.isPaused(),
       resettable: this.used.size - this.usedHere.size,
     }
-    for (const { id, conn, sent } of this.seats) {
+    for (const seat of this.seats) {
+      const { id, conn, sent } = seat
       if (!conn || (onlyDirector && id !== this.directorId)) continue
       // First the view: it can end a round, and that brings another picture.
       const game = this.game?.view(id, this.table()) ?? null
-      for (const picture of this.game?.pictures?.() ?? []) {
-        if (sent.has(picture.name)) continue
-        for (const part of partsOf(picture)) conn.send(part)
-        sent.add(picture.name)
-      }
+      const pictures = this.game?.pictures?.(id, this.table()) ?? []
+      for (const picture of pictures) if (!sent.has(picture.name)) for (const part of partsOf(picture)) conn.send(part)
+      // The player's app keeps no more than these either.
+      seat.sent = new Set(pictures.map((p) => p.name))
       conn.send({ t: 'state', you: id, view: { ...shared, game } })
     }
   }

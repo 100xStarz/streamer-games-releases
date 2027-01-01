@@ -1,8 +1,8 @@
-import type { TeamsView } from '../games/shared.ts'
+import type { Mode, TeamsView } from '../games/shared.ts'
 import { TEAM_NAMES } from '../games/shared.ts'
 import { html } from './dom.ts'
 import { icons } from './icons.ts'
-import { nameOf, nameTag } from './table.ts'
+import { nameOf, nameTag, points, portrait, ranking } from './table.ts'
 import type { Table } from './table.ts'
 
 /** Every team has a shape of its own, so nobody has to tell the colours apart. */
@@ -18,6 +18,23 @@ export const setting = (label: string, act: string, options: { value: number | s
     ? html`<div>${options.map(({ value, text }) => html`<button class="tool" data-act="${act}" data-id="${value}" data-value="${value}" aria-pressed="${value === current}">${text}</button>`)}</div>`
     : html`<strong>${options.find((o) => o.value === current)?.text ?? current}</strong>`}
 </div>`
+
+export const modeSetting = (mode: Mode, t: Table) => setting('Modus', 'mode', [{ value: 'alle', text: 'Alle gegen alle' }, { value: 'teams', text: 'Teams' }], mode, t)
+
+/** The director has the buttons here that the host has elsewhere, and is not one of the players. */
+export const directed = (directorId: string | null, t: Table): Table => ({ ...t, isHost: directorId === t.you, players: t.players.filter((p) => p.id !== directorId) })
+
+export const teamTotals = (scores: number[], shown: (n: number) => string = points) => html`<ul aria-label="Teams">${scores.map((n, team) => html`<li class="t${team}" aria-label="${teamName(team)}, ${shown(n)}">${teamShape(team)}<span>${TEAM_NAMES[team]}</span><output class="${n < 0 && 'is-minus'}">${shown(n)}</output></li>`)}</ul>`
+
+/** The end of a game: everyone on the podium, or the teams with everyone in a list beside it. */
+export const ranks = (players: { id: string; score: number }[], teams: number[], t: Table, shown: (n: number) => string = points, note?: string) => {
+  const single = players.map(({ id, score }) => ({ id, name: nameOf(t, id), score, picture: portrait(t, id) }))
+  if (!teams.length) return ranking(single)
+  return html`<div class="ranks">
+    ${ranking(teams.map((score, team) => ({ id: `team-${team}`, name: teamName(team), score, shown: shown(score), picture: teamShape(team) })), undefined, note)}
+    <section>${ranking(single, 'Einzelwertung')}</section>
+  </div>`
+}
 
 export const teamCount = (v: TeamsView, t: Table) => html`${setting('Teams', 'teams', [2, 3, 4].map((value) => ({ value, text: String(value) })), v.lists.length, t)}
   ${t.isHost && html`<button class="tool" data-act="split">${icons.shuffle}<span>Zufällig aufteilen</span></button>`}`

@@ -1,13 +1,14 @@
 // Drives the real built app through the real PeerJS broker, with Chromium's fake camera.
-// Usage: electron test/e2e.mjs lobby|ten|game|hearts|wolves|higher|waves|words|steep|settings|friends|relay|frames
+// Usage: electron test/e2e.mjs lobby|ten|game|crews|hearts|wolves|higher|waves|words|steep|school|ink|settings|friends|relay|frames
 import { app, BrowserWindow, net, screen, session } from 'electron'
 import assert from 'node:assert/strict'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { write } from './style/hand.ts'
 
-const scenario = process.argv.find((a) => ['ten', 'game', 'hearts', 'wolves', 'higher', 'waves', 'words', 'steep', 'settings', 'friends', 'relay', 'frames'].includes(a)) ?? 'lobby'
+const scenario = process.argv.find((a) => ['ten', 'game', 'crews', 'hearts', 'wolves', 'higher', 'waves', 'words', 'steep', 'school', 'ink', 'settings', 'friends', 'relay', 'frames'].includes(a)) ?? 'lobby'
 const OUT = path.join(import.meta.dirname, '../test-output')
 mkdirSync(OUT, { recursive: true })
 app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
@@ -22,7 +23,7 @@ writeFileSync(path.join(own, '400 Kaputt.jpg'), 'kein Bild')
 if (process.env.FARBTREFFER) cpSync(process.env.FARBTREFFER, path.join(documents, 'Streamer Games Bilder/Farbtreffer'), { recursive: true, filter: (f) => !f.includes('Originale') })
 app.commandLine.appendSwitch('use-fake-device-for-media-stream')
 // Chromium's fake camera crashes the capture service when the GPU is on.
-if (scenario !== 'frames') app.commandLine.appendSwitch('disable-gpu')
+if (!['frames', 'ink'].includes(scenario)) app.commandLine.appendSwitch('disable-gpu')
 // A hidden window never plays the scroll animation, so wheel and keys have to scroll at once.
 app.commandLine.appendSwitch('disable-smooth-scrolling')
 app.on('browser-window-created', (_e, w) => w.hide())
@@ -158,7 +159,7 @@ async function open(count, game = 'punktewand') {
   await Promise.all(names.slice(1, count).map((_, i) => add(i + 1)))
   // The host starts in the library, everyone else waits in the lobby room.
   await until('host sees everyone in the library', async () => (await js(host, `document.querySelectorAll('.library .crowd li').length`)) === count)
-  assert.equal(await js(host, `document.querySelectorAll('.library button.cover').length`), 7)
+  assert.equal(await js(host, `document.querySelectorAll('.library button.cover').length`), 8)
   await until('guests are told to wait', async () => (await Promise.all(wins.slice(1).map(text))).every((t) => t.includes('Der Host sucht ein Spiel aus.')))
   await shots(host, `library-${count}`)
   if (count > 1) await shot(wins[1], `lobby-${count}-waiting`, 1280, 720)
@@ -299,8 +300,8 @@ async function game() {
   await until('start button for the host', () => js(host, `!!document.querySelector('[data-do=start]')`))
   await click(host, '[data-do=start]')
 
-  // What everyone must agree on: board or question, names, scores and locks.
-  const shared = (w) => js(w, `JSON.stringify([document.querySelector('.stage')?.innerText, document.querySelectorAll('.board:not([inert]) .field').length, [...document.querySelectorAll('.strip .tile')].map((t) => [t.dataset.key, t.querySelector('.score').textContent, /is-locked/.test(t.className), /is-active/.test(t.className), /is-away/.test(t.className)])])`)
+  // What everyone must agree on: board or question, names, scores and locks. Only the director can choose teams in the row with the search.
+  const shared = (w) => js(w, `JSON.stringify([[...document.querySelector('.stage')?.querySelectorAll('.finder') ?? []].reduce((text, f) => (f.innerText ? text.replace(f.innerText + '\\n', '') : text), document.querySelector('.stage')?.innerText), document.querySelectorAll('.board:not([inert]) .field').length, [...document.querySelectorAll('.strip .tile')].map((t) => [t.dataset.key, t.querySelector('.score').textContent, /is-locked/.test(t.className), /is-active/.test(t.className), /is-away/.test(t.className)])])`)
   const leaks = (w) => js(w, `!!document.querySelector('.answer')`)
   const step = async (what, check = async () => true) => {
     const start = Date.now()
@@ -1019,6 +1020,126 @@ async function waves() {
   await until('back in the lobby everywhere', async () => (await Promise.all(wins.map(text))).every((t) => t.includes('In der Lobby')))
 }
 
+/** Punktewand in three teams of unequal size: columns and teams are picked side by side, then locks, points, the colours and the podium. */
+async function crews() {
+  const { host, wins, add } = await open(6)
+  const seats = await Promise.all(names.slice(0, 6).map(async (n) => (await row(host, n)).split('|')[0]))
+  const director = wins[2]
+  await click(host, `.tile[data-key="${seats[2]}"] .pick`)
+  await begin(host, wins, '.picker')
+  const everyone = async (what, check) => until(what, async () => (await Promise.all(wins.map(check))).every(Boolean))
+  assert.equal(await has(host, '[data-act=mode]'), false, 'only the director sets up')
+  await click(director, '[data-act=mode][data-id=teams]')
+  await everyone('everyone is asked for a team', (w) => has(w, '.toteams'))
+  for (const w of wins) await click(w, '.toteams')
+  await until('the director sees the teams', () => has(director, '[data-act=teams]'))
+  await click(director, '[data-act=teams][data-value="3"]')
+  await everyone('three teams', (w) => js(w, `document.querySelectorAll('.team').length === 3`))
+  const playing = [0, 1, 3, 4, 5]
+  const plan = { 0: 0, 1: 0, 3: 1, 4: 1, 5: 2 }
+  await joinTeams(playing.map((i) => wins[i]), Object.values(plan))
+  assert.equal(await has(director, '[data-act=begin]:not(:disabled)'), false, 'the columns are missing')
+  await click(wins[5], `.group[data-id='Film & Serien']`)
+  await until('back to the columns', () => has(wins[5], '.topicpick'))
+  await click(wins[5], '.topicpick[data-id=t-breakingbad-figuren]')
+  await click(director, '[data-act=shuffle]')
+  await until('ready', () => has(director, '[data-act=begin]:not(:disabled)'))
+  await shots(director, 'crews-setup')
+  await click(director, '[data-act=begin]')
+
+  const score = Object.fromEntries(playing.map((i) => [i, 0]))
+  const total = [0, 0, 0]
+  const give = (i, points) => { score[i] += points; total[plan[i]] += points }
+  const num = `(o) => Number(o.textContent.trim().replace('−', '-'))`
+  const shown = (w) => js(w, `JSON.stringify([[...document.querySelectorAll('.totals output')].map(${num}), Object.fromEntries([...document.querySelectorAll('.strip .tile')].map((t) => [t.dataset.key, (${num})(t.querySelector('.score'))]))])`)
+  const points = (what) => everyone(what, async (w) => { const [teams, people] = JSON.parse(await shown(w)); return teams.join() === total.join() && playing.every((i) => people[seats[i]] === score[i]) })
+  const active = async () => seats.indexOf(await js(host, `document.querySelector('.strip .tile.is-active')?.dataset.key ?? ''`))
+  const locked = (w) => js(w, `[...document.querySelectorAll('.strip .is-locked')].map((t) => t.dataset.key).sort().join()`)
+  const crew = (...teams) => playing.filter((i) => teams.includes(plan[i])).map((i) => seats[i]).sort().join()
+  const order = []
+  let drops = 0
+  await points('the board, all at 0')
+  for (let n = 0; n < 12; n++) {
+    await until('someone is up', async () => (await active()) >= 0)
+    const turn = await active()
+    order.push(plan[turn])
+    assert.ok((await inner(director, '.turn')).includes(names[turn]) && /Team|Blau|Rot|Grün/.test(await inner(director, '.turn')), 'team and person')
+    await js(director, `[...document.querySelectorAll('.field')].filter((f) => f.dataset.category < 5)[0].click()`)
+    await everyone(`question ${n + 1}`, (w) => has(w, '.panel .worth'))
+    const value = Number(await inner(host, '.panel .worth'))
+    if (n % 4 === 3) {
+      await click(director, '[data-act=right]')
+      give(turn, value)
+      await points('right at once')
+    } else {
+      await click(director, '[data-act=wrong]')
+      give(turn, -value / 2)
+      await everyone('the whole team is locked', async (w) => (await locked(w)) === crew(plan[turn]))
+      if (n === 0) for (const w of [host, director]) await shots(w, `crews-locked-${w === host ? 'player' : 'director'}`)
+      // The next team answers wrong too, then the last one is right.
+      const [second, third] = [0, 1, 2].filter((t) => t !== plan[turn])
+      const buzz = async (team) => {
+        const i = playing.findLast((x) => plan[x] === team)
+        await until('the buzzer is open', () => has(wins[i], '[data-act=buzz]:not(:disabled)'))
+        await click(wins[i], '[data-act=buzz]')
+        await until('the director rules', () => has(director, '[data-act=wrong]:not(:disabled)'))
+        return i
+      }
+      const s = await buzz(second)
+      await click(director, '[data-act=wrong]')
+      give(s, -value / 2)
+      await everyone('two teams are locked', async (w) => (await locked(w)) === crew(plan[turn], second))
+      if (n === 1) {
+        await click(director, '[data-act=undo]')
+        give(s, value / 2)
+        await points('undone for person and team')
+        await click(director, '[data-act=wrong]')
+        give(s, -value / 2)
+      }
+      const r = await buzz(third)
+      await click(director, '[data-act=right]')
+      give(r, value)
+      await points('points for person and team')
+    }
+    await click(director, '[data-act=close]')
+    await everyone('the board again', (w) => has(w, '.board:not([inert])'))
+    if (n === 4) {
+      wins[4].destroy()
+      await until('a player is offline', () => has(host, `.tile[data-key="${seats[4]}"].is-away`))
+      drops++
+      await add(4)
+      await points('back in the same team')
+    }
+  }
+  for (let n = 3; n < order.length; n++) assert.equal(order[n], order[n - 3], `the teams take turns: ${order}`)
+  assert.equal(drops, 1)
+  await shots(host, 'crews-board')
+
+  // Two people of one team never touch the picker, so only one of the others can win.
+  await js(director, `document.querySelector('.field[data-category="5"]').click()`)
+  const color = Number(await js(director, `document.querySelector('.worth')?.textContent ?? 100`))
+  await until('the pickers', () => has(wins[5], '.round .shade'))
+  await mouse(wins[5], '.shade', 'mouseDown', 'mouseUp')
+  await until('a colour', () => has(wins[5], '[data-act=lock]:not(:disabled)'))
+  await click(wins[5], '[data-act=lock]')
+  await until('it is locked', () => has(director, '.strip .mark.is-set'))
+  await click(director, '[data-act=reveal]')
+  give(5, color)
+  await points('the colour counts for the team')
+  await click(director, '[data-act=close]')
+  await everyone('the board after the colour', (w) => has(w, '.board:not([inert])'))
+  await click(director, '[data-do=adjust]')
+  await click(director, `.stepper [data-id="${seats[0]}"][data-delta="100"]`)
+  give(0, 100)
+  await points('the correction too')
+  await click(director, '[data-act=end]')
+  if (!(await has(host, '.ranking'))) await click(director, '[data-act=end]')
+  await everyone('the podium', (w) => js(w, `document.querySelectorAll('.ranking').length === 2`))
+  assert.deepEqual((await js(host, `[...document.querySelectorAll('.ranks > .ranking output')].map(${num})`)).toSorted((a, b) => b - a), total.toSorted((a, b) => b - a))
+  assert.deepEqual(await js(host, `[...document.querySelectorAll('.ranks section output')].map(${num})`), Object.values(score).sort((a, b) => b - a))
+  await shots(host, 'crews-over')
+}
+
 /** Steilkurve: ten people, four teams of unequal size, all 30 questions, all jokers, and someone who drops out and comes back. */
 async function steep() {
   const { host, wins, add } = await open(10, 'steilkurve')
@@ -1124,6 +1245,188 @@ async function steep() {
   await everyone('back in the setup with the same teams', (w) => js(w, `document.querySelectorAll('.team .member').length === 9`))
   await click(director, '[data-do=stop]')
   await everyone('back in the lobby', async (w) => (await text(w)).includes('In der Lobby'))
+}
+
+/** Webcams that move, without Chromium's fake camera. */
+async function moving(wins) {
+  for (const [i, w] of wins.entries()) {
+    await js(w, `navigator.mediaDevices.getUserMedia = async () => {
+      const c = document.createElement('canvas'); c.width = 320; c.height = 180
+      const g = c.getContext('2d'); let n = 0
+      setInterval(() => { n++; g.fillStyle = 'hsl(${i * 40} 40% 35%)'; g.fillRect(0, 0, 320, 180); g.fillStyle = '#edc'; g.beginPath(); g.arc(160 + 60 * Math.sin(n / 9), 90, 45, 0, 7); g.fill() }, 66)
+      return c.captureStream(15)
+    }; 0`)
+    await click(w, '[data-do=cam]')
+    await sleep(700)
+  }
+}
+
+/** Writes on the own canvas with real mouse events. */
+const draw = async (w, text, size = 260, pause = 4) => {
+  const { x, y, scale } = await js(w, `(() => { const r = document.querySelector('[data-pad]').getBoundingClientRect(); return { x: r.x, y: r.y, scale: r.width / 2000 } })()`)
+  const send = (type, [a, b]) => w.webContents.sendInputEvent({ type, x: Math.round(x + a * scale), y: Math.round(y + b * scale), button: 'left', clickCount: 1, ...(type === 'mouseMove' && { modifiers: ['leftButtonDown'] }) })
+  for (const line of write(text, 120, 300, size, text.length)) {
+    send('mouseDown', line[0])
+    for (const point of line.slice(1)) { send('mouseMove', point); await sleep(pause) }
+    send('mouseUp', line.at(-1))
+  }
+}
+/** How much is written on a canvas. */
+const amount = (w, sel) => js(w, `(() => { const c = document.querySelector('${sel}'); return c ? c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((n, v, i) => n + (i % 4 === 3 && v > 127), 0) / c.width / c.height : -1 })()`)
+/** Counts what a window sends to others. */
+const counting = (w) => js(w, `window.sent = { bytes: 0, count: 0, most: 0 }; if (!window.plain) { window.plain = RTCDataChannel.prototype.send; RTCDataChannel.prototype.send = function (m) { const n = m.byteLength ?? m.size ?? new Blob([m]).size; sent.bytes += n; sent.count++; sent.most = Math.max(sent.most, n); return plain.call(this, m) } }; 0`)
+
+/** Eingeschult: ten windows really draw, one spies, one drops out and comes back, seven go out, two play the finale. */
+async function school() {
+  const { host, wins, add } = await open(10, 'eingeschult')
+  await Promise.all(wins.map(counting))
+  const seats = await Promise.all(names.map(async (n) => (await row(host, n)).split('|')[0]))
+  const director = wins[2]
+  await click(host, `.tile[data-key="${seats[2]}"] .pick`)
+  for (const w of [host, director, wins[4]]) {
+    await click(w, '[data-do=cam]')
+    await sleep(700)
+  }
+  await begin(host, wins, '.options-page')
+  assert.equal(await has(host, '[data-act=begin]'), false, 'only the director starts')
+  await shots(director, 'school-setup')
+  const everyone = async (what, check, of = wins) => until(what, async () => (await Promise.all(of.map(check))).every(Boolean))
+  const many = (w, sel) => js(w, `document.querySelectorAll(${JSON.stringify(sel)}).length`)
+  await click(director, '[data-act=begin]')
+  await everyone('the first class', async (w) => (await inner(w, '.is-arrival h2')) === 'Klasse 1')
+
+  const all = [0, 1, 3, 4, 5, 6, 7, 8, 9]
+  const words = { 0: 'FUCHS', 1: 'WOLKE', 3: 'DREI', 4: 'HAUS', 5: 'BAUM', 6: 'NEUN', 7: 'JUNI', 8: 'GELB', 9: 'ZUG' }
+  const stays = [0, 4]
+  for (let n = 1; n <= 5; n++) {
+    const playing = n <= 3 ? all : stays
+    await everyone(`question ${n}`, async (w) => (await inner(w, '.phase')).endsWith(`Frage ${n} von 52`) && (await has(w, '.blackboard .timer')))
+    assert.equal(new Set(await Promise.all(wins.map((w) => inner(w, '.chalk h2')))).size, 1, 'the same question everywhere')
+    assert.deepEqual(await Promise.all(wins.map((w) => many(w, '.answer'))), wins.map((w) => Number(w === director)), 'only the director has the solution')
+    assert.equal((await Promise.all(wins.map((w) => has(w, '[data-pad]')))).filter(Boolean).length, playing.length)
+    if (n === 1) {
+      const busy = Promise.all(playing.map((i) => draw(wins[i], words[i], 260, 40)))
+      await until('the others see pens', async () => (await many(wins[9], '.strip .mark.is-writing')) >= 5)
+      await busy
+      await until('the director sees nine canvases', async () => (await many(director, '.sheet canvas[data-ink]')) === 9)
+      assert.deepEqual(await Promise.all(wins.filter((w) => w !== director).map((w) => many(w, '[data-ink]'))), all.map(() => 0), 'nobody else has one')
+      await shots(wins[1], 'school-writing')
+      await shots(director, 'school-director')
+
+      await click(host, '[data-do=adjust]')
+      await click(host, `[data-act=spy][data-id="${seats[1]}"]`)
+      await until('the spy has a snapshot', async () => (await amount(host, '.peek canvas')) > 0.005)
+      await everyone('everyone sees who spies', async (w) => (await inner(w, '.flash')) === 'Annegret spickt')
+      assert.equal(await inner(director, '.peeked'), 'bei Björn')
+      for (const w of wins) if (w !== director) assert.equal(await has(w, '.peeked'), false, 'on whom is a secret')
+      const seen = await amount(host, '.peek canvas')
+      await draw(wins[1], 'IIIIIII', 500)
+      await sleep(600)
+      assert.equal(await amount(host, '.peek canvas'), seen, 'the snapshot stays as it was')
+      assert.deepEqual(await Promise.all(wins.filter((w) => w !== director).map((w) => many(w, '[data-ink]'))), all.map((i) => Number(i === 0)))
+      await shots(host, 'school-spy')
+
+      const before = await amount(wins[5], '[data-pad]')
+      await click(wins[5], '[data-do=undo]')
+      await until('undo takes a line away', async () => (await amount(wins[5], '[data-pad]')) < before)
+      const mine = await amount(wins[5], '[data-pad]')
+      await sleep(400)
+      wins[5].destroy()
+      await until('a player is offline', () => has(host, `.tile[data-key="${seats[5]}"].is-away`))
+      await add(5)
+      await until('back with the own canvas', async () => Math.abs((await amount(wins[5], '[data-pad]')) - mine) < mine * 0.03)
+      await counting(wins[5])
+
+      await click(wins[9], '[data-act=done]')
+      await until('a check mark', () => has(host, `.tile[data-key="${seats[9]}"] .mark.is-done`))
+      await click(wins[9], '[data-act=goon]')
+      await until('taken back', async () => !(await has(host, `.tile[data-key="${seats[9]}"] .mark.is-done`)))
+    } else await Promise.all(playing.slice(1).map((i) => draw(wins[i], words[i])))
+    if (n === 2) await click(director, '[data-act=close]')
+    else for (const i of playing) await click(wins[i], '[data-act=done]')
+
+    await everyone('all canvases at once', async (w) => (await many(w, '.sheets.is-open .sheet')) === playing.length)
+    await everyone('with what was written', async (w) => (await many(w, '.sheet canvas')) === playing.length && (await js(w, `[...document.querySelectorAll('.sheet canvas')].filter((c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean)).length`)) === playing.length - Number(n > 1))
+    assert.equal(await has(host, '.written, .answer'), false)
+    if (n === 1) await shots(host, 'school-marking')
+    await click(director, '[data-act=solve]')
+    await everyone('the solution on the board', (w) => has(w, '.written'))
+    for (const i of playing) await click(director, `.verdict.${n > 3 || stays.includes(i) ? 'right' : 'wrong'}[data-id="${seats[i]}"]`)
+    await everyone('the marks and the lives', async (w) => (await many(w, '.sheet.is-right, .sheet.is-wrong')) === playing.length && (await many(w, '.sheets .sixes b')) === (n > 3 ? 0 : 7 * n))
+    if (n === 1 || n === 3) await shots(n === 1 ? director : wins[9], `school-marked-${n}`)
+    if (n === 5) break
+    await click(director, '[data-act=next]')
+    if (n === 4) {
+      await everyone('the next class', async (w) => (await inner(w, '.is-arrival h2')) === 'Klasse 2')
+      await shots(wins[9], 'school-class')
+    }
+  }
+  await shots(wins[9], 'school-out')
+
+  await click(director, '[data-act=finale]')
+  if (!(await has(host, '.is-finale'))) await click(director, '[data-act=finale]')
+  await everyone('the finale', (w) => has(w, '.is-finale .duo'))
+  const asked = []
+  for (const hits of [15, 12]) {
+    await until('the finalist can start', () => has(director, '[data-act=go]'))
+    await click(director, '[data-act=go]')
+    for (let n = 0; n < 20; n++) {
+      await until(`finale question ${n + 1}`, async () => (await many(director, '.beads .is-yes, .beads .is-no')) === n && (await has(director, '[data-act=right]')))
+      asked.push(await inner(director, '.chalk h2'))
+      if (n === 10) {
+        await everyone('question, clock and right answers', async (w) => (await inner(w, '.chalk h2')) === asked.at(-1) && (await inner(w, '.tally strong')) === '10' && (await has(w, '.blackboard .timer')))
+        assert.equal(await has(host, '.answer'), false)
+        await shots(hits === 15 ? wins[9] : director, `school-finale-${hits}`)
+      }
+      await click(director, `[data-act=${n < hits ? 'right' : 'wrong'}]`)
+    }
+    await everyone('the turn is over', async (w) => (await inner(w, '.chalk h2')).endsWith(`${hits} von 20 richtig`))
+    await click(director, '[data-act=next]')
+  }
+  assert.equal(new Set(asked).size, 40, 'everyone gets other questions')
+  await everyone('the ranking', (w) => has(w, '.ranking'))
+  assert.deepEqual(await js(host, `[...document.querySelectorAll('.ranking output')].map((o) => o.textContent)`), ['15 richtig', '12 richtig', ...Array(7).fill('Klasse 1, Frage 3')])
+  assert.deepEqual(await js(host, `[...document.querySelectorAll('.ranking b')].map((o) => o.textContent)`), ['1.', '2.', ...Array(7).fill('3.')])
+  await shots(host, 'school-over')
+  const sent = await Promise.all(wins.map((w) => js(w, 'sent')))
+  console.log(`ok   the largest message had ${Math.max(...sent.map((s) => s.most))} bytes`)
+  assert.ok(sent[0].count > 500 && sent.every((s) => s.most <= 16300), JSON.stringify(sent))
+  await click(director, '[data-act=again]')
+  await everyone('back in the setup', (w) => has(w, '.options-page'))
+  await click(director, '[data-do=stop]')
+  await everyone('back in the lobby', async (w) => (await text(w)).includes('In der Lobby'))
+}
+
+/** What the host sends and how smoothly it draws while nine people write without a break, with nine webcams. Not part of `npm run e2e`. */
+async function ink() {
+  const { host, wins } = await open(10, 'eingeschult')
+  const seats = await Promise.all(names.map(async (n) => (await row(host, n)).split('|')[0]))
+  await moving(wins.slice(0, 9))
+  await until('9 pictures play in all 10 windows', async () => (await Promise.all(wins.map(playing))).every((n) => n === 9), 40_000)
+  await Promise.all(wins.map(counting))
+  host.setAlwaysOnTop(true)
+  host.showInactive()
+  await js(host, `window.gaps = []; { let last = performance.now(); const f = (t) => { gaps.push(t - last); last = t; requestAnimationFrame(f) }; requestAnimationFrame(f) }; 0`)
+  for (const lead of [0, 2]) {
+    await click(host, `.tile[data-key="${seats[lead]}"] .pick`)
+    await begin(host, wins, '.options-page')
+    await click(wins[lead], '[data-act=begin]')
+    await until('the question', () => has(host, '.blackboard .timer'))
+    const writers = wins.filter((_, i) => i !== lead)
+    await Promise.all(wins.map(counting))
+    await js(host, 'gaps.length = 0')
+    const since = Date.now()
+    await Promise.all(writers.map(async (w) => { while (Date.now() - since < 20_000) await draw(w, 'MAXIMILIAN', 180, 15) }))
+    const seconds = (Date.now() - since) / 1000
+    const g = (await js(host, 'gaps.slice(2)')).sort((a, b) => a - b)
+    const at = (p) => g[Math.floor((g.length - 1) * p)].toFixed(1)
+    const rate = (s) => `${(s.bytes / seconds / 1024).toFixed(1)} KB/s in ${(s.count / seconds).toFixed(0)} messages, largest ${s.most}`
+    const [out, ...guests] = await Promise.all(wins.map((w) => js(w, 'sent')))
+    console.log(`host ${lead ? 'writes' : 'directs'}, ${seconds.toFixed(0)} s\n  sends ${rate(out)}\n  gets ${rate({ bytes: guests.reduce((n, s) => n + s.bytes, 0), count: guests.reduce((n, s) => n + s.count, 0), most: Math.max(...guests.map((s) => s.most)) })}\n  ${g.length} frames, median ${at(0.5)} ms, 95 % ${at(0.95)}, 99 % ${at(0.99)}, longest ${at(1)}`)
+    while (!(await has(wins[lead], '.ranking'))) { await js(wins[lead], `document.querySelector('[data-act=end]')?.click()`); await sleep(300) }
+    await click(wins[lead], '[data-do=stop]')
+    await until('back in the lobby', async () => (await text(host)).includes('In der Lobby'))
+  }
 }
 
 /** Stadt Land Fluss: three people, three rounds, real typing while everything around it changes. */
@@ -1362,16 +1665,7 @@ async function relay() {
 async function frames() {
   const { host, wins } = await open(10, 'wackelkandidat')
   const seats = await Promise.all(names.map(async (n) => (await row(host, n)).split('|')[0]))
-  for (const [i, w] of wins.slice(0, 9).entries()) {
-    await js(w, `navigator.mediaDevices.getUserMedia = async () => {
-      const c = document.createElement('canvas'); c.width = 320; c.height = 180
-      const g = c.getContext('2d'); let n = 0
-      setInterval(() => { n++; g.fillStyle = 'hsl(${i * 40} 40% 35%)'; g.fillRect(0, 0, 320, 180); g.fillStyle = '#edc'; g.beginPath(); g.arc(160 + 60 * Math.sin(n / 9), 90, 45, 0, 7); g.fill() }, 66)
-      return c.captureStream(15)
-    }; 0`)
-    await click(w, '[data-do=cam]')
-    await sleep(700)
-  }
+  await moving(wins.slice(0, 9))
   await until('9 pictures play in all 10 windows', async () => (await Promise.all(wins.map(playing))).every((n) => n === 9), 40_000)
   await click(host, `.tile[data-key="${seats[2]}"] .pick`)
   await until('start button for the host', () => js(host, `!!document.querySelector('[data-do=start]')`))
@@ -1574,7 +1868,7 @@ async function friends() {
 
 app.whenReady().then(async () => {
   try {
-    await { lobby, ten, game, hearts, wolves, higher, waves, words, steep, settings, friends, relay, frames }[scenario]()
+    await { lobby, ten, game, crews, hearts, wolves, higher, waves, words, steep, school, ink, settings, friends, relay, frames }[scenario]()
     console.log(`PASS ${scenario}`)
     app.exit(0)
   } catch (e) {

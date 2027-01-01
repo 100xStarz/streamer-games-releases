@@ -1,5 +1,5 @@
 ﻿STREAMER GAMES
-Sieben Spiele für bis zu 10 Leute. Reden tut ihr nebenbei in eurem eigenen
+Acht Spiele für bis zu 10 Leute. Reden tut ihr nebenbei in eurem eigenen
 Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
   Punktewand          3 bis 10 Leute, eine Person leitet
@@ -9,16 +9,25 @@ Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
   Gleiche Welle       4 bis 10 Leute
   Stadt Land Fluss    2 bis 10 Leute
   Steilkurve          3 bis 10 Leute, eine Person leitet
+  Eingeschult         3 bis 10 Leute, eine Person leitet
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-2.1.1.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-2.2.0.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
 4. Ab 1.4.0 geht es ohne neue Datei: Gibt es eine neuere Version, steht auf
    der Startseite "Update auf ...". Ein Klick lädt sie, installiert sie und
    startet das Spiel neu.
+
+
+NEU IN 2.2.0
+- Neues Spiel: Eingeschult. Von Klasse 1 bis 13, und die Antworten schreibt ihr
+  mit der Hand. Drei Leben, zweimal spicken und ein schnelles Finale.
+  1280 Fragen sind dabei.
+- Punktewand: Ihr könnt jetzt auch in Teams spielen, mit 2 bis 4 Teams.
+- Alle müssen auf 2.2.0 updaten. Mit 2.1.x kommt niemand mehr in die Lobby.
 
 
 NEU IN 2.1.1
@@ -131,8 +140,8 @@ MITSPIELEN
    die anderen deinen Avatar.
 5. Der Host sucht ein Spiel aus, gibt einer Person die Leitung und startet.
    Die Leitung sieht die Antworten, öffnet die Fragen und entscheidet,
-   was richtig ist. Sie spielt nicht mit. Nur Punktewand, Wackelkandidat
-   und Steilkurve brauchen eine Leitung.
+   was richtig ist. Sie spielt nicht mit. Nur Punktewand, Wackelkandidat,
+   Steilkurve und Eingeschult brauchen eine Leitung.
 6. "Zurück" oben links geht einen Schritt zurück, nur für dich. Was alle
    betrifft oder die Lobby verlässt, fragt vorher nach.
 7. F11 schaltet das Vollbild ein und aus.
@@ -171,6 +180,10 @@ Vorher sucht ihr zusammen fünf von 362 Kategorien aus, nach Gruppen oder über
 die Suche. Alle dürfen freie Plätze füllen, die Leitung mischt den Rest und
 startet. Jede Kategorie reicht für mindestens drei Runden ohne Wiederholung.
 Danach ist sie gesperrt, bis der Host die Fragen zurücksetzt.
+Teams: Die Leitung stellt vorher auf "Teams". Alle suchen sich selbst eins aus.
+Das Feld wandert von Team zu Team, und im Team seid ihr abwechselnd dran. Eine
+falsche Antwort sperrt das ganze Team für diese Frage. Die Punkte zählen für dich
+und für dein Team. Am Ende gewinnt das Team mit den meisten Punkten.
 Farbtreffer: In der letzten Spalte seht ihr ein Bild, zum Beispiel eine Flagge
 oder ein Logo, in dem eine Farbe fehlt und grau ist. Alle außer der Leitung
 mischen sie in 30 Sekunden mit den Reglern. Die nächste Farbe bekommt die
@@ -261,6 +274,22 @@ schnellste zählt, und du musst ihn vor deiner Antwort nehmen:
   kostet die Punkte der Frage.
 Die Leitung kann eine Frage tauschen, eine Antwort wieder freigeben und Punkte
 korrigieren.
+
+
+EINGESCHULT
+Ein Quiz von Klasse 1 bis 13, pro Klasse vier Fragen: Deutsch, Mathe,
+Sachunterricht und Naturwissenschaften. Die Leitung liest vor, und alle anderen
+schreiben ihre Antwort in 60 Sekunden mit Maus, Stift oder Finger auf ihr Blatt.
+Solange ihr schreibt, sieht euer Blatt nur die Leitung. Sind alle fertig oder ist
+die Zeit um, liegen alle Blätter offen, und die Leitung entscheidet.
+- Leben: Jede falsche Antwort ist eine Sechs. Mit drei Sechsen bist du raus.
+- Spicken: Zweimal pro Spiel siehst du das Blatt einer anderen Person, so wie es
+  in dem Moment aussieht. Alle erfahren, dass du spickst. Bei wem, weiß nur die
+  Leitung. Nach "Fertig" geht es nicht mehr.
+- Finale: Es beginnt, wenn nur noch eine Person übrig ist, oder nach Klasse 13.
+  Jede Person im Finale hat 120 Sekunden für 20 kurze Fragen und antwortet laut.
+Die Leitung kann die Zeit beenden, eine Frage streichen, Leben ändern und das
+Finale starten.
 
 
 WENN ETWAS HAKT

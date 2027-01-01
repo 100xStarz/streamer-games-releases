@@ -4,7 +4,7 @@ import { bundle } from './bundle.ts'
 import { Host } from './host.ts'
 import type { Conn } from './host.ts'
 import { log, trace } from './log.ts'
-import { takePicture } from './pictures.ts'
+import { keepPictures, takePicture } from './pictures.ts'
 import { makeCode, PROTOCOL } from './protocol.ts'
 import type { Intent, LobbyView, Profile, ToClient } from './protocol.ts'
 
@@ -75,7 +75,10 @@ export function openLobby(me: Profile, events: Events): Session {
         peerId: peer.id,
         send: (m) => {
           if (m.t === 'picture') takePicture(m)
-          else if (m.t === 'state' && !ended) events.onState(structuredClone(m.view), m.you)
+          else if (m.t === 'state' && !ended) {
+            keepPictures(m.view.game)
+            events.onState(structuredClone(m.view), m.you)
+          }
         },
         close() {},
       }
@@ -157,6 +160,7 @@ export function joinLobby(code: string, me: Profile, events: Events, nothing = '
   const handle = (m: ToClient) => {
     if (m.t === 'state') {
       joined = online = true
+      keepPictures(m.view.game)
       events.onState(m.view, m.you)
     } else if (m.t === 'picture') takePicture(m)
     else if (m.t === 'reject') finish(m.reason)

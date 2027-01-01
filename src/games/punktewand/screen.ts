@@ -1,5 +1,6 @@
 import { html } from '../../ui/dom.ts'
-import { act, adjustButton, answerCard, choiceCard, desk, face, fullName, gameHeader, nameOf, names, nameTag, placeCard, points, portrait, ranking, secondsLeft, timerRing, toLobby } from '../../ui/table.ts'
+import { directed, modeSetting, ranks, teamCount, teamHint, teamName, teamPicker, teamShape, teamTotals } from '../../ui/setup.ts'
+import { act, adjustButton, answerCard, choiceCard, desk, face, fullName, gameHeader, nameOf, names, nameTag, placeCard, points, portrait, secondsLeft, timerRing, toLobby } from '../../ui/table.ts'
 import { sentPicture } from '../../net/pictures.ts'
 import { icons } from '../../ui/icons.ts'
 import type { Icon } from '../../ui/table.ts'
@@ -9,7 +10,7 @@ import { fold } from '../shared.ts'
 import { fromHsv, GREY, toHex } from './color.ts'
 import { sizeAt } from './paint.ts'
 import pictureBank from './pictures.json' with { type: 'json' }
-import { CATEGORY_COUNT, COLOR_NAME, columns, VALUES } from './rules.ts'
+import { CATEGORY_COUNT, COLOR_NAME, columns, TEAM_MIN, VALUES } from './rules.ts'
 import topicBank from './topics.json' with { type: 'json' }
 import type { Category, PunktewandView } from './rules.ts'
 
@@ -20,11 +21,25 @@ const pickedIn = (v: PunktewandView) => v.setup!.places.filter((p) => p !== null
 const isShort = (v: PunktewandView) => columns.length - v.setup!.played.length < CATEGORY_COUNT
 const tooFew = 'Zu wenig neue Fragen. Der Host kann gespielte Fragen in der Lobby zurücksetzen.'
 
+/** The entry for the teams in the list of groups. */
+const TEAMS = 'teams'
+/** Everyone first lands where they pick their team, and then with the categories. */
+const atTeams = (v: PunktewandView, t: Table) => !!v.teams && !t.search.trim() && (t.group === TEAMS || (!t.group && v.teams.free.includes(t.you)))
+const teamOf = (v: PunktewandView, id: string | null) => v.scores.find((s) => s.id === id)?.team
+
+/** What is missing before the start. Nothing else locks the button. */
+function missing(v: PunktewandView, t: Table, more: string) {
+  const n = pickedIn(v).length
+  if (isShort(v)) return tooFew
+  const team = v.fits ? null : teamHint(v.teams!, TEAM_MIN, directed(v.directorId, t))
+  return `${n} von ${CATEGORY_COUNT} gewählt${n < CATEGORY_COUNT && !team ? more : ''}${team ? `. ${team}` : ''}`
+}
+
 function statusOf(v: PunktewandView, t: Table) {
   const mine = v.directorId === t.you
   const q = v.question
   if (v.phase === 'ranking') return 'Endstand'
-  if (v.phase === 'setup') return pickedIn(v).length < CATEGORY_COUNT ? `Wählt zusammen ${CATEGORY_COUNT} Kategorien.` : mine ? 'Alle Plätze sind voll. Du kannst starten.' : `${nameOf(t, v.directorId)} startet gleich.`
+  if (v.phase === 'setup') return pickedIn(v).length < CATEGORY_COUNT ? `Wählt zusammen ${CATEGORY_COUNT} Kategorien.` : !v.fits ? 'Alle brauchen ein Team.' : mine ? 'Alle Plätze sind voll. Du kannst starten.' : `${nameOf(t, v.directorId)} startet gleich.`
   if (v.color?.picks) {
     const won = v.color.picks.filter((p) => p.won).map((p) => p.id)
     if (won.length > 2) return `${won.length} Leute holen je ${v.color.value} Punkte.`
@@ -32,7 +47,7 @@ function statusOf(v: PunktewandView, t: Table) {
   }
   if (v.color) return mine ? 'Alle mischen gerade ihre Farbe.' : !v.color.mine ? 'Die anderen mischen ihre Farbe.' : v.color.mine.locked ? 'Festgelegt. Warte auf die anderen.' : 'Mische die Farbe, so gut du kannst.'
   if (!q) return v.turnId === t.you ? 'Du bist dran. Sag, welches Feld du willst.' : v.turnId ? `${nameOf(t, v.turnId)} ist dran und sucht ein Feld aus.` : 'Gerade ist niemand dran.'
-  if (q.solvedBy) return `${nameOf(t, q.solvedBy) || 'Jemand'} holt ${q.value} Punkte.`
+  if (q.solvedBy) return `${nameOf(t, q.solvedBy) || 'Jemand'} holt ${q.value} Punkte${teamOf(v, q.solvedBy) === undefined ? '' : ` für ${teamName(teamOf(v, q.solvedBy)!)}`}.`
   if (q.answer) return 'Die Antwort ist aufgedeckt.'
   if (q.buzzed) return q.buzzed === t.you ? 'Du bist dran. Sag deine Antwort.' : `${nameOf(t, q.buzzed)} antwortet.`
   if (v.scores.every((s) => q.lockedOut.includes(s.id))) return 'Niemand darf mehr buzzern.'
@@ -84,7 +99,10 @@ export function find(typed: string): Block[] {
   }))).filter((b) => b.columns.length)
 }
 
-const picker = ({ places, played }: NonNullable<PunktewandView['setup']>, t: Table, mine: boolean) => {
+const picker = (v: PunktewandView, t: Table, mine: boolean) => {
+  const { places, played } = v.setup!
+  const d = directed(v.directorId, t)
+  const teaming = atTeams(v, t)
   const full = !places.includes(null)
   const searching = t.search.trim() !== ''
   const open = groups.find((g) => g.name === t.group) ?? groups[0]!
@@ -98,15 +116,19 @@ const picker = ({ places, played }: NonNullable<PunktewandView['setup']>, t: Tab
     <div class="browse">
       <nav class="groups" aria-label="Gruppen">${groups.map((g) => {
         const n = g.blocks.flatMap((b) => b.columns).filter((c) => isPicked(c.column)).length
-        return html`<button class="group" data-do="group" data-id="${g.name}" aria-pressed="${!searching && g === open}" aria-label="${g.name}${n > 0 && `, ${n} gewählt`}">${icons[g.icon]}<span>${g.name}</span>${n > 0 && html`<b>${n}</b>`}</button>`
+        return html`<button class="group" data-do="group" data-id="${g.name}" aria-pressed="${!searching && !teaming && g === open}" aria-label="${g.name}${n > 0 && `, ${n} gewählt`}">${icons[g.icon]}<span>${g.name}</span>${n > 0 && html`<b>${n}</b>`}</button>`
       })}</nav>
-      <label class="find">${icons.search}<input type="search" name="search" data-key="search" value="${t.search}" placeholder="In allen Gruppen suchen" aria-label="In allen Gruppen suchen" maxlength="28" autocomplete="off" spellcheck="false" /></label>
-      <div class="columns" data-key="columns-${searching ? 'search' : open.name}" role="group" aria-label="${searching ? 'Gefundene Kategorien' : open.name}" tabindex="0">
+      <div class="finder">${!teaming && html`<label class="find">${icons.search}<input type="search" name="search" data-key="search" value="${t.search}" placeholder="In allen Gruppen suchen" aria-label="In allen Gruppen suchen" maxlength="28" autocomplete="off" spellcheck="false" /></label>`}
+        ${(mine || v.teams) && modeSetting(v.mode, d)}
+        ${teaming && teamCount(v.teams!, d)}
+        ${v.teams && html`<button class="tool toteams" data-do="group" data-id="${TEAMS}" aria-pressed="${teaming}">${icons.people}<span>${v.teams.free.length ? `${v.teams.free.length} ohne Team` : 'Teams'}</span></button>`}
+      </div>
+      ${teaming ? teamPicker(v.teams!, d) : html`<div class="columns" data-key="columns-${searching ? 'search' : open.name}" role="group" aria-label="${searching ? 'Gefundene Kategorien' : open.name}" tabindex="0">
         ${blocks.map((b) => html`<section class="block" aria-label="${b.name}" data-key="${b.name}"><h3>${b.name}</h3><div class="mixed">
           ${b.columns.map(({ column: c, label }) => choiceCard({ id: c.id, name: label }, fullName(c), isPicked(c), played.includes(c.id), full))}
         </div></section>`)}
         ${!blocks.length && html`<p class="nothing">Nichts gefunden. Probier ein kürzeres Wort.</p>`}
-      </div>
+      </div>`}
     </div>
   </div>`
 }
@@ -190,11 +212,12 @@ function colorRound(v: PunktewandView, t: Table) {
   </section>`
 }
 
-function player(v: PunktewandView, t: Table, { id, score }: PunktewandView['scores'][number]) {
+function player(v: PunktewandView, t: Table, { id, team, score }: PunktewandView['scores'][number]) {
   const p = t.players.find((x) => x.id === id)
   if (!p) return ''
   const q = v.question
   const locked = q?.lockedOut.includes(id)
+  const shape = team ?? v.teams?.lists.findIndex((ids) => ids.includes(id))
   const active = !v.color && v.phase !== 'ranking' && (q ? (q.buzzed ?? q.solvedBy) : v.turnId) === id
   return html`<li class="tile c${p.color} ${active && 'is-active'} ${locked && 'is-locked'} ${!p.connected && 'is-away'}" data-key="${id}">
     ${face(p, t)}
@@ -206,7 +229,7 @@ function player(v: PunktewandView, t: Table, { id, score }: PunktewandView['scor
       <button data-act="score" data-id="${id}" data-delta="-100" aria-label="${p.name} 100 Punkte abziehen">−</button>
       <button data-act="score" data-id="${id}" data-delta="100" aria-label="${p.name} 100 Punkte geben">+</button>
     </div>`}
-    <div class="nameplate">${nameTag(p.name)}<output class="score ${score < 0 && 'is-minus'}">${points(score)}</output></div>
+    <div class="nameplate">${nameTag(p.name)}<output class="score ${score < 0 && 'is-minus'}">${shape !== undefined && shape >= 0 && teamShape(shape)}${points(score)}</output></div>
   </li>`
 }
 
@@ -214,9 +237,8 @@ function controls(v: PunktewandView, t: Table) {
   const q = v.question
   if (v.phase === 'setup') {
     const picked = pickedIn(v)
-    const n = picked.length
-    return html`<p class="note">${isShort(v) ? tooFew : `${n} von ${CATEGORY_COUNT} gewählt${n < CATEGORY_COUNT ? '. Alle dürfen mitwählen.' : ''}`}</p>
-      ${act('begin', 'next', 'Los geht’s', 'primary', n === CATEGORY_COUNT)}
+    return html`<p class="note">${missing(v, t, '. Alle dürfen mitwählen.')}</p>
+      ${act('begin', 'next', 'Los geht’s', 'primary', picked.length === CATEGORY_COUNT && v.fits)}
       <div class="toolbox">${act('shuffle', 'shuffle', 'Mischen', 'tool', !isShort(v) && picked.filter((p) => p.by).length < CATEGORY_COUNT)}<button class="tool" data-do="stop">Abbrechen</button></div>`
   }
   if (v.phase === 'ranking') {
@@ -249,14 +271,14 @@ export const canBuzz = (v: PunktewandView, you: string) =>
   v.question?.buzzers === 'open' && !v.question.buzzed && v.directorId !== you && !v.question.lockedOut.includes(you)
 
 function corner(v: PunktewandView, t: Table) {
-  if (v.phase === 'setup') return html`<p class="note">${isShort(v) ? tooFew : `${pickedIn(v).length} von ${CATEGORY_COUNT} gewählt${pickedIn(v).length < CATEGORY_COUNT ? '. Such mit aus!' : ''}`}</p>`
+  if (v.phase === 'setup') return html`<p class="note">${missing(v, t, '. Such mit aus!')}</p>`
   if (v.phase === 'ranking') return html`<p class="note">${t.isHost ? 'Zurück zur Lobby geht es hier.' : 'Gleich geht es zurück in die Lobby.'}</p>${t.isHost && toLobby}`
   if (v.color) return html`<p class="note">${v.color.picks ? 'Gleich geht es zurück zur Wand.' : v.color.mine?.locked ? 'Deine Farbe steht fest.' : v.color.mine ? 'Hier wird nicht gebuzzert. Alle mischen gleichzeitig.' : 'In der nächsten Runde bist du wieder dabei.'}</p>`
   const q = v.question
   const can = canBuzz(v, t.you)
   const hint = !q
     ? v.turnId === t.you ? 'Du bist dran. Such dir ein Feld aus.' : 'Noch zu'
-    : q.lockedOut.includes(t.you) ? 'Für diese Frage gesperrt'
+    : q.lockedOut.includes(t.you) ? v.teamScores.length ? 'Dein Team ist für diese Frage gesperrt' : 'Für diese Frage gesperrt'
     : can ? 'Klicken oder Leertaste'
     : q.buzzed === t.you ? (q.buzzers === 'closed' ? 'Du bist dran. Sag deine Antwort.' : 'Du warst zuerst dran')
     : q.buzzed && q.buzzers === 'closed' ? `Öffnet, wenn ${nameOf(t, q.buzzed)} falsch antwortet`
@@ -270,23 +292,26 @@ function corner(v: PunktewandView, t: Table) {
 }
 
 /** Whose turn it is, always in the same corner. */
-const turn = (v: PunktewandView, t: Table) => html`<p class="turn ${!v.color && v.turnId === t.you && 'is-you'}">${v.color ? 'Alle raten' : v.turnId === t.you ? 'Du bist dran' : v.turnId ? html`${portrait(t, v.turnId)}<span class="${nameOf(t, v.turnId).length > 9 && 'is-long'}">${nameOf(t, v.turnId)} ist dran</span>` : 'Niemand ist dran'}</p>`
+const turn = (v: PunktewandView, t: Table) => !v.color && teamOf(v, v.turnId) !== undefined ? html`<p class="turn has-team ${v.turnId === t.you && 'is-you'}">${teamShape(teamOf(v, v.turnId)!)}<span class="${nameOf(t, v.turnId).length > 9 && 'is-long'}"><small>${teamName(teamOf(v, v.turnId)!)} ist dran</small>${v.turnId === t.you ? 'Du wählst' : nameOf(t, v.turnId)}</span></p>` : html`<p class="turn ${!v.color && v.turnId === t.you && 'is-you'}">${v.color ? 'Alle raten' : v.turnId === t.you ? 'Du bist dran' : v.turnId ? html`${portrait(t, v.turnId)}<span class="${nameOf(t, v.turnId).length > 9 && 'is-long'}">${nameOf(t, v.turnId)} ist dran</span>` : 'Niemand ist dran'}</p>`
 
 export function punktewandScreen(v: PunktewandView, t: Table) {
   const mine = v.directorId === t.you
   const playing = v.phase !== 'setup' && v.phase !== 'ranking'
-  return html`<main class="play punktewand ${v.color && 'is-coloring'} ${v.phase === 'setup' && 'is-setup'}" data-key="punktewand">
+  // The tiles of a team stand together.
+  const sorted = v.teamScores.length ? { ...v, scores: v.scores.toSorted((a, b) => (a.team ?? 0) - (b.team ?? 0)) } : v
+  return html`<main class="play punktewand ${playing && v.teamScores.length > 0 && 'has-teams'} ${v.color && 'is-coloring'} ${v.phase === 'setup' && 'is-setup'}" data-key="punktewand">
     ${gameHeader('Punktewand', statusOf(v, t), t, emblem)}
+    ${playing && v.teamScores.length > 0 && html`<div class="totals">${teamTotals(v.teamScores)}</div>`}
     <section class="stage">
       ${v.phase === 'setup'
-        ? picker(v.setup!, t, mine)
+        ? picker(v, t, mine)
         : v.phase === 'ranking'
-          ? ranking(v.scores.map(({ id, score }) => ({ id, score, name: nameOf(t, id), picture: portrait(t, id) })))
-          : html`${board(v, mine)}${v.question && questionPanel(v, t)}${v.color && colorRound(v, t)}`}
+          ? ranks(v.scores, v.teamScores, t)
+          : html`${board(v, mine)}${v.question && questionPanel(v, t)}${v.color && colorRound(sorted, t)}`}
     </section>
     ${playing && turn(v, t)}
     ${desk(v.directorId, t, mine ? controls(v, t) : corner(v, t))}
-    <ul class="strip" aria-label="Punktestand">${v.scores.map((s) => player(v, t, s))}</ul>
+    <ul class="strip" aria-label="Punktestand">${sorted.scores.map((s) => player(v, t, s))}</ul>
   </main>`
 }
 

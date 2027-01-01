@@ -1,5 +1,5 @@
 import { shuffled } from './game.ts'
-import type { Seats, Timer } from './game.ts'
+import type { Seats, Timer, UsedQuestions } from './game.ts'
 
 /** The one clock of a game that runs itself. Starting it again replaces what was due. */
 export class Clock {
@@ -44,11 +44,28 @@ export function tidy(raw: unknown, max: number) {
 /** For comparing words: no capitals, ä is a, ß is ss. */
 export const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ß', 'ss')
 
+/** Some question of these that was never asked, or else the one asked longest ago. */
+export function drawQuestion<Q extends { id: string }>(list: Q[], used: UsedQuestions): Q {
+  const fresh = list.filter((q) => !used.has(q.id))
+  const question = (fresh.length ? shuffled(fresh) : used.order().flatMap((id) => list.find((q) => q.id === id) ?? []))[0]!
+  used.add(question.id)
+  return question
+}
+
 /** The next one after `last` who can play, in a circle. */
 export function following(ids: string[], last: string | null, can: (id: string) => boolean) {
   const at = ids.indexOf(last ?? '') + 1
   return [...ids.slice(at), ...ids.slice(0, at)].find(can) ?? null
 }
+
+/** The director sets up the teams like a host, and is not one of the people to share out. */
+export const withoutDirector = ({ directorId, hostId, ids, online }: Seats): Seats => ({
+  directorId, hostId: directorId ?? hostId, ids: ids.filter((id) => id !== directorId), online: online.filter((id) => id !== directorId),
+})
+
+/** How a game with a director can be played. */
+export const MODES = ['alle', 'teams'] as const
+export type Mode = (typeof MODES)[number]
 
 export const TEAM_NAMES = ['Blau', 'Rot', 'Grün', 'Gelb']
 

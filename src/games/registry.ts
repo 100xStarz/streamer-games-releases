@@ -1,4 +1,7 @@
 import type { Game } from './game.ts'
+import { Eingeschult } from './eingeschult/rules.ts'
+import type { EingeschultView } from './eingeschult/rules.ts'
+import { eingeschultScreen, eingeschultSound } from './eingeschult/screen.ts'
 import { GleicheWelle, WAVE_MIN } from './gleichewelle/rules.ts'
 import type { GleicheWelleView } from './gleichewelle/rules.ts'
 import { gleicheWelleScreen, gleicheWelleSound } from './gleichewelle/screen.ts'
@@ -104,5 +107,15 @@ export const games: Game[] = [
     start: (used) => new Steilkurve(used),
     screen: (view, table) => steilkurveScreen(view as SteilkurveView, table),
     sound: (before, after, you) => steilkurveSound(before as SteilkurveView, after as SteilkurveView, you),
+  },
+  {
+    id: 'eingeschult',
+    title: 'Eingeschult',
+    tagline: 'Von Klasse 1 bis 13, jede Antwort von Hand geschrieben. Drei Leben, und zweimal darfst du spicken.',
+    cover: new URL('./eingeschult/cover.webp', import.meta.url).href,
+    world: new URL('./eingeschult/world.webp', import.meta.url).href,
+    start: (used, _seats, changed) => new Eingeschult(used, changed),
+    screen: (view, table) => eingeschultScreen(view as EingeschultView, table),
+    sound: (before, after, you) => eingeschultSound(before as EingeschultView, after as EingeschultView, you),
   },
 ]

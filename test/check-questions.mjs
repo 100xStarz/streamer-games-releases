@@ -6,7 +6,8 @@ const problems = []
 const FULL = {
   pictures: [8, 15], // 54 colour tasks are private: only their names and colours are in the project.
   colors: { all: 84, free: 30 }, higher: [12, 40], waves: [10, 300], places: [15, 300],
-  steep: 40 } // questions per level
+  steep: 40, // questions per level
+  school: { each: 20, finale: 240 } }
 const must = (ok, text) => ok || problems.push(text)
 const plain = (s) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
@@ -219,5 +220,19 @@ for (let level = 1; level <= 15; level++) {
 const longest = steep.filter((q) => q.wrong.every((w) => w.length < q.answer.length)).length
 must(longest <= 0.4 * steep.length, `the right answer is the longest in ${longest} of ${steep.length} Steilkurve questions`)
 
-console.log(problems.length ? problems.join('\n') : `PASS ${higher.flatMap((c) => c.items).length} items in ${higher.length} categories, ${wave.length} topics, ${places.length} Stadt Land Fluss categories, ${all.length} Punktewand questions in ${categories.length} categories, ${topics.length} topics with 90 questions each, ${wackel.length} Wackelkandidat questions, ${steep.length} Steilkurve questions`)
+const { questions: school, finale } = read('eingeschult/questions.json')
+const subjects = ['Deutsch', 'Mathe', 'Sachunterricht', 'Naturwissenschaften']
+for (let grade = 1; grade <= 13; grade++) for (const subject of subjects) {
+  const here = school.filter((q) => q.grade === grade && q.subject === subject).length
+  must(here === FULL.school.each, `Klasse ${grade}, ${subject}: ${here} questions`)
+}
+must(finale.length === FULL.school.finale, `${finale.length} questions for the finale`)
+must(school.length === 52 * FULL.school.each, `${school.length} Eingeschult questions with a wrong class or subject among them`)
+for (const q of [...school, ...finale]) {
+  check(q)
+  must(q.answer.length <= 60, `${q.id}: answer with ${q.answer.length} characters`)
+  german([q.question, q.answer, ...q.accepted].join(' '), q.id)
+}
+
+console.log(problems.length ? problems.join('\n') : `PASS ${higher.flatMap((c) => c.items).length} items in ${higher.length} categories, ${wave.length} topics, ${places.length} Stadt Land Fluss categories, ${all.length} Punktewand questions in ${categories.length} categories, ${topics.length} topics with 90 questions each, ${wackel.length} Wackelkandidat questions, ${steep.length} Steilkurve questions, ${school.length + finale.length} Eingeschult questions`)
 process.exit(problems.length ? 1 : 0)

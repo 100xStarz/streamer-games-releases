@@ -38,6 +38,8 @@ const SOUNDS = {
   wrong: [[233, 0, 0.18], [175, 0.17, 0.35]],
   time: [[440, 0, 0.12], [440, 0.2, 0.12], [440, 0.4, 0.3]],
   heart: [[392, 0, 0.2], [311, 0.18, 0.2], [196, 0.36, 0.6]],
+  // A school bell, rung twice.
+  bell: [0, 0.55].flatMap((at) => [[1319, at, 0.5], [1976, at, 0.35], [1319, at + 0.12, 0.5], [1976, at + 0.12, 0.35]] as [number, number, number][]),
   joker: [[587, 0, 0.1], [880, 0.08, 0.1], [1175, 0.16, 0.25]],
 } satisfies Record<string, [number, number, number][]>
 

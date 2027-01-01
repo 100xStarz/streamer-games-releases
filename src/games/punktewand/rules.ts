@@ -1,6 +1,7 @@
 import { shuffled } from '../game.ts'
 import type { Running, Seats, Timer, UsedQuestions } from '../game.ts'
-import { Clock } from '../shared.ts'
+import { Clock, following, MODES, Teams, withoutDirector } from '../shared.ts'
+import type { Mode, TeamsView } from '../shared.ts'
 import { distance, fromHex, isColor, matchOf } from './color.ts'
 import type { OwnQuestion, ReadyTask } from './own.ts'
 import pictureBank from './pictures.json' with { type: 'json' }
@@ -13,6 +14,7 @@ export const VALUES = [100, 200, 300, 400, 500]
 /** How many the table picks. The column after them is always the colour game. */
 export const CATEGORY_COUNT = 5
 export const COLOR_NAME = 'Farbtreffer'
+export const TEAM_MIN = 1
 const BUZZ_MS = 5_000
 const ANSWER_MS = 4_000
 const COLOR_MS = 30_000
@@ -61,9 +63,18 @@ export interface PunktewandView {
   turnId: string | null
   /** Only during setup: the places to fill, and the ids of columns where a value has no unasked question left. */
   setup: { places: (Place | null)[]; played: string[] } | null
+  mode: Mode
+  modes: readonly Mode[]
+  /** Only during a setup with teams. */
+  teams: TeamsView | null
+  /** Every online player has a team and every team has somebody. Always true without teams. */
+  fits: boolean
+  /** One score per team, empty without teams. */
+  teamScores: number[]
   /** `topic` is null for mixed categories. */
   categories: { name: string; topic: string | null; kind: Kind; open: boolean[] }[]
-  scores: { id: string; score: number }[]
+  /** `team` is only there in a running game with teams. */
+  scores: { id: string; team?: number; score: number }[]
   question: {
     category: number
     value: number
@@ -135,6 +146,8 @@ interface Round {
 
 interface Ruling {
   playerIds: string[]
+  /** The teams that got the points too, each of them once. */
+  teams: number[]
   points: number
   /** What was ruled on, with the buzzers as they were before. */
   of: { question: Open; buzzers: Open['buzzers'] } | { round: Round }
@@ -146,6 +159,15 @@ export class Punktewand implements Running {
   private wall: { name: string; topic: string | null; kind: Kind; cells: (Question | ReadyTask | null)[] }[] = []
   /** Players without an entry have 0 points, so latecomers can simply join in. */
   private scores = new Map<string, number>()
+  private mode: Mode = 'alle'
+  private picked = new Teams()
+  /** Who plays for which team, also of those who left. Empty without teams. */
+  private teamOf = new Map<string, number>()
+  private teamScores: number[] = []
+  /** Whose turn it was last in each team. */
+  private lastOf: (string | null)[] = []
+  /** The team whose turn it is. */
+  private turnTeam: number | null = null
   private question: Open | null = null
   private round: Round | null = null
   private rulings: Ruling[] = []
@@ -183,8 +205,13 @@ export class Punktewand implements Running {
         this.phase === 'setup'
           ? { places: this.places, played: this.columns.filter((c) => !this.isFresh(c)).map((c) => c.id) }
           : null,
+      mode: this.mode,
+      modes: MODES,
+      teams: this.phase === 'setup' && this.mode === 'teams' ? this.picked.view(withoutDirector(seats).ids) : null,
+      fits: this.fits(),
+      teamScores: this.teamScores,
       categories: this.wall.map((c) => ({ name: c.name, topic: c.topic, kind: c.kind, open: c.cells.map((x) => x !== null) })),
-      scores: ids.filter((x) => x !== directorId).map((x) => ({ id: x, score: this.scores.get(x) ?? 0 })),
+      scores: ids.filter((x) => x !== directorId).map((x) => ({ id: x, ...(this.teamOf.has(x) && { team: this.teamOf.get(x)! }), score: this.scores.get(x) ?? 0 })),
       question: q && {
         category: q.category,
         value: q.source.value,
@@ -193,7 +220,7 @@ export class Punktewand implements Running {
         answer: q.revealed ? q.source.answer : null,
         buzzers: q.buzzers,
         buzzed: q.buzzed,
-        lockedOut: q.lockedOut,
+        lockedOut: this.teamScores.length ? ids.filter((x) => x !== directorId && this.isLocked(q, x)) : q.lockedOut,
         solvedBy: q.solvedBy,
         timeUp: q.timeUp,
       },
@@ -244,9 +271,16 @@ export class Punktewand implements Running {
     if (m.a === 'pick') return this.phase === 'setup' && this.pick(id, m.id)
     if (m.a === 'unpick') return this.phase === 'setup' && this.unpick(id, m.id, id === seats.directorId)
     if (m.a === 'color' || m.a === 'lock') return id !== seats.directorId && seats.ids.includes(id) && this.choose(id, m.value, m.a === 'lock')
+    if (this.phase === 'setup' && this.mode === 'teams' && this.picked.act(id, m, withoutDirector(seats))) return true
     if (id !== seats.directorId) return false
     const { question: q, round } = this
     switch (m.a) {
+      case 'mode': {
+        const mode = MODES.find((x) => x === m.id)
+        if (this.phase !== 'setup' || !mode || mode === this.mode) return false
+        this.mode = mode
+        return true
+      }
       case 'shuffle':
         return this.phase === 'setup' && this.shuffle()
       case 'begin':
@@ -278,7 +312,7 @@ export class Punktewand implements Running {
         const { id: who, delta } = m
         if (this.phase === 'setup' || typeof who !== 'string' || who === seats.directorId || !seats.ids.includes(who)) return false
         if (delta !== 100 && delta !== -100) return false
-        this.add(who, delta)
+        this.add([who], this.teamsOf([who]), delta)
         return true
       }
       case 'undo':
@@ -311,6 +345,7 @@ export class Punktewand implements Running {
   private settle(seats: Seats) {
     this.seats = seats
     const q = this.question
+    if (this.teamScores.length) for (const id of withoutDirector(seats).ids) if (!this.teamOf.has(id)) this.teamOf.set(id, this.smallest())
     this.places = this.places.map((p) => (p?.by && !seats.ids.includes(p.by) ? { ...p, by: null } : p))
     const plays = (id: string | null) => id !== null && id !== seats.directorId && seats.ids.includes(id)
     if (q && !isDone(q) && !plays(q.buzzed)) {
@@ -324,7 +359,7 @@ export class Punktewand implements Running {
       const deciding = seats.online.filter((id) => !round.knows.has(id))
       if (seats.online.includes(seats.directorId!) && deciding.length && deciding.every((id) => round.picks.get(id)?.locked)) this.finish(round)
     }
-    if (this.phase === 'board' && !(plays(this.turnId) && seats.online.includes(this.turnId!))) this.advance(seats)
+    if (this.phase === 'board' && !(plays(this.turnId) && seats.online.includes(this.turnId!))) this.advance(seats, true)
     if (this.turnId && seats.ids.includes(this.turnId)) this.order = seats.ids
     this.runClock()
   }
@@ -347,16 +382,47 @@ export class Punktewand implements Running {
     if (wait === 'answer') this.clock.start(ANSWER_MS, () => this.close(this.seats), false)
   }
 
-  /** The next connected player in seat order, at the start a random one. Stays if there is nobody else. */
-  private advance({ directorId, ids, online }: Seats) {
+  /** The next connected player in seat order, at the start a random one. Stays if there is nobody else. `same` leaves the turn with the team. */
+  private advance({ directorId, ids, online }: Seats, same = false) {
+    if (this.teamScores.length) return this.advanceTeams(same)
     const at = this.order.indexOf(this.turnId!) + 1
     const next = this.turnId ? [...this.order.slice(at), ...this.order.slice(0, at), ...ids] : shuffled(ids)
     this.turnId = next.find((id) => id !== directorId && online.includes(id)) ?? (ids.includes(this.turnId!) ? this.turnId : null)
   }
 
+  private advanceTeams(same: boolean) {
+    const { ids, online } = withoutDirector(this.seats)
+    const count = this.teamScores.length
+    const first = this.turnTeam === null ? Math.floor(Math.random() * count) : this.turnTeam + (same ? 0 : 1)
+    for (let i = 0; i < count; i++) {
+      const team = (first + i) % count
+      // In the order in which they got their team, so somebody who left still has a place in it.
+      const members = [...this.teamOf].filter(([, x]) => x === team).map(([id]) => id)
+      const next = following(members, this.lastOf[team]!, (id) => online.includes(id))
+      if (!next) continue
+      this.turnTeam = team
+      this.turnId = this.lastOf[team] = next
+      return
+    }
+    if (!ids.includes(this.turnId!)) this.turnId = null
+  }
+
+  /** The team with the fewest people who are at the table. */
+  private smallest() {
+    const sizes = this.teamScores.map((_, team) => withoutDirector(this.seats).ids.filter((id) => this.teamOf.get(id) === team).length)
+    return sizes.indexOf(Math.min(...sizes))
+  }
+
+  private fits = () => this.mode === 'alle' || this.picked.fits(withoutDirector(this.seats).online, TEAM_MIN)
+  private teamsOf = (ids: string[]) => [...new Set(ids.flatMap((id) => this.teamOf.get(id) ?? []))]
+  /** One wrong answer locks the whole team. */
+  private isLocked = (q: Open, id: string) => q.lockedOut.some((x) => x === id || (this.teamOf.has(x) && this.teamOf.get(x) === this.teamOf.get(id)))
   private isFresh = (c: Category) => VALUES.every((v) => c.questions.some((q) => q.value === v && !this.used.has(q.id)))
   private isPlayed = () => this.wall.every((c) => c.cells.every((x) => !x))
-  private add = (id: string, points: number) => this.scores.set(id, (this.scores.get(id) ?? 0) + points)
+  private add(ids: string[], teams: number[], points: number) {
+    for (const id of ids) this.scores.set(id, (this.scores.get(id) ?? 0) + points)
+    for (const team of teams) this.teamScores[team]! += points
+  }
 
   /** Only adds, so two people who click the same column at once do not cancel each other out. */
   private pick(by: string, id: unknown) {
@@ -386,7 +452,17 @@ export class Punktewand implements Running {
   }
 
   private begin() {
-    if (this.places.includes(null)) return false
+    if (this.places.includes(null) || !this.fits()) return false
+    if (this.mode === 'teams') {
+      const { lists } = this.picked.view(withoutDirector(this.seats).ids)
+      this.teamScores = lists.map(() => 0)
+      this.lastOf = lists.map(() => null)
+      // In seat order, which is the order of the turns.
+      for (const id of this.seats.ids) {
+        const team = lists.findIndex((list) => list.includes(id))
+        if (team >= 0) this.teamOf.set(id, team)
+      }
+    }
     this.build(this.places.map((p) => this.columns.find((c) => c.id === p!.id)!))
     return true
   }
@@ -432,7 +508,7 @@ export class Punktewand implements Running {
 
   private buzz(id: string) {
     const q = this.question
-    if (!q || q.buzzers !== 'open' || q.buzzed || q.lockedOut.includes(id)) return false
+    if (!q || q.buzzers !== 'open' || q.buzzed || this.isLocked(q, id)) return false
     q.buzzed = id
     return true
   }
@@ -456,8 +532,9 @@ export class Punktewand implements Running {
   }
 
   private award(playerIds: string[], points: number, of: Ruling['of']) {
-    this.rulings.push({ playerIds, points, of })
-    for (const id of playerIds) this.add(id, points)
+    const teams = this.teamsOf(playerIds)
+    this.rulings.push({ playerIds, teams, points, of })
+    this.add(playerIds, teams, points)
   }
 
   private rule(q: Open, playerId: string, right: boolean) {
@@ -476,7 +553,7 @@ export class Punktewand implements Running {
   private undo() {
     const last = this.rulings.pop()
     if (!last) return false
-    for (const id of last.playerIds) this.add(id, -last.points)
+    this.add(last.playerIds, last.teams, -last.points)
     if ('round' in last.of) {
       last.of.round.winners = []
       return true
