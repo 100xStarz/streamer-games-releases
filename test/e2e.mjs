@@ -1564,7 +1564,7 @@ async function friends() {
   await press(b, 'Anna', 'unfriend')
   await until('Anna is gone at Ben’s', async () => !(await line(b, 'Anna')))
   a = await start('Anna')
-  assert.match(await line(a, 'Ben'), /Offline/)
+  await sees(a, 'Ben', 'Offline')
   await until('Ben is gone at Anna’s', async () => !(await line(a, 'Ben')), 100_000)
   // A new tag is a new person.
   await click(a, '[data-do=new-tag]')

@@ -30,6 +30,12 @@ const CHECK = `(() => {
   if (location.hash.includes('roster') && !document.querySelector('.roster:popover-open li')) bad.push('no open list')
   const panel = /^#(friends|settings)/.exec(location.hash)?.[1]
   if (panel && !document.querySelector('#' + panel + ':popover-open')) bad.push('no open panel')
+  // The close button, the switches and the buttons of a panel end on one line, and the cross is in the middle.
+  if (panel) {
+    const close = document.querySelector('#' + panel + ' > header .tool'), box = close.getBoundingClientRect(), cross = close.querySelector('svg').getBoundingClientRect()
+    if (Math.abs(box.left + box.right - cross.left - cross.right) > 0.4 || Math.abs(box.top + box.bottom - cross.top - cross.bottom) > 0.4) bad.push('cross not in the middle')
+    for (const e of document.querySelectorAll('#' + panel + ' :is(.switch i, .does, form .secondary)')) if (Math.abs(e.getBoundingClientRect().right - box.right) > 1) bad.push('not in line with the close button ' + e.className)
+  }
   const name = (e) => (e.getAttribute('class') || e.tagName) + ':' + e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 24)
   for (const e of document.querySelectorAll('#app *:not(.avatar *, .sky *, .reel div *)')) {
     const r = e.getBoundingClientRect()
