@@ -5,6 +5,7 @@ import { avatar, EXTRA_NAMES, FIGURE_NAMES, MOOD_NAMES } from './avatar.ts'
 import { html } from './dom.ts'
 import type { Html } from './dom.ts'
 import { icons, logo } from './icons.ts'
+import { settingsButton } from './panels.ts'
 
 const COLOR_NAMES = ['Ziegelrot', 'Himmelblau', 'Senfgelb', 'Pflaume', 'Petrol', 'Rosa', 'Moosgrün', 'Nachtblau', 'Zimt', 'Schiefer']
 
@@ -52,6 +53,7 @@ export function homeScreen({ profile, code, busy, wrong, errorText, update, repo
   const locked = busy || update.percent !== null
   return html`<main class="home" data-key="home">
     <h1>${logo}<span>Streamer Games</span></h1>
+    <div class="corner">${settingsButton(true)}</div>
     <section class="hero c${profile.color}" aria-label="Du">
       ${avatar(profile)}
       <div class="stand">

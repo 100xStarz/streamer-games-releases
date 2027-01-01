@@ -48,6 +48,12 @@ if (!app.requestSingleInstanceLock()) {
     protocol.handle('app', (request) => {
       const url = new URL(request.url)
       if (url.host === 'couchrunde' && url.pathname === '/update') return answerUpdate(request.method)
+      if (url.host === 'couchrunde' && url.pathname === '/fullscreen' && request.method === 'POST') {
+        // Only the window in front can have been clicked.
+        const win = BrowserWindow.getFocusedWindow()
+        win?.setFullScreen(!win.isFullScreen())
+        return new Response(null, { status: 204 })
+      }
       if (url.host === 'couchrunde' && url.pathname.startsWith('/pictures/')) return answerPictures(path.join(app.getPath('documents'), 'Streamer Games Bilder'), url.pathname)
       const file = path.join(DIST, decodeURIComponent(url.pathname))
       if (url.host !== 'couchrunde' || !file.startsWith(DIST + path.sep)) return new Response(null, { status: 404 })

@@ -6,6 +6,10 @@ const RETRY_MS = 15_000
 const CONNECT_MS = 4_000
 const MAX_BITRATE = 150_000 // times 9 viewers = about 1.4 Mbit/s upload
 
+/** The id is only a wish: without that camera it is the default one. */
+export const openCamera = (deviceId?: string) =>
+  navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 180, frameRate: 15, deviceId: deviceId || undefined }, audio: false })
+
 /**
  * Webcam mesh: everyone with a camera calls everyone else, one way, video only.
  * Player ids and room state still go through the host.
@@ -40,11 +44,8 @@ export class Cams {
     p.id === you ? this.own : p.cam ? (this.incoming.get(p.peerId) ?? null) : null
 
   /** Throws the getUserMedia error when there is no usable camera. */
-  async start() {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: 320, height: 180, frameRate: 15 },
-      audio: false,
-    })
+  async start(deviceId?: string) {
+    const stream = await openCamera(deviceId)
     this.own = stream
     return stream
   }

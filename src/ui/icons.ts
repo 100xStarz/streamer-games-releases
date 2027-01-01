@@ -48,15 +48,13 @@ export const icons = {
   half: icon(html`<circle cx="12" cy="12" r="8.500"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="currentColor"/>`),
   // A hat above two glasses.
   spy: icon(html`<path d="M7.500 9 9 4h6l1.500 5z" fill="currentColor"/><path d="M3 10h18"/><circle cx="7.500" cy="16" r="3"/><circle cx="16.500" cy="16" r="3"/><path d="M10.500 15.500c1-.8 2-.8 3 0"/>`),
+  friends: icon(html`<circle cx="8.500" cy="8.500" r="3.500"/><path d="M2.500 20c0-4 2.500-6 6-6 1.800 0 3.300.5 4.300 1.500"/><path d="M17.500 21c-2.500-1.700-4.500-3.400-4.500-5.500a2.300 2.300 0 0 1 4.500-.8 2.300 2.300 0 0 1 4.500.8c0 2.100-2 3.800-4.500 5.500z" fill="currentColor"/>`),
+  settings: icon(html`<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.800"/><circle cx="8" cy="17" r="2.800"/>`),
   plus: icon(html`<path d="M12 5v14M5 12h14"/>`),
 }
 
-export const logo = html`<svg class="logo" viewBox="20 17 88 94" aria-hidden="true">
-  <defs>
-    <linearGradient id="logo-a" x2="1" y2="1"><stop stop-color="#c4f2ff"/><stop offset="1" stop-color="#3dbdf0"/></linearGradient>
-    <linearGradient id="logo-b" x2="1" y2="1"><stop stop-color="#ffb055"/><stop offset="1" stop-color="#f4520f"/></linearGradient>
-  </defs>
-  <path d="M50 54h36a18 18 0 0 1 18 18v17a18 18 0 0 1-18 18H31a7 7 0 0 1-7-7v-8a7 7 0 0 1 7-7h43a5 5 0 0 0 5-5v-8H50z" fill="url(#logo-b)"/>
-  <path d="M83 74H42a18 18 0 0 1-18-18V39a18 18 0 0 1 18-18h55a7 7 0 0 1 7 7v8a7 7 0 0 1-7 7H54a5 5 0 0 0-5 5v4h34a7 7 0 0 1 7 7v8a7 7 0 0 1-7 7z" fill="url(#logo-a)"/>
-  <path d="M27 50V39a15 15 0 0 1 15-15h55" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2.500" stroke-linecap="round"/>
+export const logo = html`<svg class="logo" viewBox="20 20 88 88" aria-hidden="true">
+  <path d="M108 20H48A27 27 0 0 0 48 74H64L76 54H48A3.5 3.5 0 0 1 48 43H108L96 31.5Z" fill="#fff3e4"/>
+  <path d="M20 108H80A27 27 0 0 0 80 54H70L58 74H80A5.5 5.5 0 0 1 80 85H20L32 96.5Z" fill="#ffc53d"/>
+  <path d="M70 54H76L64 74H58Z" fill="#d9912a"/>
 </svg>`

@@ -44,13 +44,14 @@ const until = async (check) => {
     if (v) return v
     await sleep(200)
   }
-  throw new Error('timed out')
+  throw new Error(`timed out: ${check}`)
 }
 const fill = (sel, v) => `(() => { const i = document.querySelector('${sel}'); i.value = '${v}'; i.dispatchEvent(new Event('input', { bubbles: true })) })()`
 
 try {
   const [host, guest] = await Promise.all([start(9331), start(9332)])
-  await until(() => host(`!!document.querySelector('#name')`))
+  // The tag goes to the lobby when somebody joins, and no person is as fast as this script.
+  for (const page of [host, guest]) await until(() => page(`!!document.querySelector('.mytag')`))
   await host(fill('#name', 'Jörg'))
   await host(`document.querySelector('[data-form=create] button').click()`)
   const code = await until(() => host(`document.querySelector('output.code')?.textContent`))
@@ -66,10 +67,19 @@ try {
   assert.equal(await names(guest), 'Jörg,Änne')
   assert.equal(await guest(`document.fonts.check('20px "Big Shoulders Variable"')`), true)
 
+  // Keys, tags and the friends connection work in the packaged app too.
+  await until(() => guest(`!!document.querySelector('.tile [data-do=add-friend]:not(:disabled)')`))
+  await guest(`document.querySelector('.tile [data-do=add-friend]').click()`)
+  await until(() => host(`!!document.querySelector('#friends [data-do=request-yes]')`))
+  await host(`document.querySelector('#friends [data-do=request-yes]').click()`)
+  await until(() => guest(`document.querySelector('#friends .is-here strong')?.textContent === 'Jörg'`))
+  console.log('ok   two people in the packaged app are friends')
+
   // Werwölfe with five people: the packaged voice files load, decode and play.
   const more = await Promise.all([9333, 9334, 9335].map(start))
   for (const [i, page] of more.entries()) {
     await until(() => page(`!!document.querySelector('#name')`))
+    await page(`document.querySelector('[name=hidden]').click()`)
     await page(fill('#name', ['Cem', 'Dora', 'Emil'][i]))
     await page(fill('#code', code))
     await page(`document.querySelector('[data-form=join] button').click()`)

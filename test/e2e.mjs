@@ -1,12 +1,13 @@
 // Drives the real built app through the real PeerJS broker, with Chromium's fake camera.
-// Usage: electron test/e2e.mjs lobby|ten|game|hearts|wolves|higher|waves|words|steep|relay|frames
-import { app, BrowserWindow, screen } from 'electron'
+// Usage: electron test/e2e.mjs lobby|ten|game|hearts|wolves|higher|waves|words|steep|settings|friends|relay|frames
+import { app, BrowserWindow, net, screen, session } from 'electron'
 import assert from 'node:assert/strict'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
-const scenario = process.argv.find((a) => ['ten', 'game', 'hearts', 'wolves', 'higher', 'waves', 'words', 'steep', 'relay', 'frames'].includes(a)) ?? 'lobby'
+const scenario = process.argv.find((a) => ['ten', 'game', 'hearts', 'wolves', 'higher', 'waves', 'words', 'steep', 'settings', 'friends', 'relay', 'frames'].includes(a)) ?? 'lobby'
 const OUT = path.join(import.meta.dirname, '../test-output')
 mkdirSync(OUT, { recursive: true })
 app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
@@ -26,6 +27,13 @@ if (scenario !== 'frames') app.commandLine.appendSwitch('disable-gpu')
 app.commandLine.appendSwitch('disable-smooth-scrolling')
 app.on('browser-window-created', (_e, w) => w.hide())
 const first = new Promise((r) => app.once('browser-window-created', (_e, w) => r(w)))
+
+// Everyone else appears offline, so the public broker has no more to do than before.
+if (scenario !== 'friends') {
+  const offline = path.join(documents, 'offline.cjs')
+  writeFileSync(offline, "localStorage.friends ??= 'off'")
+  void app.whenReady().then(() => session.defaultSession.registerPreloadScript({ type: 'frame', filePath: offline }))
+}
 
 const { createWindow } = await import('../dist-main/main.js')
 
@@ -78,7 +86,7 @@ async function shot(w, name, width, height) {
 }
 async function fits(w, what) {
   // What is scrolled away inside the list of columns is meant to be out of sight.
-  const spill = await js(w, `[...document.querySelectorAll('#app *:not(.avatar *, .columns *, .chronicle *, .sky *, .reel div *)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).opacity !== '0' && (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1) }).map((e) => e.getAttribute('class') || e.tagName).slice(0, 5).join()`)
+  const spill = await js(w, `[...document.querySelectorAll('#app *:not(.avatar *, .columns *, .chronicle *, .inside *, .sky *, .reel div *)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).opacity !== '0' && (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1) }).map((e) => e.getAttribute('class') || e.tagName).slice(0, 5).join()`)
   assert.equal(spill, '', `${what} runs out of the window: ${spill}`)
 }
 const mouse = async (w, sel, ...types) => {
@@ -1242,6 +1250,94 @@ async function words() {
 }
 
 // Can two PCs without any direct path still talk? Forces everything through the TURN servers.
+/** Volume, camera, motion and fullscreen in the settings, on the start page. No lobby needed. */
+async function settings() {
+  const w = await first
+  await ready(w)
+  // Listens in front of the loudspeakers, whatever part of the app connects to them.
+  const listen = () => js(w, `(() => {
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to instanceof AudioDestinationNode) {
+        window.ears ??= new AnalyserNode(this.context, { fftSize: 32768 })
+        connect.call(this, window.ears)
+      }
+      return connect.call(this, to, ...rest)
+    }
+  })()`)
+  const loudest = () => js(w, `(async () => {
+    const heard = new Float32Array(32768)
+    let max = 0
+    for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 100)); window.ears?.getFloatTimeDomainData(heard); max = Math.max(max, ...heard.map(Math.abs)) }
+    return max
+  })()`)
+  // The level glides there in 30 ms, and letting go of the slider plays the sound.
+  const slide = (name, value) => js(w, `(async () => { const i = document.querySelector('[name=level-${name}]'); i.value = ${value}; i.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 100)); i.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  const silence = () => sleep(1500)
+  await listen()
+  await click(w, '[popovertarget=settings]')
+  await until('the settings are open', () => has(w, '#settings:popover-open'))
+  await shots(w, 'settings')
+  await slide('effects', 100)
+  const full = await loudest()
+  assert.ok(full > 0.1 && full < 0.25, `100 % is as loud as before: ${full}`)
+  await silence()
+  await slide('effects', 50)
+  const half = await loudest()
+  assert.ok(half > full * 0.15 && half < full * 0.35, `50 % is clearly quieter: ${half} of ${full}`)
+  await silence()
+  await slide('effects', 0)
+  assert.equal(await loudest(), 0, 'nothing at 0 %')
+  await slide('voice', 100)
+  await until('the narrator speaks', async () => (await loudest()) > 0.02)
+  await slide('voice', 100)
+  await sleep(200)
+  await click(w, '[name=muted]')
+  await sleep(1000)
+  assert.equal(await loudest(), 0, 'muting reaches a voice that is speaking')
+  await slide('all', 100)
+  assert.equal(await js(w, `document.querySelector('[name=muted]').checked`), false, 'moving a slider ends the silence')
+  console.log(`ok   volume: ${full.toFixed(3)} at 100 %, ${half.toFixed(3)} at 50 %, silence at 0 % and muted`)
+
+  const moves = () => js(w, `(() => { const b = document.createElement('button'); document.body.append(b); const t = getComputedStyle(b).transitionProperty; b.remove(); return t })()`)
+  assert.match(await moves(), /transform/)
+  await click(w, '[name=less-motion]')
+  assert.equal(await moves(), 'opacity')
+  await until('the cameras are listed', () => js(w, `document.querySelectorAll('[name=camera] option').length > 1`))
+  await click(w, '[data-do=preview]')
+  await until('the camera preview runs', () => js(w, `document.querySelector('#preview')?.videoWidth > 0`))
+  await js(w, `window.track = document.querySelector('#preview').srcObject.getTracks()[0]; const s = document.querySelector('[name=camera]'); s.value = s.options[1].value; s.dispatchEvent(new Event('change', { bubbles: true }))`)
+  await until('another camera stops the one before', () => js(w, `track.readyState === 'ended' && document.querySelector('#preview')?.srcObject.active`))
+  await js(w, `window.track = document.querySelector('#preview').srcObject.getTracks()[0]`)
+  await shots(w, 'settings-camera')
+
+  await click(w, '#settings [popovertargetaction=hide]')
+  await until('closing the settings stops the camera', () => js(w, `track.readyState === 'ended' && !document.querySelector('#settings:popover-open')`))
+  await click(w, '.edge')
+  await until('the tab opens the friends', () => has(w, '#friends:popover-open'))
+  await shots(w, 'friends-empty')
+  await mouse(w, '.edge', 'mouseMove', 'mouseDown', 'mouseUp')
+  await until('and closes them', async () => !(await has(w, '#friends:popover-open')))
+
+  // Last, because capturing a window hangs once it was shown and hidden again.
+  w.setContentSize(1280, 720)
+  w.show()
+  w.focus()
+  await until('a window that does not fill the screen', () => js(w, `!document.querySelector('[name=fullscreen]').checked`))
+  await click(w, '[popovertarget=settings]')
+  await click(w, '[name=fullscreen]')
+  await until('the switch enters fullscreen', async () => w.isFullScreen() && (await js(w, `document.querySelector('[name=fullscreen]').checked`)))
+  await sleep(800)
+  for (const type of ['keyDown', 'keyUp']) w.webContents.sendInputEvent({ type, keyCode: 'F11' })
+  await until('F11 moves the switch back', async () => !w.isFullScreen() && !(await js(w, `document.querySelector('[name=fullscreen]').checked`)))
+  w.hide()
+
+  await js(w, `localStorage['level-all'] = 'kaputt'; localStorage['level-voice'] = '35'`)
+  w.webContents.reload()
+  await until('everything is still set after a restart, broken values are not', () => js(w, `['all', 'effects', 'voice'].map((n) => document.querySelector('[name=level-' + n + ']').value).join() === '100,0,35' && document.querySelector('[name=less-motion]').checked`).catch(() => false))
+  assert.equal(await moves(), 'opacity')
+}
+
 async function relay() {
   const force = `(() => { const R = RTCPeerConnection; window.RTCPeerConnection = class extends R { constructor(c) { super({ ...c, iceTransportPolicy: 'relay' }) } } })()`
   const host = await first
@@ -1308,9 +1404,177 @@ async function frames() {
   })
 }
 
+/** Three people with a profile each find each other without a code. */
+async function friends() {
+  // Stays, because the app ends with its last window.
+  await (await first).loadURL('about:blank')
+  /** Starts the app of one person. Closing and opening it again is a restart. */
+  const start = async (who) => {
+    const own = session.fromPartition(`persist:${who}`)
+    if (!own.protocol.isProtocolHandled('app')) own.protocol.handle('app', (r) => {
+      const { pathname } = new URL(r.url)
+      return /^\/(index|assets)/.test(pathname) ? net.fetch(pathToFileURL(path.join(import.meta.dirname, '../dist', decodeURIComponent(pathname))).href) : new Response(null, { status: 404 })
+    })
+    const w = new BrowserWindow({ show: false, width: 1440, height: 810, useContentSize: true, webPreferences: { partition: `persist:${who}`, backgroundThrottling: false } })
+    await w.loadURL('app://couchrunde/index.html')
+    await js(w, `(() => { const i = document.querySelector('#name'); i.value = '${who}'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.edge').click() })()`)
+    return w
+  }
+  /** One line for each person in the friends panel: group, name, what they do, buttons. */
+  const list = (w) => js(w, `[...document.querySelectorAll('#friends section li')].map((l) => [l.closest('section').dataset.key, l.querySelector('strong').textContent, l.querySelector('small').textContent, [...l.querySelectorAll('.does button')].map((b) => b.dataset.do).join()].join('|'))`)
+  const line = async (w, who) => (await list(w)).find((l) => l.split('|')[1] === who) ?? ''
+  const sees = (w, who, what, ms = 100_000) => until(`${who}: ${what}`, async () => (typeof what === 'string' ? (await line(w, who)).includes(what) : what.test(await line(w, who))), ms)
+  /** Without this a picture shows things on their way in. */
+  const still = (w) => until('nothing moves', () => js(w, `!document.getAnimations().some((a) => a.playState === 'running' && a.effect.getTiming().iterations === 1)`))
+  const press = (w, who, what) => js(w, `[...document.querySelectorAll('#friends li')].find((l) => l.querySelector('strong').textContent === '${who}').querySelector('[data-do=${what}]').click()`)
+  const tagOf = async (w) => {
+    assert.match(await js(w, `document.querySelector('.mytag output').textContent`), /•/, 'the own tag is hidden')
+    await click(w, '[data-do=show-tag]')
+    const tag = await js(w, `document.querySelector('.mytag output').textContent`)
+    await click(w, '[data-do=show-tag]')
+    return tag
+  }
+  const add = (w, tag) => js(w, `(() => { const i = document.querySelector('#friend-tag'); i.value = '${tag}'; i.dispatchEvent(new Event('input', { bubbles: true })); i.form.requestSubmit(); return document.querySelector('#friend-error')?.textContent })()`)
+  const toggle = (w, name) => click(w, `[name=${name}]`)
+  const players = async (w) => (await table(w)).split('\n').map((r) => r.split('|')[1]).join()
+
+  let [a, b, c] = await Promise.all(['Anna', 'Ben', 'Maximilian-Pauls'].map(start))
+  const C = 'Maximilian-Pauls'
+  const [A, B, tagC] = await Promise.all([a, b, c].map(async (w) => {
+    await until('a tag', () => has(w, '.mytag'))
+    return tagOf(w)
+  }))
+  assert.match(A, /^#[A-Z2-9]{4}-[A-Z2-9]{4}$/)
+  const second = await start('Anna')
+  await until('the second window says where the list is', async () => (await text(second)).includes('In einem anderen Fenster offen'))
+  second.destroy()
+
+  // By tag.
+  assert.match(await add(a, B.slice(0, 6)), /nicht vollständig/)
+  assert.match(await add(a, A), /eigener Tag/)
+  await add(a, B.toLowerCase().replace(/[#-]/g, ''))
+  await sees(b, 'Anna', 'Anfragen')
+  await shot(b, 'friends-request', 1100, 660)
+  assert.ok(await has(b, '.edge .news'))
+  await press(b, 'Anna', 'request-yes')
+  await sees(a, 'Ben', /^Online.*Online/)
+  await sees(b, 'Anna', /^Online.*Online/)
+  assert.match(await add(a, B), /schon Freunde/)
+
+  // A request while the other one is away, through a restart, and a no.
+  c.destroy()
+  await add(a, tagC)
+  await sees(a, tagC, 'Ausstehend')
+  a.destroy()
+  await sees(b, 'Anna', 'Zuletzt online: heute')
+  a = await start('Anna')
+  await sees(a, tagC, 'Ausstehend')
+  await sees(a, 'Ben', /^Online/)
+  c = await start(C)
+  await sees(c, 'Anna', 'Anfragen')
+  await press(c, 'Anna', 'request-no')
+  await until('the request is gone', async () => !(await text(a)).includes(tagC) && !(await line(a, tagC)))
+  assert.deepEqual(await list(c), [])
+
+  // Into an open lobby without a code.
+  await js(a, `document.querySelector('form[data-form=create] button').click()`)
+  await until('Anna has a lobby', () => code(a))
+  await sees(b, 'Anna', /Offene Lobby.*1 von 10.*join-friend/)
+  await shot(b, 'friends-open', 1280, 720)
+  await press(b, 'Anna', 'join-friend')
+  await until('Ben is in', async () => (await code(b)) === (await code(a)))
+  await sees(a, 'Ben', 'In deiner Lobby')
+
+  // By code, and friends over the button on the tile.
+  await enter(c, C, 2, await code(a))
+  await until('all three see each other', async () => (await Promise.all([b, c].map(players))).every((p) => p === `Anna,Ben,${C}`))
+  await still(b)
+  await shot(b, 'friends-tiles', 1100, 660)
+  await js(b, `document.querySelector('.tile [data-do=add-friend]').click()`)
+  await sees(c, 'Ben', 'Anfragen')
+  await js(c, `[...document.querySelectorAll('.tile')].find((t) => t.textContent.includes('Ben')).querySelector('[data-do=add-friend]').click()`)
+  await sees(b, C, 'In deiner Lobby')
+  assert.equal(await js(b, `[...document.querySelectorAll('.tile')].filter((t) => t.querySelector('[data-do=add-friend]')).length`), 0)
+
+  // A closed lobby, and an invitation into it.
+  await toggle(a, 'open')
+  await click(b, '[data-do=leave]')
+  await until('Ben is out', async () => !(await code(b)))
+  await sees(b, 'Anna', /^Online.*In einer Lobby\|$/)
+  await press(a, 'Ben', 'invite')
+  await until('the invitation shows', () => has(b, '.invite'))
+  await still(b)
+  await shots(b, 'friends-invite')
+  await js(b, `document.querySelector('.invite [data-do=invite-no]').click()`)
+  await until('the no arrives', async () => (await js(a, `document.querySelector('#friends [data-do=invite]')?.textContent`)) === 'Einladen')
+  await press(a, 'Ben', 'invite')
+  await until('the invitation shows again', () => has(b, '.invite'))
+  // With the code, so the invitation stays unanswered.
+  await enter(b, 'Ben', 1, await code(a))
+  await until('Ben is in again', async () => (await code(b)) === (await code(a)))
+
+  // Somebody the host removed.
+  await toggle(a, 'open')
+  const room = await code(a)
+  await kick(a, await js(a, `[...document.querySelectorAll('.roster [data-do=kick]')].find((k) => k.ariaLabel.startsWith('Ben')).dataset.id`), 'friends-kick')
+  await until('Ben is out', async () => !(await code(b)))
+  await sees(b, 'Anna', /^Online.*In einer Lobby\|$/)
+  await sleep(3000)
+  await sees(b, 'Anna', /^Online.*In einer Lobby\|$/)
+
+  // A running game does not care about the friends.
+  await click(b, '.ended button')
+  await until('the start page', () => has(b, '#name'))
+  await enter(b, 'Ben', 1, room)
+  await until('the code still works', async () => (await code(b)) === room)
+  await choose(a, [a, b, c], 'steilkurve')
+  await click(a, '.tile .pick:not(.add)')
+  await begin(a, [a, b, c], '.options-page')
+  const game = async () => [await js(a, `document.querySelector('main').className`), ...(await Promise.all([a, b, c].map(table)))]
+  const before = await game()
+  await sees(b, C, 'In deiner Lobby')
+  await toggle(c, 'hidden')
+  await sees(b, C, 'Offline')
+  assert.deepEqual(await game(), before, 'the game goes on as before')
+  assert.ok(await same([a, b, c]))
+  await toggle(c, 'hidden')
+  await sees(b, C, 'In deiner Lobby')
+  await click(b, '[data-do=leave]')
+  await until('Ben is out', () => has(b, 'form[data-form=create]'))
+  await js(b, `document.querySelector('form[data-form=create] button').click()`)
+  await until('Ben has a lobby', () => code(b))
+  await press(b, 'Anna', 'invite')
+  await until('only the badge', () => has(a, 'header .news'))
+  assert.ok(!(await has(a, '.invite')))
+  // From one lobby into the next, after a question.
+  await js(a, `document.querySelector('#friends:popover-open') || document.querySelector('[popovertarget=friends]').click()`)
+  await press(a, 'Ben', 'join-friend')
+  await sees(a, 'Ben', 'Deine Lobby endet dann für alle.')
+  await still(a)
+  await shot(a, 'friends-change', 1280, 720)
+  await press(a, 'Ben', 'join-friend')
+  await until('Anna is at Ben’s', async () => (await code(a)) === (await code(b)))
+  await until('the old lobby is over for the others', async () => !(await code(c)))
+
+  // Removed while away.
+  a.destroy()
+  await sees(b, 'Anna', 'Offline')
+  await click(b, '[data-do=edit-friends]')
+  await press(b, 'Anna', 'unfriend')
+  await press(b, 'Anna', 'unfriend')
+  await until('Anna is gone at Ben’s', async () => !(await line(b, 'Anna')))
+  a = await start('Anna')
+  assert.match(await line(a, 'Ben'), /Offline/)
+  await until('Ben is gone at Anna’s', async () => !(await line(a, 'Ben')), 100_000)
+  // A new tag is a new person.
+  await click(a, '[data-do=new-tag]')
+  await click(a, '[data-do=new-tag]')
+  await until('a new tag', async () => (await has(a, '.mytag')) && (await tagOf(a)) !== A)
+}
+
 app.whenReady().then(async () => {
   try {
-    await { lobby, ten, game, hearts, wolves, higher, waves, words, steep, relay, frames }[scenario]()
+    await { lobby, ten, game, hearts, wolves, higher, waves, words, steep, settings, friends, relay, frames }[scenario]()
     console.log(`PASS ${scenario}`)
     app.exit(0)
   } catch (e) {

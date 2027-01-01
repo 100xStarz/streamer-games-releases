@@ -38,6 +38,8 @@ import { html, render } from '../../src/ui/dom.ts'
 import { homeScreen } from '../../src/ui/home.ts'
 import { icons, logo } from '../../src/ui/icons.ts'
 import { backdrop, library } from '../../src/ui/library.ts'
+import { friendsButton, friendsPanel, inviteNotice, settingsButton, settingsPanel } from '../../src/ui/panels.ts'
+import type { Friend, Friends } from '../../src/ui/panels.ts'
 import { backButton, roster } from '../../src/ui/table.ts'
 import type { Table } from '../../src/ui/table.ts'
 
@@ -52,6 +54,31 @@ const rivals = players.slice(1)
 const BACK = { on: backButton(true), off: backButton(false), asks: backButton(true, 'Lobby beenden?') }
 let back: keyof typeof BACK = scene.endsWith('-asks') ? 'asks' : scene.endsWith('-off') ? 'off' : 'on'
 
+// The friends, by how many there are. All times hang on today's noon.
+const noon = new Date().setHours(12, 0, 0, 0)
+const friend = (i: number): Friend => ({
+  color: i % 10, figure: (i * 3 + 1) % LOOK.figure, mood: [0, 1, 2, 4, 3, 0][i % 6]!, extra: [0, 4, 1, 0, 6, 3, 0, 5][i % 8]!,
+  tag: `K7QM4X${'ABCDEFGHJK'[i % 10]}${2 + Math.floor(i / 10)}`, name: ['Lena', 'Maximilian-Pauls', 'Tobi', 'Kathi', 'Yusuf', 'Mira', 'Finn', 'Wilhelmine-Anna', 'Jo', 'Pascal'][i % 10]!,
+  state: (['open', 'game', 'online', 'offline', 'lobby', 'online'] as const)[i] ?? 'offline', count: 4, game: 'Höher oder Tiefer',
+  seen: noon - [0, 0, 0, 3, 0, 0, 26, 50, 500, 9000][i % 10]! * 3_600_000 - i * 60_000, invited: i === 5,
+})
+const some30 = scene.startsWith('friends-30')
+const circle: Friends = {
+  tag: 'K7QM4XRD', tagShown: scene.endsWith('tag'), tagCopied: scene.endsWith('tag'), canInvite: true, editing: scene.endsWith('edit'), removing: scene.endsWith('edit') ? friend(1).tag : null,
+  list: scene === 'friends-empty' ? [] : Array.from({ length: some30 ? 30 : scene.startsWith('friends-3') ? 3 : 7 }, (_, i) => friend(i)),
+  requests: scene === 'friends-news' ? [friend(17), friend(11)].map((f) => ({ ...f, state: 'online' as const })) : [], elsewhere: scene === 'friends-elsewhere', hidden: scene === 'friends-hidden', open: /^friends-(news|30|closed)$/.test(scene) ? scene !== 'friends-closed' : null,
+  joining: scene === 'friends-news' || scene === 'library-asks' ? { tag: friend(0).tag, text: 'Deine Lobby endet dann für alle.' } : null, waiting: scene === 'friends-news' ? ['P8FS2WQA'] : [],
+  invites: /invite|news|^board$/.test(scene) ? [friend(0).tag] : [], error: scene.endsWith('tag') ? 'Dieser Tag ist nicht vollständig. Er hat 8 Zeichen.' : null,
+}
+const silent = scene === 'settings-muted'
+const options = settingsPanel({
+  levels: { all: 80, effects: 45, voice: 100, muted: silent }, silent: false, fullscreen: false, lessMotion: silent, cameras: [{ id: 'a', name: 'Logitech HD Pro Webcam C920 (046d:082d)' }], camera: 'a', preview: silent,
+  cameraError: scene === 'settings-error' ? 'Windows blockiert die Kamera. Erlaube sie unter Einstellungen, Datenschutz, Kamera.' : null, hidden: silent, newTag: silent, version: '2.1.0', report: html`<button class="quiet">${icons.copy}<span>Diagnose kopieren</span></button>`,
+})
+/** Outside a running game the friends are at the edge of the window. */
+const outside = /^(home|library|friends|settings|roster-library|back-shelf)/.test(scene)
+const around = (content: unknown) => html`${content}${outside && friendsButton(circle, true)}${friendsPanel(circle)}${options}${/invite$|^library-asks$/.test(scene) && inviteNotice(friend(0), circle.joining)}`
+
 const table = (you: string): Table => ({
   back: BACK[back],
   you,
@@ -64,7 +91,7 @@ const table = (you: string): Table => ({
   age: 0,
   voice: scene !== 'w-day-host',
   live: (p) => p.cam && p.connected,
-  tools: html`<div class="tools"><button class="quiet">${icons.cam}<span>Kamera an</span></button>${you === 'p1' && roster(players, you, 'p2')}<button class="quiet">${icons.leave}<span>${you === 'p1' ? 'Wirklich für alle?' : 'Verlassen'}</span></button></div>`,
+  tools: html`<div class="tools"><button class="quiet">${icons.cam}<span>Kamera an</span></button>${you === 'p1' && roster(players, you, 'p2')}${outside ? null : friendsButton(circle, false)}${settingsButton(false)}<button class="quiet">${icons.leave}<span>${you === 'p1' ? 'Wirklich für alle?' : 'Verlassen'}</span></button></div>`,
 })
 
 const wall: PunktewandView = {
@@ -397,6 +424,11 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
   'ask-other': () => punktewandScreen({ ...wall, question: { ...asked, buzzers: 'closed', buzzed: wall.turnId } }, table('p1')),
   'ask-director': () => punktewandScreen({ ...wall, question: { ...asked, buzzers: 'closed', buzzed: wall.turnId }, secret: wallSecret }, table('p0')),
   'ask-offline': () => punktewandScreen({ ...wall, question: { ...asked, buzzers: 'closed', buzzed: 'p7' }, secret: wallSecret }, table('p0')),
+  'home-invite': () => home(),
+  'library-invite': () => shelf(7),
+  'friends-empty': () => home(),
+  settings: () => home(),
+  ...Object.fromEntries(['friends-3', 'friends-30', 'friends-30-edit', 'friends-news', 'friends-3-tag', 'friends-hidden', 'friends-closed', 'friends-elsewhere', 'library-asks', 'settings-muted', 'settings-error'].map((s) => [s, () => shelf(7)])),
   roster: () => punktewandScreen(wall, table('p1')),
   'roster-turn': () => wackelkandidatScreen(wobble, table('p1')),
   'roster-library': () => shelf(6),
@@ -422,9 +454,10 @@ const scenes: Record<string, () => ReturnType<typeof html>> = {
 }
 // "wrong-5" opens the panel of the fifth player with three long questions, "wrong-all-5" with as many as jokers allow.
 const [, many, seat] = /^wrong-(all-)?(\d)$/.exec(scene) ?? []
-const view = () => seat
+const inner = () => seat
   ? wackelkandidatScreen({ ...(rivals.length > 2 ? voting : wobble), candidates: voting.candidates.map((c, i) => (i === +seat - 1 ? { ...c, results: many ? wrong : wrong.slice(1, 4) } : c)) }, table('p1'))
   : scenes[scene]!()
+const view = () => around(inner())
 const repaint = () => paint(document.querySelector('#app')!, repaint)
 render(document.querySelector('#app')!, view())
 repaint()
@@ -433,6 +466,10 @@ if (seat) {
   const source = document.querySelectorAll<HTMLElement>('.markers')[+seat - 1]!
   document.querySelectorAll<HTMLElement>('.wrongs')[+seat - 1]!.showPopover({ source })
   // The clock redraws the page every second.
+  render(document.querySelector('#app')!, view())
+}
+if (/^(friends|settings)/.test(scene)) {
+  document.querySelector<HTMLElement>(`[popovertarget=${scene.split('-')[0]}]`)!.click()
   render(document.querySelector('#app')!, view())
 }
 if (scene.startsWith('roster')) {

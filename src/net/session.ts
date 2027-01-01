@@ -1,5 +1,6 @@
 import { Peer } from 'peerjs'
 import type { DataConnection } from 'peerjs'
+import { bundle } from './bundle.ts'
 import { Host } from './host.ts'
 import type { Conn } from './host.ts'
 import { log, trace } from './log.ts'
@@ -31,7 +32,8 @@ export interface Session {
 const now = () => performance.now()
 
 /** Open connections survive losing the broker, but nobody could join or call until it is back. */
-function keepBroker(peer: Peer) {
+export function keepBroker(peer: Peer) {
+  bundle(peer)
   peer.on('disconnected', () => {
     log('broker lost')
     setTimeout(() => {
@@ -122,7 +124,7 @@ function accept(c: DataConnection, host: Host) {
   c.on('error', (e) => log(`client error ${e.type}`))
 }
 
-export function joinLobby(code: string, me: Profile, events: Events): Session {
+export function joinLobby(code: string, me: Profile, events: Events, nothing = 'Keine Lobby mit diesem Code gefunden.'): Session {
   const target = PREFIX + code
   const peer = new Peer()
   let conn: DataConnection | null = null
@@ -211,7 +213,7 @@ export function joinLobby(code: string, me: Profile, events: Events): Session {
   peer.on('error', (e) => {
     log(`peer error ${e.type}`)
     if (e.type === 'peer-unavailable' && e.message.includes(target)) {
-      if (!joined) finish('Keine Lobby mit diesem Code gefunden.')
+      if (!joined) finish(nothing)
       // The host may only have a short network dropout: try again in 3 s.
       else attemptAt = now() - ATTEMPT_MS + 3_000
     } else if (peer.destroyed && !joined) finish(NO_BROKER)

@@ -14,7 +14,9 @@ import type { PunktewandView } from './games/punktewand/rules.ts'
 import { canBuzz } from './games/punktewand/screen.ts'
 import type { Game, Timer } from './games/game.ts'
 import { games } from './games/registry.ts'
-import { Cams } from './net/cams.ts'
+import { Cams, openCamera } from './net/cams.ts'
+import { FriendList, makeSecret, readIdentity } from './net/friendlist.ts'
+import { connectFriends } from './net/friends.ts'
 import { log, report } from './net/log.ts'
 import { cleanCode, CODE_LENGTH, isLook, LOOK, MAX_PLAYERS, MIN_PLAYERS } from './net/protocol.ts'
 import type { LobbyView, Look, PlayerView, Profile } from './net/protocol.ts'
@@ -27,7 +29,10 @@ import { html, render } from './ui/dom.ts'
 import { homeScreen } from './ui/home.ts'
 import { icons, logo } from './ui/icons.ts'
 import { backdrop, library } from './ui/library.ts'
-import { hush, play, speak } from './ui/sounds.ts'
+import { forceLessMotion } from './ui/motion.ts'
+import { friendsButton, friendsPanel, inviteNotice, settingsButton, settingsPanel, showTag } from './ui/panels.ts'
+import type { Friend, Friends } from './ui/panels.ts'
+import { applyLevels, hush, levels, play, speak } from './ui/sounds.ts'
 import { backButton, face, nameTag, roster, seats, secondsLeft } from './ui/table.ts'
 import type { Table } from './ui/table.ts'
 import type { Update } from './update.ts'
@@ -49,6 +54,25 @@ const profile: Profile = {
   token: store.token,
 }
 
+for (const key of ['all', 'effects', 'voice'] as const) {
+  const n = Number(store[`level-${key}`] ?? 100)
+  levels[key] = n >= 0 && n <= 100 ? n : 100
+}
+levels.muted = store.muted === 'on'
+forceLessMotion(store.lessMotion === 'on')
+
+/** The friends, once this window has them. Only one window per PC does. */
+let circle: FriendList | null = null
+let elsewhere = false
+let cutFriends: (() => void) | null = null
+/** What the friends panel shows besides the friends. */
+const panel = { tagShown: false, editing: false, removing: null as string | null, error: null as string | null, joining: null as string | null }
+let removeTimer = 0
+/** The first click on "Neuer Tag". */
+let newTagAsked = 0
+let invitesBefore = 0
+const isHidden = () => store.friends === 'off'
+
 let screen: 'home' | 'connecting' | 'lobby' | 'ended' = 'home'
 let session: Session | null = null
 let view: LobbyView | null = null
@@ -57,7 +81,7 @@ let reconnecting = false
 let endedText = ''
 let error: { at: 'name' | 'code' | 'home' | 'cam'; text: string } | null = null
 let camBusy = false
-let copied: 'code' | 'report' | null = null
+let copied: 'code' | 'report' | 'tag' | null = null
 let copiedTimer = 0
 let adjusting = false
 /** The narrator's last line, so none is played twice. */
@@ -90,6 +114,13 @@ let draftTimer = 0
 let kickAsked: string | null = null
 let kickTimer = 0
 let arrived = 0
+/** The camera picture in the settings, and the cameras to choose from. */
+let preview: MediaStream | null = null
+let previewError: string | null = null
+let cameras: { id: string; name: string }[] = []
+// Electron never reports display-mode: fullscreen. Only then does the page reach the full height of the screen.
+const isFullscreen = () => innerHeight === window.screen.height
+addEventListener('resize', () => draw())
 let update: Update = { version: '', percent: null, failed: false }
 
 const cams = new Cams(() => draw())
@@ -102,7 +133,8 @@ const reportButton = () =>
 
 const setupOf = (v: LobbyView) => v.game as Setup
 const stageOf = (v: LobbyView | null) => (!v?.game ? 'lobby' : setupOf(v).phase === 'setup' ? 'setup' : 'game')
-const listOpen = () => !!root.querySelector('.roster:popover-open')
+/** The id of the open list or panel. */
+const listOpen = () => root.querySelector(':is(.roster, .drawer):popover-open')?.id ?? null
 const lastScreen = () => trail.findLastIndex((s) => s !== browsing)
 const lastChoice = (v: LobbyView) => picked.findLastIndex((c) => c.fits(setupOf(v), v.players.filter((p) => p.connected).length))
 
@@ -170,7 +202,7 @@ function browse(to: Shelf) {
 const goBack = (v: LobbyView) => {
   const step = nextBack(v)
   const asking = step !== backAsked ? null : step === 'stop' ? 'Alle zur Lobby?' : step === 'leave' ? (v.hostId === you ? 'Lobby beenden?' : 'Verlassen?') : null
-  return backButton(!!step, asking, step === 'list')
+  return backButton(!!step, asking, listOpen())
 }
 
 const table = (v: LobbyView): Table => ({ you, players: v.players, back: goBack(v), live: (p) => !!cams.streamOf(p, you), tools: tools(v), isHost: v.hostId === you, adjusting, search, group, color, voice: store.voice !== 'off', age: performance.now() - arrived })
@@ -178,6 +210,8 @@ const table = (v: LobbyView): Table => ({ you, players: v.players, back: goBack(
 const tools = (v: LobbyView) => html`<div class="tools">
   <button class="quiet" data-do="cam" aria-pressed="${!!cams.own}" ${camBusy && html`disabled`}>${cams.own ? icons.cam : icons.camOff}<span>${cams.own ? 'Kamera an' : 'Kamera aus'}</span></button>
   ${v.hostId === you && roster(v.players, you, kickAsked)}
+  ${v.game && friendsButton(friendsNow(), false)}
+  ${settingsButton(false)}
   <button class="quiet" data-do="leave">${icons.leave}<span>${v.hostId !== you ? 'Verlassen' : leaveAsked ? 'Wirklich für alle?' : 'Lobby beenden'}</span></button>
 </div>`
 
@@ -187,6 +221,7 @@ function tile(p: PlayerView, v: LobbyView) {
   const role = [p.id === you && 'Du', p.id === v.hostId && 'Host'].filter(Boolean).join(', ')
   return html`<li class="tile c${p.color} ${isDirector && 'is-director'} ${!p.connected && 'is-away'}" data-key="${p.id}">
     ${face(p, table(v))}
+    ${addButton(p)}
     <div class="nameplate">
       ${nameTag(p.name)}
       ${role && html`<small>${role}</small>`}
@@ -195,6 +230,14 @@ function tile(p: PlayerView, v: LobbyView) {
       ? html`<span class="badge">${icons.director}Spielleitung</span>`
       : v.hostId === you && p.connected && !undirected && html`<button class="pick" data-do="director" data-id="${p.id}" aria-label="${p.name} zur Spielleitung machen">${icons.director}<span>Leitung geben</span></button>`}
   </li>`
+}
+
+/** On everybody who is no friend yet. People on 2.0.0 have no tag. */
+function addButton(p: PlayerView) {
+  if (!p.tag || p.id === you || !circle || isHidden() || circle.friends.some((f) => f.tag === p.tag)) return null
+  const asked = circle.waiting.includes(p.tag)
+  const label = asked ? `${p.name} ist angefragt` : circle.requests.some((r) => r.tag === p.tag) ? `Freundschaft mit ${p.name} annehmen` : `${p.name} als Freund hinzufügen`
+  return html`<button class="pick add" data-do="add-friend" data-id="${p.tag}" aria-label="${label}" title="${label}" ${asked && html`disabled`}>${asked ? icons.check : icons.friends}</button>`
 }
 
 function startPanel(v: LobbyView) {
@@ -300,15 +343,67 @@ setInterval(() => {
   lastSeconds = seconds
 }, 200)
 
+const settings = () => settingsPanel({
+  levels, silent: store.voice === 'off', fullscreen: isFullscreen(), lessMotion: store.lessMotion === 'on',
+  cameras, camera: store.camera ?? '', preview: !!preview, cameraError: previewError, hidden: isHidden(), newTag: circle && !!newTagAsked, version: __APP_VERSION__, report: reportButton(),
+})
+
+const screenNow = () => screen === 'lobby' && view ? (view.game ? gameScreen(view) : browsing ? libraryScreen(view) : lobbyScreen(view)) : screen === 'ended' ? endedScreen() : homeScreen({ profile, code: store.code ?? '', busy: screen === 'connecting', wrong: error?.at ?? null, errorText, update, report: reportButton() })
+
+function friendsNow(): Friends {
+  const list = (circle?.friends ?? []).map((f): Friend => {
+    const now = circle!.statusOf(f.tag)
+    const here = view?.players.some((p) => p.tag === f.tag && p.connected)
+    return {
+      ...f, count: now?.count, invited: circle!.invited.has(f.tag), game: games.find((g) => g.id === now?.game)?.title ?? 'neues Spiel',
+      state: !now ? 'offline' : here ? 'here' : codeOf(f.tag) && now.code ? 'open' : now.state,
+    }
+  })
+  return {
+    tag: circle?.me.tag ?? '', tagCopied: copied === 'tag', ...panel, list, elsewhere, hidden: isHidden(),
+    requests: (circle?.requests ?? []).map((r) => ({ ...r, state: 'online' })), waiting: [...(circle?.waiting ?? [])],
+    invites: [...(circle?.invites.keys() ?? [])].filter((tag) => codeOf(tag) && list.some((f) => f.tag === tag && f.state !== 'here')),
+    canInvite: !!view && !view.game, open: view?.hostId === you && !view.game ? store.lobbyOpen !== 'off' : null,
+    joining: panel.joining === null || !codeOf(panel.joining) ? null : { tag: panel.joining, text: view?.hostId === you ? 'Deine Lobby endet dann für alle.' : 'Du verlässt dann deine Lobby.' },
+  }
+}
+
+let tellTimer = 0
+/** Not on every key while the name is typed: friends cut off whoever sends too much. */
+const tellSoon = () => {
+  tellTimer ||= window.setTimeout(tellFriends, 400)
+}
+
+/** Tells the friends what this player is doing. The code is only for the host's friends, and only while there is room. */
+function tellFriends() {
+  tellTimer = 0
+  const room = view && view.hostId === you && !view.game && store.lobbyOpen !== 'off' && view.players.filter((p) => p.connected).length < MAX_PLAYERS
+  const { token: _, tag: _tag, ...look } = profile
+  circle?.setSelf({
+    ...look, name: profile.name.replace(/\s+/g, ' ').trim() || 'Spieler', state: view?.game ? 'game' : view ? 'lobby' : 'online',
+    ...(view && { count: view.players.length, game: view.game ? view.gameId ?? undefined : undefined }), ...(room && { code: view!.code }),
+  })
+}
+
+/** The newest invitation, outside a running game. */
+const notice = (v: Friends) => {
+  const friend = !view?.game && screen !== 'connecting' && v.list.find((f) => f.tag === v.invites.at(-1))
+  return friend && inviteNotice(friend, v.joining)
+}
+
 function draw() {
-  render(root, screen === 'lobby' && view ? (view.game ? gameScreen(view) : browsing ? libraryScreen(view) : lobbyScreen(view)) : screen === 'ended' ? endedScreen() : homeScreen({ profile, code: store.code ?? '', busy: screen === 'connecting', wrong: error?.at ?? null, errorText, update, report: reportButton() }))
+  tellSoon()
+  const friends = friendsNow()
+  render(root, html`${screenNow()}${!view?.game && friendsButton(friends, true)}${notice(friends)}${friendsPanel(friends)}${settings()}`)
   for (const video of root.querySelectorAll('video')) {
     const player = view?.players.find((p) => p.id === video.dataset.player)
-    const stream = player ? cams.streamOf(player, you) : null
+    const stream = video.id === 'preview' ? preview : player ? cams.streamOf(player, you) : null
     video.muted = true
     if (video.srcObject !== stream) video.srcObject = stream
     if (stream && video.paused) void video.play().catch(() => {})
   }
+  // Once clicked, a switch no longer follows its attribute.
+  for (const box of root.querySelectorAll<HTMLInputElement>('.switch input')) box.checked = box.hasAttribute('checked')
   for (const value of root.querySelectorAll<HTMLElement>('[data-count]')) countUp(value)
   paint(root, draw)
   const now = root.querySelector<HTMLFormElement>('form[data-say]')
@@ -392,7 +487,7 @@ async function toggleCam() {
   camBusy = true
   draw()
   try {
-    const stream = await cams.start()
+    const stream = await cams.start(store.camera)
     if (screen !== 'lobby') cams.stop()
     else {
       stream.getVideoTracks()[0]!.onended = () => {
@@ -407,18 +502,52 @@ async function toggleCam() {
   } catch (e) {
     const name = e instanceof Error ? e.name : String(e)
     log(`camera ${name}`)
-    error = {
-      at: 'cam',
-      text:
-        name === 'NotFoundError'
-          ? 'Keine Kamera gefunden. Du spielst mit deinem Avatar.'
-          : name === 'NotAllowedError'
-            ? 'Windows blockiert die Kamera. Erlaube sie unter Einstellungen, Datenschutz, Kamera.'
-            : 'Die Kamera ist nicht bereit. Vielleicht nutzt sie gerade ein anderes Programm.',
-    }
+    error = { at: 'cam', text: cameraText(name) }
   }
   camBusy = false
   draw()
+}
+
+const cameraText = (name: string) =>
+  name === 'NotFoundError'
+    ? 'Keine Kamera gefunden. Du spielst mit deinem Avatar.'
+    : name === 'NotAllowedError'
+      ? 'Windows blockiert die Kamera. Erlaube sie unter Einstellungen, Datenschutz, Kamera.'
+      : 'Die Kamera ist nicht bereit. Vielleicht nutzt sie gerade ein anderes Programm.'
+
+const settingsOpen = () => !!root.querySelector('#settings:popover-open')
+
+function stopPreview() {
+  preview?.getTracks().forEach((t) => t.stop())
+  preview = null
+  previewError = null
+}
+
+async function startPreview() {
+  stopPreview()
+  const camera = store.camera
+  try {
+    const stream = await openCamera(camera)
+    // Closed, or another camera chosen, while this one was starting.
+    if (!settingsOpen() || camera !== store.camera || preview) return stream.getTracks().forEach((t) => t.stop())
+    preview = stream
+  } catch (e) {
+    previewError = cameraText(e instanceof Error ? e.name : String(e))
+  }
+  draw()
+}
+
+async function listCameras() {
+  const devices = await navigator.mediaDevices.enumerateDevices()
+  cameras = devices.filter((d) => d.kind === 'videoinput' && d.deviceId && d.deviceId !== 'default').map((d, i) => ({ id: d.deviceId, name: d.label || `Kamera ${i + 1}` }))
+  draw()
+}
+
+/** One short sound as loud as it would be now. Not at night in Werwölfe, where a sound gives away who is awake. */
+function trySound(level: string) {
+  if (view?.game && view.gameId === 'werwoelfe') return
+  if (level === 'voice') void speak(new URL('./games/werwoelfe/voice/schuss-treffer.mp3', import.meta.url).href)
+  else play('right')
 }
 
 /** The main process does the work, see update.ts. */
@@ -428,8 +557,8 @@ async function syncUpdate(method = 'GET') {
   if (update.percent !== null) setTimeout(syncUpdate, 300)
 }
 
-async function copy(what: 'code' | 'report') {
-  await navigator.clipboard.writeText(what === 'code' ? view!.code : report())
+async function copy(what: 'code' | 'report' | 'tag') {
+  await navigator.clipboard.writeText(what === 'code' ? view!.code : what === 'tag' ? showTag(circle!.me.tag) : report())
   copied = what
   draw()
   clearTimeout(copiedTimer)
@@ -437,6 +566,58 @@ async function copy(what: 'code' | 'report') {
     copied = null
     draw()
   }, 2_000)
+}
+
+async function startFriends() {
+  store.friendSecret ||= await makeSecret()
+  circle = new FriendList(await readIdentity(store.friendSecret), store.friendList, (text) => (store.friendList = text), () => {
+    const more = circle!.invites.size > invitesBefore
+    invitesBefore = circle!.invites.size
+    // In a running game only the badge: a sound at night in Werwölfe gives things away.
+    if (more && !view?.game) play('joker')
+    draw()
+  })
+  switchFriends()
+}
+
+/** Connects, or cuts everything while the player appears offline. */
+function switchFriends() {
+  if (isHidden() === !cutFriends) return draw()
+  if (cutFriends) {
+    cutFriends()
+    cutFriends = null
+  } else if (circle) cutFriends = connectFriends(circle)
+  draw()
+}
+
+/** Forgets the old identity. Friends who are online hear of it. */
+function renew() {
+  for (const tag of [...circle!.friends.map((f) => f.tag), ...circle!.waiting]) circle!.remove(tag)
+  // Leaves time for the goodbye messages.
+  setTimeout(() => {
+    cutFriends?.()
+    cutFriends = circle = null
+    delete store.friendSecret
+    delete store.friendList
+    void startFriends()
+  }, 500)
+}
+
+/** The code of a friend's lobby, if this player may join it. Not while an update loads, because the app restarts after it. */
+const codeOf = (tag: string) => (update.percent === null ? circle?.invites.get(tag) ?? circle?.statusOf(tag)?.code : undefined)
+
+/** Joins a friend's lobby. Whoever is in another one is asked first. */
+function joinFriend(tag: string) {
+  const code = codeOf(tag)
+  if (!code) return draw()
+  if (view && panel.joining !== tag) {
+    panel.joining = tag
+    return draw()
+  }
+  panel.joining = null
+  root.querySelector<HTMLElement>('#friends:popover-open')?.hidePopover()
+  session?.leave()
+  enter(code, 'Diese Lobby gibt es nicht mehr.')
 }
 
 /** Sends a game button's action with its data-* values. The host checks everything. */
@@ -510,8 +691,19 @@ root.addEventListener('pointerdown', (event) => {
   if (button && !button.disabled && e.button === 0) act(button.dataset)
 })
 
-// Opening or closing the list of people changes what the back button does.
-root.addEventListener('toggle', (e) => (e.target as Element).id === 'roster' && draw(), true)
+// Opening or closing a list or panel changes what the back button does.
+root.addEventListener('toggle', (e) => {
+  const list = e.target as Element
+  if (!list.matches('.roster, .drawer')) return
+  if (list.id === 'settings') {
+    if ((e as ToggleEvent).newState === 'open') void listCameras()
+    else stopPreview()
+  } else if (list.id === 'friends' && (e as ToggleEvent).newState === 'closed') {
+    // The tag must not be on screen when the panel opens the next time, maybe on a stream.
+    Object.assign(panel, { tagShown: false, editing: false, removing: null, error: null, joining: null })
+  }
+  draw()
+}, true)
 
 // In a form with many fields Enter goes to the next one, and from the last one to the button.
 root.addEventListener('keydown', (event) => {
@@ -524,6 +716,7 @@ root.addEventListener('keydown', (event) => {
 })
 
 window.addEventListener('keydown', (e) => {
+  if ((e.target as Element).closest?.('.drawer')) return
   if (e.code !== 'Space' || view?.gameId !== 'punktewand' || !view.game) return
   // Without a buzzer the space bar presses buttons as usual.
   if (view.directorId === you || ['setup', 'color'].includes((view.game as PunktewandView).phase)) return
@@ -570,6 +763,10 @@ root.addEventListener('click', (event) => {
       store.voice = store.voice === 'off' ? 'on' : 'off'
       if (store.voice === 'off') hush()
       return draw()
+    case 'preview':
+      if (!preview) return void startPreview()
+      stopPreview()
+      return draw()
     case 'cancel': return session?.leave()
     case 'leave':
       if (view?.hostId !== you || leaveAsked) return session?.leave()
@@ -583,6 +780,8 @@ root.addEventListener('click', (event) => {
       clearTimeout(kickTimer)
       if (kickAsked === id) {
         kickAsked = null
+        const tag = view?.players.find((p) => p.id === id)?.tag
+        if (tag) circle?.ban(tag)
         return session?.send({ t: 'kick', id })
       }
       kickAsked = id
@@ -590,6 +789,48 @@ root.addEventListener('click', (event) => {
         kickAsked = null
         draw()
       }, 4_000)
+      return draw()
+    case 'add-friend': return void circle?.add(id)
+    case 'request-yes': return circle?.accept(id)
+    case 'request-no': return circle?.decline(id)
+    case 'request-cancel': return circle?.remove(id)
+    case 'invite': return view ? circle?.invite(id, view.code) : undefined
+    case 'invite-no': return circle?.answerInvite(id, true)
+    case 'join-friend': return joinFriend(id)
+    case 'join-not':
+      panel.joining = null
+      return draw()
+    case 'show-tag':
+      panel.tagShown = !panel.tagShown
+      return draw()
+    case 'copy-tag': return void copy('tag')
+    case 'edit-friends':
+      panel.editing = !panel.editing
+      panel.removing = null
+      return draw()
+    case 'unfriend':
+      clearTimeout(removeTimer)
+      if (panel.removing === id) {
+        panel.removing = null
+        return circle?.remove(id)
+      }
+      panel.removing = id
+      removeTimer = window.setTimeout(() => {
+        panel.removing = null
+        draw()
+      }, 4_000)
+      return draw()
+    case 'new-tag':
+      clearTimeout(newTagAsked)
+      if (newTagAsked) {
+        newTagAsked = 0
+        renew()
+      } else {
+        newTagAsked = window.setTimeout(() => {
+          newTagAsked = 0
+          draw()
+        }, 4_000)
+      }
       return draw()
     case 'update': return void syncUpdate('POST')
     case 'home':
@@ -606,12 +847,57 @@ root.addEventListener('input', (e) => {
     store[part] = String((profile[part] = Number(input.value)))
     draw()
   }
+  if (input.name.startsWith('level-')) {
+    const level = input.name.slice(6) as 'all' | 'effects' | 'voice'
+    store[input.name] = String((levels[level] = Number(input.value)))
+    // Whoever moves a slider wants to hear something.
+    levels.muted = false
+    delete store.muted
+    if (level === 'voice') delete store.voice
+    applyLevels()
+    draw()
+  }
   if (input.name === 'search') {
     search = input.value
     draw()
   }
   if (input.form?.dataset.draft) queueDraft()
+  if (input.name === 'friend-tag' && panel.error) {
+    panel.error = null
+    draw()
+  }
   if (input.name === 'code') input.value = store.code = cleanCode(input.value)
+})
+
+root.addEventListener('change', (e) => {
+  const { name, value, checked } = e.target as HTMLInputElement
+  if (name.startsWith('level-')) return trySound(name.slice(6))
+  switch (name) {
+    case 'muted':
+      levels.muted = checked
+      store.muted = checked ? 'on' : 'off'
+      applyLevels()
+      break
+    case 'fullscreen': return void fetch('/fullscreen', { method: 'POST' })
+    case 'less-motion':
+      store.lessMotion = checked ? 'on' : 'off'
+      forceLessMotion(checked)
+      break
+    case 'camera':
+      store.camera = value
+      if (preview || previewError) void startPreview()
+      // Twice: off, and on again with the other camera.
+      if (cams.own) void toggleCam().then(toggleCam)
+      break
+    case 'hidden':
+      store.friends = checked ? 'off' : 'on'
+      return switchFriends()
+    case 'open':
+      store.lobbyOpen = checked ? 'on' : 'off'
+      break
+    default: return
+  }
+  draw()
 })
 
 for (const type of ['pointerover', 'focusin'])
@@ -626,26 +912,44 @@ for (const type of ['pointerover', 'focusin'])
 root.addEventListener('submit', (e) => {
   e.preventDefault()
   const target = e.target as HTMLFormElement
+  if (target.dataset.form === 'friend') {
+    const input = target.querySelector('input')!
+    panel.error = circle?.add(input.value) ?? null
+    if (!panel.error) input.value = ''
+    return draw()
+  }
   if (session) return target.dataset.say ? act({ act: target.dataset.say }, typed(target)) : undefined
   const code = cleanCode(root.querySelector<HTMLInputElement>('#code')!.value)
   const joining = target.dataset.form === 'join'
-  const fail = (at: 'name' | 'code', text: string) => {
-    error = { at, text }
-    draw()
-    root.querySelector<HTMLInputElement>(`#${at}`)!.focus()
+  if (joining && profile.name.trim() && code.length !== CODE_LENGTH) return fail('code', `Der Code hat ${CODE_LENGTH} Zeichen.`)
+  enter(joining ? code : null)
+})
+
+function fail(at: 'name' | 'code', text: string) {
+  error = { at, text }
+  draw()
+  root.querySelector<HTMLInputElement>(`#${at}`)?.focus()
+}
+
+/** Joins the lobby with this code, or opens one. `nothing` is what to say when there is no such lobby. */
+function enter(code: string | null, nothing?: string) {
+  if (!profile.name.trim()) {
+    screen = 'home'
+    return fail('name', 'Gib zuerst deinen Namen ein.')
   }
-  if (!profile.name.trim()) return fail('name', 'Gib zuerst deinen Namen ein.')
-  if (joining && code.length !== CODE_LENGTH) return fail('code', `Der Code hat ${CODE_LENGTH} Zeichen.`)
   error = null
+  // Otherwise it would come back after this lobby, even for someone the host removed.
+  for (const [tag, c] of [...(circle?.invites ?? [])]) if (c === code) circle!.answerInvite(tag, false)
   screen = 'connecting'
-  browsing = joining ? null : 'games'
-  if (!joining) {
+  browsing = code ? null : 'games'
+  if (!code) {
     void loadOwn()
     void loadTasks()
   }
-  session = joining ? joinLobby(code, { ...profile }, events) : openLobby({ ...profile }, events)
+  const me = { ...profile, tag: isHidden() ? undefined : circle?.me.tag }
+  session = code ? joinLobby(code, me, events, nothing) : openLobby(me, events)
   draw()
-})
+}
 
 // Closing the host's window must still tell everyone that the lobby is over.
 window.addEventListener('beforeunload', (e) => {
@@ -656,4 +960,15 @@ window.addEventListener('beforeunload', (e) => {
 })
 
 draw()
+// The first window keeps the friends until it closes, then the next one gets them.
+void navigator.locks.request('friends', { ifAvailable: true }, (lock) => {
+  elsewhere = !lock
+  draw()
+}).then(() => navigator.locks.request('friends', async () => {
+  elsewhere = false
+  await startFriends()
+  await new Promise(() => {})
+})).catch((e) => log(`friends ${e instanceof Error ? e.name : e}`))
+// The switch "Offline erscheinen" in another window.
+addEventListener('storage', (e) => e.key === 'friends' && switchFriends())
 void syncUpdate().then(() => root.querySelector<HTMLElement>('#update')?.showPopover())

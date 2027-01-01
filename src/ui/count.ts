@@ -1,3 +1,5 @@
+import { lessMotion } from './motion.ts'
+
 const LENGTH = 1200
 const number = new Intl.NumberFormat('de-DE')
 const seen = new WeakSet<Element>()
@@ -6,7 +8,7 @@ const seen = new WeakSet<Element>()
 export function countUp(el: HTMLElement) {
   if (seen.has(el)) return
   seen.add(el)
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (lessMotion()) return
   const end = Number(el.dataset.count)
   const digits = (el.dataset.count!.split('.')[1] ?? '').length
   const start = performance.now()

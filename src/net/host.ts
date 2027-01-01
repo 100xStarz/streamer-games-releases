@@ -84,7 +84,7 @@ export class Host {
     this.seats = []
   }
 
-  private join(conn: Conn, version: number, { name, color, figure, mood, extra, token }: Profile) {
+  private join(conn: Conn, version: number, { name, color, figure, mood, extra, token, tag }: Profile) {
     const reject = (reason: string) => {
       conn.send({ t: 'reject', reason })
       conn.close()
@@ -97,7 +97,7 @@ export class Host {
         return reject('Dieser Name ist in der Lobby schon vergeben.')
       }
       const old = same.conn
-      Object.assign(same, { name, color, figure, mood, extra, conn, peerId: conn.peerId, cam: false, sent: new Set() })
+      Object.assign(same, { name, color, figure, mood, extra, tag, conn, peerId: conn.peerId, cam: false, sent: new Set() })
       old?.send({ t: 'reject', reason: 'Du bist in einem anderen Fenster wieder beigetreten.' })
       old?.close()
       return this.broadcast()
@@ -110,7 +110,7 @@ export class Host {
     }
     const id = crypto.randomUUID().slice(0, 8)
     this.hostId ||= id
-    this.seats.push({ id, name, color, figure, mood, extra, token, conn, peerId: conn.peerId, cam: false, sent: new Set() })
+    this.seats.push({ id, name, color, figure, mood, extra, token, tag, conn, peerId: conn.peerId, cam: false, sent: new Set() })
     this.broadcast()
   }
 
@@ -195,8 +195,8 @@ export class Host {
   private broadcast(onlyDirector = false) {
     const shared: Omit<LobbyView, 'game'> = {
       code: this.code,
-      players: this.seats.map(({ id, name, color, figure, mood, extra, peerId, cam, conn }) => ({
-        id, name, color, figure, mood, extra, peerId, cam, connected: conn !== null,
+      players: this.seats.map(({ id, name, color, figure, mood, extra, peerId, cam, conn, tag }) => ({
+        id, name, color, figure, mood, extra, peerId, cam, connected: conn !== null, ...(tag && { tag }),
       })),
       hostId: this.hostId,
       directorId: this.directorId,

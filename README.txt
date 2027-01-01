@@ -12,13 +12,25 @@ Sprachanruf, Streamer Games überträgt nur Bild und Spiel.
 
 
 INSTALLIEREN
-1. Streamer-Games-Setup-2.0.0.exe doppelt anklicken (Windows 11).
+1. Streamer-Games-Setup-2.1.0.exe doppelt anklicken (Windows 11).
 2. Windows warnt vielleicht, weil die Datei keine Signatur hat. Kommt sie
    direkt von eurem Host: "Weitere Informationen", dann "Trotzdem ausführen".
 3. Alle brauchen dieselbe Version. Eine ältere Version wird dabei ersetzt.
 4. Ab 1.4.0 geht es ohne neue Datei: Gibt es eine neuere Version, steht auf
    der Startseite "Update auf ...". Ein Klick lädt sie, installiert sie und
    startet das Spiel neu.
+
+
+NEU IN 2.1.0
+- Freunde: Wer eine offene Lobby hat, zu dem kommt ihr mit einem Klick, ohne
+  Code. Mehr dazu unten bei FREUNDE.
+- Einstellungen: Lautstärke für alles, Effekte und Erzählstimme, stumm,
+  Vollbild, weniger Bewegung und die Wahl der Kamera mit Vorschau.
+- Behoben: Beitreten hing oft 15 Sekunden lang für alle. Dafür braucht der Host
+  2.1.0.
+- Neues Logo und ein neuer Knopf "Zurück".
+- 2.0.0 und 2.1.0 können zusammen spielen. Freunde gibt es nur, wenn beide
+  2.1.0 haben.
 
 
 NEU IN 2.0.0
@@ -120,6 +132,25 @@ MITSPIELEN
 7. F11 schaltet das Vollbild ein und aus.
 8. Der Host kann oben über "Personen" jemanden rauswerfen. Punkte und Herzen
    sind dann weg, mit dem Code kann die Person aber neu beitreten.
+
+
+FREUNDE
+- Das Menü klappt rechts am Rand auf. Im Spiel öffnet es der Knopf oben.
+- Hinzufügen: in der Lobby mit dem Knopf auf dem Bild der Person, oder mit
+  ihrem Spieler-Tag. Die andere Person muss annehmen. Ist sie nicht da, kommt
+  die Anfrage an, sobald ihr beide online seid.
+- Beitreten: Steht bei jemandem "Beitreten", ist die Lobby offen. Der Host kann
+  das mit "Lobby offen für Freunde" ausschalten. Der Code geht immer.
+- Einladen: Das kann jeder in der Lobby. Wer gerade spielt, sieht nur eine
+  kleine Zahl am Knopf.
+- "Zuletzt online" heißt: Da hat dein PC die Person zuletzt online gesehen. Was
+  war, während dein Streamer Games aus war, weiß er nicht.
+- Zeigt euren Tag nicht im Stream. Wer ihn kennt, kann euch Anfragen schicken
+  und eure IP-Adresse herausfinden, solange ihr online seid. Ist er doch
+  bekannt geworden: Einstellungen, "Neuer Tag". Danach müsst ihr eure Freunde
+  neu hinzufügen.
+- "Offline erscheinen" in den Einstellungen trennt euch von allen Freunden.
+- Es gibt keinen Server und kein Konto. Die Liste liegt nur auf deinem PC.
 
 
 PUNKTEWAND

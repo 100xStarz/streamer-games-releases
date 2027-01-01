@@ -9,6 +9,9 @@ export const NAME_MAX = 16
 // No 0/O, 1/I/L: codes get read out loud over the voice call.
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const CODE_LENGTH = 6
+export const TAG_LENGTH = 8
+
+export const isTag = (t: unknown): t is string => typeof t === 'string' && t.length === TAG_LENGTH && [...t].every((c) => CODE_ALPHABET.includes(c))
 
 export const makeCode = () => {
   let code = ''
@@ -33,6 +36,8 @@ export interface Profile extends Look {
   name: string
   /** Secret per PC. Proves a returning player owns the seat, so it is never sent to other players. */
   token: string
+  /** How others can add this player as a friend. Missing in 2.0.0, and while the player appears offline. */
+  tag?: string
 }
 
 export type Intent =
@@ -55,6 +60,7 @@ export interface PlayerView extends Look {
   peerId: string
   cam: boolean
   connected: boolean
+  tag?: string
 }
 
 export interface LobbyView {
@@ -89,7 +95,7 @@ export function parseToHost(raw: unknown): ToHost | null {
       if (!name || name.length > NAME_MAX || m.token.length < 16 || m.token.length > 64) return null
       const { color, figure, mood, extra } = m
       if (!isLook('color', color) || !isLook('figure', figure) || !isLook('mood', mood) || !isLook('extra', extra)) return null
-      return { t: 'hello', v: m.v, name, color, figure, mood, extra, token: m.token }
+      return { t: 'hello', v: m.v, name, color, figure, mood, extra, token: m.token, ...(isTag(m.tag) && { tag: m.tag }) }
     }
     case 'cam':
       return typeof m.on === 'boolean' ? { t: 'cam', on: m.on } : null

@@ -1,6 +1,35 @@
 import { log } from '../net/log.ts'
 
+/** The sliders, from 0 to 100. At 100 everything is as loud as it was made. */
+export const levels = { all: 100, effects: 100, voice: 100, muted: false }
+export type Level = 'all' | 'effects' | 'voice'
+
 let audio: AudioContext | null = null
+/** Every sound goes through one of these. */
+let gains: Record<'effects' | 'voice', GainNode> | null = null
+
+/** Squared, because the ear hears half the amplitude as much more than half as loud. */
+export const gainOf = (kind: 'effects' | 'voice') => (levels.muted ? 0 : ((levels.all / 100) * (levels[kind] / 100)) ** 2)
+
+function output(kind: 'effects' | 'voice') {
+  audio ??= new AudioContext()
+  if (gains) return gains[kind]
+  gains = { effects: new GainNode(audio, { gain: gainOf('effects') }), voice: new GainNode(audio, { gain: gainOf('voice') }) }
+  for (const gain of Object.values(gains)) gain.connect(audio.destination)
+  return gains[kind]
+}
+
+/** After a change of the levels. Also reaches what is playing right now. */
+export function applyLevels() {
+  if (!audio || !gains) return
+  for (const kind of ['effects', 'voice'] as const) {
+    const { gain } = gains[kind]
+    gain.cancelScheduledValues(audio.currentTime)
+    gain.setValueAtTime(gain.value, audio.currentTime)
+    // A jump would click.
+    gain.linearRampToValueAtTime(gainOf(kind), audio.currentTime + 0.03)
+  }
+}
 
 /** Short tones as [frequency in Hz, start in s, length in s]. */
 const SOUNDS = {
@@ -15,7 +44,8 @@ const SOUNDS = {
 export type SoundName = keyof typeof SOUNDS
 
 export function play(name: SoundName) {
-  audio ??= new AudioContext()
+  const out = output('effects')
+  const audio = out.context
   for (const [hz, start, length] of SOUNDS[name]) {
     const at = audio.currentTime + start!
     const tone = new OscillatorNode(audio, { type: 'triangle', frequency: hz })
@@ -23,7 +53,7 @@ export function play(name: SoundName) {
     gain.gain.setValueAtTime(0, at)
     gain.gain.linearRampToValueAtTime(0.18, at + 0.01)
     gain.gain.exponentialRampToValueAtTime(0.001, at + length!)
-    tone.connect(gain).connect(audio.destination)
+    tone.connect(gain).connect(out)
     tone.start(at)
     tone.stop(at + length!)
   }
@@ -36,14 +66,14 @@ let spoken = 0
 export async function speak(url: string) {
   hush()
   const mine = spoken
-  audio ??= new AudioContext()
+  const out = output('voice')
   try {
     const file = await fetch(url)
     if (!file.ok) throw new Error(`${file.status}`)
-    const buffer = await audio.decodeAudioData(await file.arrayBuffer())
+    const buffer = await out.context.decodeAudioData(await file.arrayBuffer())
     if (mine !== spoken) return
-    voice = new AudioBufferSourceNode(audio, { buffer })
-    voice.connect(audio.destination)
+    voice = new AudioBufferSourceNode(out.context, { buffer })
+    voice.connect(out)
     voice.start()
   } catch (e) {
     // The subtitle is there anyway.

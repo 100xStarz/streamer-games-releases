@@ -104,7 +104,7 @@ try {
   broken = false
   const before = checks
   await press()
-  assert.equal(await js(`[...document.querySelectorAll('form button')].every((b) => b.disabled)`), true, 'no lobby while the update loads')
+  assert.equal(await js(`[...document.querySelectorAll('main form button')].every((b) => b.disabled)`), true, 'no lobby while the update loads')
   await until('new version installed', () => version().startsWith('9.9.9'), 120_000)
   await until('it started again by itself and looked for updates', () => checks > before && running())
   console.log('PASS update')

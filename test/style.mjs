@@ -10,7 +10,7 @@ app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'couchrunde-e2e-')))
 app.commandLine.appendSwitch('disable-gpu')
 app.on('window-all-closed', () => {})
 
-const scenes = ['home', 'home-busy', 'home-error', 'library', 'library-12', 'setup', 'setup-empty', 'setup-full-end', 'setup-player', 'setup-player-some-end', 'setup-player-full', 'setup-search', 'setup-search-none', 'color', 'color-tall', 'color-result-tall', 'color-start', 'color-locked', 'color-knows', 'color-director', 'color-director-tall', 'color-result', 'color-result-tie', 'color-result-none', 'picture', 'picture-buzz', 'picture-solved', 'picture-director', 'board-mixed', 'ask-mixed', 'ask-mixed-director', 'adjust', 'ranking', 'board', 'board-director', 'board-mine', 'ask-mine', 'ask-other', 'ask-director', 'ask-offline', 'roster', 'roster-turn', 'roster-library', 'buzz', 'buzz-director', 'time-up', 'back-asks', 'back-off', 'back-buzz', 'back-shelf-asks', 'back-shelf-off', 'question-director', 'solved', 'turn', 'turn-mine', 'turn-director', 'joker', 'answered', 'hearts-adjust', 'vote', 'vote-director', 'vote-runoff', 'loss', 'reveal', 'reveal-decide', 'sudden', 'winner']
+const scenes = ['home-invite', 'library-invite', 'friends-empty', 'friends-3', 'friends-30', 'friends-30-edit', 'friends-news', 'friends-3-tag', 'friends-hidden', 'friends-closed', 'friends-elsewhere', 'library-asks', 'settings', 'settings-muted', 'settings-error', 'home', 'home-busy', 'home-error', 'library', 'library-12', 'setup', 'setup-empty', 'setup-full-end', 'setup-player', 'setup-player-some-end', 'setup-player-full', 'setup-search', 'setup-search-none', 'color', 'color-tall', 'color-result-tall', 'color-start', 'color-locked', 'color-knows', 'color-director', 'color-director-tall', 'color-result', 'color-result-tie', 'color-result-none', 'picture', 'picture-buzz', 'picture-solved', 'picture-director', 'board-mixed', 'ask-mixed', 'ask-mixed-director', 'adjust', 'ranking', 'board', 'board-director', 'board-mine', 'ask-mine', 'ask-other', 'ask-director', 'ask-offline', 'roster', 'roster-turn', 'roster-library', 'buzz', 'buzz-director', 'time-up', 'back-asks', 'back-off', 'back-buzz', 'back-shelf-asks', 'back-shelf-off', 'question-director', 'solved', 'turn', 'turn-mine', 'turn-director', 'joker', 'answered', 'hearts-adjust', 'vote', 'vote-director', 'vote-runoff', 'loss', 'reveal', 'reveal-decide', 'sudden', 'winner']
 const wolves = ['w-setup', 'w-setup-guest', 'w-deal', 'w-asleep', 'w-amor', 'w-paar', 'w-wolf', 'w-pack', 'w-hexe', 'w-hexe-empty', 'w-seherin', 'w-seherin-done', 'w-morning', 'w-shot', 'w-day', 'w-day-host', 'w-vote', 'w-result', 'w-tie', 'w-last', 'w-dead', 'w-watch', 'w-paused', 'w-over', 'w-over-wolf']
 // Every phase of the newer games with the smallest and the largest group.
 const higher = ['h-setup', 'h-setup-guest', 'h-setup-teams', 'h-setup-teams-guest', 'h-pick', 'h-pick-guest', 'h-pick-watch', 'h-pick-teams', 'h-reveal', 'h-reveal-teams', 'h-over', 'h-over-teams'].flatMap((s) => [`${s},10`, `${s},4`]).concat(['h-setup-solo,2', 'h-pick-solo,2', 'h-reveal-solo,2', 'h-over-solo,2', 'h-pick,2', 'h-reveal,2', 'h-over,2'])
@@ -28,19 +28,21 @@ const CHECK = `(() => {
   const bad = []
   if (location.hash.includes('wrong') && !document.querySelector('.wrongs:popover-open li')) bad.push('no open panel')
   if (location.hash.includes('roster') && !document.querySelector('.roster:popover-open li')) bad.push('no open list')
+  const panel = /^#(friends|settings)/.exec(location.hash)?.[1]
+  if (panel && !document.querySelector('#' + panel + ':popover-open')) bad.push('no open panel')
   const name = (e) => (e.getAttribute('class') || e.tagName) + ':' + e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 24)
   for (const e of document.querySelectorAll('#app *:not(.avatar *, .sky *, .reel div *)')) {
     const r = e.getBoundingClientRect()
     if (!r.width) continue
     // Inside the list of columns only the way it scrolls is free. Sideways and the list itself count like everything else.
-    const scrolled = e.parentElement.closest('.columns, .chronicle')
+    const scrolled = e.parentElement.closest('.columns, .chronicle, .inside')
     if (r.right > innerWidth + 1 || r.left < -1 || (!scrolled && (r.bottom > innerHeight + 1 || r.top < -1))) bad.push('outside ' + name(e))
     const box = e.parentElement.closest('button:not(.cover)')?.getBoundingClientRect()
     if (box && (r.left < box.left + 3 || r.right > box.right - 3)) bad.push('touches the button edge ' + name(e))
     if (e.matches('.markers i') && r.width < r.height - 1) bad.push('squashed marker ' + e.parentElement.children.length)
     const next = e.matches('.stepper button') && e.nextElementSibling?.getBoundingClientRect()
     if (next && next.left - r.right < 3) bad.push('no gap ' + name(e))
-    if (e.matches('.desk, .panel, .panel header, .panel footer, .category, .round, .round > header, .countdown, .canvas, .knobs, .named, .copies, .copies li, .copies p, .turn, .block, .question, .board h2, .nameplate, .ranking li, .place > *, button:not(.cover), .answer, .wrongs, .roster, .rolecard, .mycard, .tale, .ending ul li, .setting, .member, .team, .item, .item h2, .value, .scores li, .crew, .crew .teamtag, .wave, .wave > header, .say, .say blockquote, .jokers .tool, .fields label, .fields span, .reply, .reply > p, .state, .acts, .steilkurve .stage, .asked, .option, .option span, .top, .number, .totals li, .ladder li, .marks > span, .left, .own, .flash p, .strip .tile .score') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
+    if (e.matches('.desk, .panel, .panel header, .panel footer, .category, .round, .round > header, .countdown, .canvas, .knobs, .named, .copies, .copies li, .copies p, .turn, .block, .question, .board h2, .nameplate, .ranking li, .place > *, button:not(.cover), .answer, .wrongs, .roster, .rolecard, .mycard, .tale, .ending ul li, .setting, .member, .team, .item, .item h2, .value, .scores li, .crew, .crew .teamtag, .wave, .wave > header, .say, .say blockquote, .jokers .tool, .fields label, .fields span, .reply, .reply > p, .state, .acts, .steilkurve .stage, .asked, .option, .option span, .top, .number, .totals li, .ladder li, .marks > span, .left, .own, .flash p, .strip .tile .score, .drawer, .drawer > header, .drawer > footer, .inside > section, .drawer li, .does, .mytag, .edge, .invite') && (e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2)) bad.push('overflow ' + name(e))
   }
   for (const img of document.querySelectorAll('.picture img')) {
     const [r, box] = [img, img.parentElement].map((e) => e.getBoundingClientRect())
@@ -96,6 +98,10 @@ async function shoot(job) {
     const image = await w.webContents.capturePage(undefined, { stayHidden: true })
     writeFileSync(path.join(OUT, `${job.replace(',', '-')}-${x}x${y}.png`), image.toPNG())
   }
+  // The smallest window the app allows. Only checked, not kept as a picture.
+  w.setContentSize(1100, 660)
+  await new Promise((r) => setTimeout(r, 500))
+  for (const back of ['on', 'asks']) for (const p of await w.webContents.executeJavaScript(`showBack('${back}'); ${CHECK}`)) problems.push(`${job} 1100 back ${back}: ${p}`)
   // With reduced motion nothing may move, only fade.
   w.webContents.debugger.attach()
   await w.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })

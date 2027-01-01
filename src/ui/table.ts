@@ -80,9 +80,9 @@ export function timerRing(timer: Timer, t: Table) {
   </div>`
 }
 
-/** `asking` is the question before a step that everyone notices. While the list of people is open it only closes that. */
-export const backButton = (enabled: boolean, asking: string | null = null, listOpen = false) =>
-  html`<button class="quiet back" data-do="back" ${listOpen && html`popovertarget="roster" popovertargetaction="hide"`} ${!enabled && html`disabled`}>${icons.back}<span>${asking ?? 'Zurück'}</span></button>`
+/** `asking` is the question before a step that everyone notices. `open` is the id of an open list or panel, which is all it closes then. */
+export const backButton = (enabled: boolean, asking: string | null = null, open: string | null = null) =>
+  html`<button class="back ${asking && 'is-asking'}" data-do="back" ${open && html`popovertarget="${open}" popovertargetaction="hide"`} ${!enabled && html`disabled`}>${icons.back}<span>${asking ?? 'Zurück'}</span></button>`
 
 /** `emblem` is the address of the game's own object, shown before its name. */
 export const gameHeader = (title: string, info: string, t: Table, emblem: string) => html`<header>
